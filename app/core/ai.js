@@ -7,7 +7,7 @@ import { store } from './store.js';
 import { bus } from './util.js';
 
 let samplePromise = null;
-const state = { available: null, disabled: null, images: null, maxBytes: 262144 };
+const state = { available: null, disabled: null, images: null, maxBytes: 262144, modelTiers: null };
 
 export function getSample() {
   samplePromise ||= window.claude?.use ? window.claude.use('sample').catch(() => null) : Promise.resolve(null);
@@ -21,6 +21,7 @@ export async function initAI() {
     const lim = await s.limits().catch(() => null);
     state.images = lim?.images || null;
     state.maxBytes = lim?.maxPromptBytes || 262144;
+    state.modelTiers = lim?.modelTiers || null; // absent = default/complex/quick
   }
   bus.emit('ai:status', status());
   return state.available;
@@ -69,6 +70,8 @@ export async function ask(input, opts = {}) {
   if (state.disabled) throw { code: state.disabled, message: 'disabled' };
   if (bytesOf(input) > state.maxBytes - 2048) throw { code: 'prompt_too_large', message: 'too large' };
   const o = { modelTier: opts.tier || tierFor(opts.task) };
+  if (opts.model) o.model = opts.model;     // only when the user picked a model explicitly
+  if (opts.effort) o.effort = opts.effort;  // low | medium | high, only when the user picked one
   if (opts.onText) o.onText = opts.onText;
   if (opts.signal) o.signal = opts.signal;
   if (opts.images?.length) o.images = opts.images;

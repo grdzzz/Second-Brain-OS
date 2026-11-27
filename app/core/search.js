@@ -11,6 +11,8 @@ const PROVIDERS = {
   flashcards: { kind: 'cards', label: 'Flashcards', icon: 'cards', title: (x) => x.front, text: (x) => x.back, sub: () => '', params: (x) => ({ id: x.id }) },
   planner: { kind: 'tasks', label: 'Tareas', icon: 'check2', title: (x) => x.title, text: (x) => x.notes || '', sub: (x) => x.status === 'done' ? 'Hecha' : '', params: (x) => ({ task: x.id }) },
   errors: { kind: 'mistakes', label: 'Errores', icon: 'target', title: (x) => x.question, text: (x) => (x.correct || '') + ' ' + (x.explanation || ''), sub: (x) => x.topic || '', params: (x) => ({ id: x.id }) },
+  chat: { kind: 'chats', label: 'Chat con Claude', icon: 'chat', title: (x) => x.title, text: (x) => (x.messages || []).map((m) => m.content).join(' ').slice(0, 4000), sub: (x) => fmtRel(x.updatedAt), params: (x) => ({ id: x.id }) },
+  school: { kind: 'homework', label: 'Deberes', icon: 'graduation', title: (x) => x.summary || x.title || '', text: () => '', sub: (x) => (x.status === 'done' ? 'Hecho' : x.date || ''), params: () => ({}) },
   assistants: { kind: 'achats', label: 'Chats', icon: 'bot', title: (x) => x.title, text: (x) => (x.messages || []).map((m) => m.content).join(' ').slice(0, 4000), sub: (x) => fmtRel(x.updatedAt), params: (x) => ({ chat: x.id }) },
 };
 

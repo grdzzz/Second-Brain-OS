@@ -7,7 +7,7 @@
   const summary = (n) => Array.from({ length: n }, (_, i) => `=== PÁGINA ${i + 1} DE ${n} ===\n# Tema ${i + 1}\n- **Concepto ${i + 1}**: definición breve y compacta (p.${i + 1})\n- Relación → consecuencia importante\nE = m·c^2\n| Fase | Dato |\n|---|---|\n| G1 | crece |\n[esquema: ciclo | 4 líneas]`).join('\n') + '\n=== NOTAS ===\n- Abreviaturas: → = produce.';
   async function sample(input, opts = {}) {
     const text0 = typeof input === 'string' ? input : input.map((m) => m.content).join('\n');
-    calls.push({ input: text0.slice(0, 4000), len: text0.length, opts: { modelTier: opts.modelTier, images: opts.images?.length || 0 } });
+    calls.push({ input: text0.slice(0, 4000), len: text0.length, opts: { modelTier: opts.modelTier, model: opts.model, effort: opts.effort, images: opts.images?.length || 0 } });
     let out;
     if (window.__mockFail) { const f = window.__mockFail; window.__mockFail = null; throw f; }
     if (/Transcribe fielmente/.test(text0)) out = '[p.1]\nApuntes transcritos de prueba.';
@@ -17,6 +17,7 @@
       out = /preguntas|compara|omitid/i.test(last) ? '1. ¿Qué es el concepto 1?\n   - Respuesta breve.' : summary(Number((text0.match(/=== PÁGINA 1 DE (\d+)/) || [])[1]) || 2);
     } else if (/superan su presupuesto/.test(text0)) out = '=== PÁGINA 1 DE 2 ===\n# Comprimido\n- ok\n=== NOTAS ===';
     else if (/Genera ahora el resumen en (\d+)/.test(text0)) out = summary(Number(text0.match(/Genera ahora el resumen en (\d+)/)[1]));
+    else if (/Clasifica su mensaje/.test(text0)) out = JSON.stringify(mockClassify(text0));
     else if (/JSON/.test(text0)) out = JSON.stringify(window.__mockJson || []);
     else out = 'Respuesta de prueba.';
     for (let i = 40; i < out.length; i += 60) {
@@ -25,7 +26,9 @@
       opts.onText?.({ text: out.slice(0, i), delta: out.slice(i - 60 > 0 ? i - 60 : 0, i) });
     }
     opts.onText?.({ text: out, delta: '' });
-    return { text: out, truncated: false, modelTierApplied: opts.modelTier || 'default' };
+    const res = { text: out, truncated: false, modelTierApplied: opts.modelTier || 'default' };
+    if (opts.model && !/fable/.test(opts.model)) res.modelApplied = opts.model; // fable simulates "not available on this plan"
+    return res;
   }
   sample.json = async (input, opts) => { const r = await sample(input, opts); const m = r.text.match(/[[{][\s\S]*[\]}]/); return JSON.parse(m ? m[0] : r.text); };
   sample.limits = async () => ({ maxPromptBytes: 262144, images: { maxCount: 5, maxInputBytes: 20e6, mediaTypes: ['image/jpeg', 'image/png'] } });
@@ -68,6 +71,66 @@
     }; return q; };
     return { doc: docRef, collection: (p) => colRef(p) };
   }
+  // ---- classification mock for "Notas y deberes"
+  function mockClassify(prompt) {
+    const msg = (prompt.match(/«([^»]*)»\s*$/) || [])[1] || '';
+    const ra = (msg.match(/RA\s*(\d+)/i) || [])[1];
+    const grade = (msg.match(/\bun\s+(\d+(?:[.,]\d+)?)/i) || [])[1];
+    const subject = /program/i.test(msg) ? 'Programació' : /xarxes|redes/i.test(msg) ? 'Xarxes' : /s\.?o\b/i.test(msg) ? 'S.O.' : null;
+    const next = (wd) => { const d = new Date(); do d.setDate(d.getDate() + 1); while (d.getDay() !== wd); return d.toISOString().slice(0, 10); };
+    if (/hecho|acabado|entregado/i.test(msg)) return { type: 'done', subject, title: null };
+    if (/deberes|tarea|entrega/i.test(msg)) return { type: 'homework', subject, date: /martes/i.test(msg) ? next(2) : /lunes/i.test(msg) ? next(1) : null, title: 'Ejercicios' };
+    if (grade) return { type: 'grade', subject, ra: ra ? Number(ra) : null, activity: 'Examen JavaScript', grade: Number(grade.replace(',', '.')) };
+    return { type: 'other', reply: 'No es una nota ni unos deberes.' };
+  }
+  // ---- mcp mock: same payload SHAPES as the real Google connectors (fictional data)
+  const TASKS = 'tasks@example.test', SMX = 'smx@group.calendar.example.test', SHEET = 'sheet1234567890abcdefghij';
+  const mem = JSON.parse(localStorage.getItem('__mockmcp') || '{"events":[],"cells":{}}');
+  const saveMem = () => localStorage.setItem('__mockmcp', JSON.stringify(mem));
+  window.__mcpCalls = [];
+  const grid = () => {
+    const rows = Array.from({ length: 48 }, () => Array(14).fill(''));
+    rows[3][0] = 'RA1'; rows[3][4] = 'RA2'; rows[3][8] = 'RA3';
+    rows[4][4] = 'Nota del RA'; rows[4][5] = '7,5';
+    [['Pt2.1', '8,0', '20,%'], ['Pt2.2', '7,0', '20,%'], ['Actividad 3', '', '10,%'], ['Actividad 4', '', '10,%']].forEach((r, i) => { rows[8 + i][4] = r[0]; rows[8 + i][5] = r[1]; rows[8 + i][6] = r[2]; });
+    for (const [k, v] of Object.entries(mem.cells)) { const [r, c] = k.split(':').map(Number); rows[r][c] = v; }
+    return rows;
+  };
+  const colIdx = (L) => L.split('').reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+  const parseRange = (rg) => { const m = rg.match(/!([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$/); return { c1: colIdx(m[1]), r1: +m[2] - 1, c2: colIdx(m[3] || m[1]), r2: +(m[4] || m[2]) - 1 }; };
+  const classEvents = (start) => {
+    const d = new Date(start.slice(0, 10) + 'T12:00:00');
+    if (d.getDay() === 0 || d.getDay() === 6) return [];
+    const k = start.slice(0, 10);
+    return [{ id: 'c1_' + k, summary: 'M1 - Hardware A20 Prof', start: { dateTime: k + 'T08:00:00+01:00' }, end: { dateTime: k + 'T10:00:00+01:00' } },
+      { id: 'c2_' + k, summary: 'OPT - Programació INF0 Prof', start: { dateTime: k + 'T12:30:00+01:00' }, end: { dateTime: k + 'T13:30:00+01:00' } }];
+  };
+  const tools = {
+    'Google Calendar': {
+      list_calendars: () => ({ calendars: [{ id: TASKS, summary: 'Tasks', timeZone: 'Europe/Madrid' }, { id: SMX, summary: 'SMX1 - Horario', timeZone: 'Europe/Madrid' }] }),
+      list_events: (i) => i.calendarId === SMX ? { events: classEvents(i.startTime) } : { events: mem.events.filter((e) => (!i.startTime || e.start.dateTime >= i.startTime) && (!i.endTime || e.start.dateTime < i.endTime) && (!i.fullText || e.summary.toLowerCase().includes(i.fullText.toLowerCase()))) },
+      create_event: (i) => { const e = { id: 'ev' + Math.random().toString(36).slice(2, 8), summary: i.summary, colorId: i.colorId, start: { dateTime: i.startTime + '+01:00' }, end: { dateTime: i.endTime + '+01:00' } }; mem.events.push(e); saveMem(); return e; },
+      update_event: (i) => { const e = mem.events.find((x) => x.id === i.eventId); if (!e) throw { code: 'tool_error', message: 'not found' }; Object.assign(e, i.summary ? { summary: i.summary } : {}, i.colorId ? { colorId: i.colorId } : {}); saveMem(); return e; },
+    },
+    'Google Sheets': {
+      get_spreadsheet: () => ({ content: { properties: { title: 'Notas_Test' }, sheets: ['Resumen', 'Programació', 'S.O.', 'Xarxes'].map((t) => ({ properties: { title: t } })) } }),
+      get_values: (i) => { const g = grid(); const r = parseRange(i.range); return { range: i.range, values: g.slice(r.r1, r.r2 + 1).map((row) => row.slice(r.c1, r.c2 + 1)) }; },
+      update_values: (i) => { const r = parseRange(i.range); i.values.forEach((row, dr) => row.forEach((v, dc) => { mem.cells[(r.r1 + dr) + ':' + (r.c1 + dc)] = String(v); })); if (r.c1 === 4) { mem.cells['4:5'] = '8,9'; } saveMem(); return { updatedCells: i.values.flat().length }; },
+    },
+    'Google Drive': { search_files: () => ({ files: [{ id: SHEET, title: 'Notas_Test' }] }) },
+  };
+  const mcp = {
+    async callTool(server, tool, input) {
+      window.__mcpCalls.push({ server, tool, input });
+      await new Promise((r) => setTimeout(r, 15));
+      const fn = tools[server]?.[tool];
+      if (!fn) throw { code: 'not_in_manifest', server, message: 'not in manifest' };
+      const payload = fn(input || {});
+      return { content: [{ type: 'text', text: JSON.stringify(payload) }], payload };
+    },
+    async listTools() { return { servers: Object.entries(tools).map(([server, t]) => ({ server, authStatus: 'connected', tools: Object.keys(t).map((name) => ({ name, description: '' })) })) }; },
+    async invalidate() {},
+  };
   const user = { id: async () => 'viewer-123', isOwner: async () => true };
-  window.claude = { use: async (name) => (name === 'sample' ? sample : name === 'db' ? getDb() : name === 'user' && getDb() ? user : null) };
+  window.claude = { use: async (name) => (name === 'sample' ? sample : name === 'mcp' ? (localStorage.getItem('nomcp') === '1' ? null : mcp) : name === 'db' ? getDb() : name === 'user' && getDb() ? user : null) };
 })();

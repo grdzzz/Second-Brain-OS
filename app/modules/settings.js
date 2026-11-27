@@ -10,7 +10,7 @@ import { subjects, createSubject } from '../core/subjects.js';
 import { perf, errorLog } from '../main.js';
 
 let el, ctx;
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.1.0';
 
 function section(title, body, sub = '') { return `<div class="card" style="margin-bottom:14px"><div class="card-head"><h3>${title}</h3>${sub ? `<span class="act small muted">${sub}</span>` : ''}</div>${body}</div>`; }
 

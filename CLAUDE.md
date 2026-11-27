@@ -30,6 +30,7 @@ Read in this order when starting a session: this file → `ARCHITECTURE.md` → 
 npm test                         # unit tests (pure logic: budget, srs, plan, markdown)
 node tests/smoke.mjs             # e2e: every module mounts, summarizer flow, persistence, mobile widths
 node tests/flows.mjs [shotsDir]  # e2e: phase 2/3 flows, large docs, 2000-doc scale, screenshots
+node tests/school-chat.mjs       # e2e: Notas y deberes (mocked Google connectors) + Chat model/effort
 MOCKDB=1 node tests/smoke.mjs    # same, against an in-memory mock of the cloud `db` capability
 node tools/serve.mjs 5173        # local dev server (no Claude runtime: IndexedDB + "IA no disponible")
 ```
@@ -39,11 +40,15 @@ to serve those libraries from npm copies during tests.
 
 ## Publishing (Artifact tool)
 Publish `index.html` with `files` = every file under `app/` at the same relative path, and
-`capabilities: {"db":{}, "user":{}, "sample":{"images":true}, "downloads":true}`.
+`capabilities` = `{"db":{}, "user":{}, "sample":{"images":true}, "downloads":true, "mcp":{"servers":[
+{"server":"Google Calendar","tools":["list_calendars","list_events","create_event","update_event"]},
+{"server":"Google Sheets","tools":["get_spreadsheet","get_values","update_values"]},
+{"server":"Google Drive","tools":["search_files"]}]}}` — a non-empty declaration replaces the whole
+set, so always restate all of it. Adding a connector tool = add it here AND in the publish call.
 Republish to the SAME artifact URL (pass `url`) so users keep their data (db is per artifact).
 Artifact URL: https://claude.ai/artifact/VaKWpbFTzkMfSsPKURhw1F (republish to this URL).
 
 ## Map
 - `app/main.js` shell (sidebar, router, palette, shortcuts, status) · `app/styles.css` tokens + components
-- `app/core/*` shared services (store, ai, docs, registry, ui, icons, budget, srs, plan, markdown, search, timer, xp, prefs, subjects, mistakes)
+- `app/core/*` shared services (store, ai, connectors, docs, registry, ui, icons, budget, srs, plan, markdown, search, timer, xp, prefs, subjects, mistakes)
 - `app/modules/*` feature modules; `summarizer.js` + `sum-engine.js` + `sum-calibrate.js` + `sum-export.js` = core feature

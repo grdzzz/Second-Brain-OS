@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.0 — 2026-11-27
+- **Notas y deberes** (new module): write sentences like in a chat — «un 10 en el examen de
+  Programació del RA2» writes the grade in the right RA block/row of the Google Sheets grade book
+  (reads back the recomputed RA grade); «tengo deberes de programación para el martes» creates a
+  yellow event in the homework calendar at that subject's class time (duplicate guard, asks for the
+  time if there is no class); «ya los he hecho» (or the list checkbox) turns it gray (Graphite) with
+  ✅. Mirrors the planner task. Calendars and sheet are discovered at runtime, preview before writing.
+- **Chat con Claude** (new module): choose model (Opus/Sonnet/Haiku/Fable 5.x or automatic tiers)
+  and effort (auto/low/medium/high) on any message; replies show which model really answered.
+- Connectors service (`core/connectors.js`) with per-error-code guidance; `ask()` accepts model/effort.
+- Fix found by tests: an empty weight no longer overwrites the sheet's weight with 0 %.
+
 ## 1.0.0 — 2026-11-27
 First complete version (phases 1–3).
 

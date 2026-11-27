@@ -151,6 +151,8 @@ addEventListener('hashchange', () => show(location.hash.slice(1)));
 const QUICK = [
   ['feather', 'Nuevo resumen', 'summaries', { action: 'new' }, 'summarizer'],
   ['note', 'Nueva nota', 'notes', { action: 'new' }, 'notes'],
+  ['graduation', 'Apuntar nota o deberes', 'school', {}, 'school'],
+  ['chat', 'Chat con Claude', 'chat', { action: 'new' }, 'chat'],
   ['check2', 'Nueva tarea', 'planner', { action: 'newTask' }, 'planner'],
   ['exam', 'Nuevo examen (fecha)', 'planner', { action: 'newExam' }, 'planner'],
   ['upload', 'Subir documentos', 'library', { action: 'upload' }, 'library'],

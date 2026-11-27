@@ -6,6 +6,8 @@
 | summarizer | Resúmenes | `#summaries` | convs, summaries, profiles | requires library |
 | library | Biblioteca | `#library` | docs, folders | + chunked `texts` |
 | planner | Planificador | `#planner` | tasks, events, exams, sessions | local study-plan algorithm |
+| school | Notas y deberes | `#school` | homework, grades (+ meta `school` config) | Google Calendar/Sheets/Drive via `mcp`; see below |
+| chat | Chat con Claude | `#chat` | chats | model + effort per message |
 | flashcards | Flashcards | `#flashcards` | cards, decks | local SM-2 |
 | exams | Simulador | `#exams` | quizzes | requires library |
 | errors | Errores | `#errors` | mistakes | |
@@ -72,6 +74,19 @@ Append to `WIDGETS` in `app/modules/dashboard.js`:
 - Without code: Asistentes IA → "Crear asistente" (name, icon, instructions, model tier, reference docs).
 - Built-in: add an object to `BUILTIN` in `app/modules/assistants.js`
   (`{id:'b-…', name, icon, tier, description, instructions, starters}`), or `route` to open a module.
+
+## Connectors (Google Calendar / Sheets / Drive)
+`app/core/connectors.js` wraps the `mcp` capability: `call(server, tool, input, {read})` returns the
+tool payload, retries ONE time only for reads stamped `retryable`, never retries writes, and
+`connectorError(e)` maps every error code to its specific fix. Server names are the claude.ai
+display names in `SERVERS`. Tools must be declared in the publish manifest (see CLAUDE.md) or calls
+reject `not_in_manifest`. Never embed the user's calendar/sheet IDs in code: discover them at
+runtime and store them in `meta`.
+
+`school.js` flow: Claude (quick tier, one JSON call) classifies the sentence → deterministic reads
+locate the target (RA block on row 4 + first free/placeholder row 9-48 of the subject tab; class
+time from the class calendar; duplicate check on the homework calendar) → preview → write → read
+back. Colors: created `colorId '5'` (yellow), done `'8'` (graphite) + `✅ ` title prefix.
 
 ## Cross-module conventions
 - Navigate with `ctx.navigate(route, params)`; modules read `params.action`, `params.id`, etc.

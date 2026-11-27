@@ -44,7 +44,7 @@ try {
   await page.keyboard.press('Escape');
 
   // Every module mounts without error
-  for (const r of ['summaries', 'library', 'planner', 'flashcards', 'exams', 'errors', 'notes', 'assistants', 'focus', 'modules', 'settings', 'home']) {
+  for (const r of ['school', 'chat', 'summaries', 'library', 'planner', 'flashcards', 'exams', 'errors', 'notes', 'assistants', 'focus', 'modules', 'settings', 'home']) {
     const n0 = errors.length;
     const t1 = Date.now();
     await page.goto(base + '#' + r);

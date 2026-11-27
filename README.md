@@ -19,6 +19,10 @@ repaso y herramientas de IA en una sola app que funciona como **Artifact de Clau
 - **Flashcards** con repetición espaciada local (7 tipos), **simulador de exámenes**,
   **cuaderno de errores**, **notas** Markdown con enlaces, **asistentes IA** personalizables y
   **modo concentración** con gamificación opcional.
+- **Notas y deberes**: escribe «un 10 en el examen de Programació del RA2» o «tengo deberes de
+  Xarxes para el martes» y se apunta en tu Google Sheets / Google Calendar (a la hora de la clase,
+  en amarillo); al terminarlos pasan a gris con ✅. Requiere los conectores de Google en claude.ai.
+- **Chat con Claude** eligiendo modelo y esfuerzo en cada mensaje.
 - Dashboard con widgets personalizables, Ctrl+K (búsqueda y comandos), tema claro/oscuro, acento
   personalizable, diseño responsive, gestor de módulos y copias de seguridad.
 

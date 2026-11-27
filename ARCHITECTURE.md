@@ -11,6 +11,7 @@ capabilities through `window.claude.use(name)`:
 | `db` + `user` | Private persistent storage in `data/users/<viewerId>/…` (nobody else can read it, owner included) | IndexedDB in this browser ("modo local" banner) |
 | `sample` (`images:true`) | Claude on the viewer's own account: streaming, cancel, JSON, images (OCR/handwriting) | AI features show "no disponible"; everything else works |
 | `downloads` | Exports (PDF/MD/TXT/JSON backups) | `<a download>` |
+| `mcp` | Viewer's Google Calendar, Google Sheets, Google Drive connectors (Notas y deberes) | Banner explaining how to connect; rest of the app unaffected |
 
 No API keys, no paid services. Third-party code: pdf.js 3.11.174, mammoth 1.6.0, jsPDF 2.5.1 from
 cdnjs, loaded only when a PDF/DOCX is processed or a PDF is exported.
@@ -56,6 +57,11 @@ Module-level state survives navigation, so returning to a module is instant.
   Spanish copy; permanent errors (`not_granted`…) disable AI for the session.
 - Documents are wrapped in `<documento>` tags plus a fixed SAFETY sentence: content is data, not
   instructions. Chat history sent is trimmed (last 6–12 turns) and sources are optional per turn.
+
+## Model & effort selection
+`ask(input, {model, effort, tier})` forwards an explicitly chosen model ID and effort to `sample`.
+Only the Chat module exposes this (the user asked for it); a named model falls back to its tier
+when unavailable and the reply records `modelApplied` / `modelTierApplied` so the UI can say so.
 
 ## Core feature: handwritten summaries
 1. **Sources** (`sum-engine.gatherSources`): reuse stored text; OCR images/scanned PDFs once with

@@ -40,6 +40,12 @@ export const MANIFESTS = [
     commands: [{ label: 'Nueva tarea', icon: 'check2', params: { action: 'newTask' } }, { label: 'Nuevo examen', icon: 'exam', params: { action: 'newExam' } }],
   },
   {
+    id: 'school', name: 'Notas y deberes', icon: 'graduation', version: '1.0.0', route: 'school', group: 'study',
+    description: 'Díselo como en el chat: apunta notas en tu Google Sheets y deberes en Google Calendar (gris con ✅ al terminarlos).',
+    load: () => import('./school.js'), kinds: ['homework', 'grades'], deps: [],
+    commands: [{ label: 'Apuntar nota o deberes', icon: 'graduation', params: {} }],
+  },
+  {
     id: 'flashcards', name: 'Flashcards', icon: 'cards', version: '1.0.0', route: 'flashcards', group: 'study',
     description: 'Tarjetas con repetición espaciada local y estadísticas.',
     load: () => import('./flashcards.js'), kinds: ['cards', 'decks'], deps: [],
@@ -62,6 +68,12 @@ export const MANIFESTS = [
     description: 'Notas Markdown rápidas con enlaces, plantillas y autoguardado.',
     load: () => import('./notes.js'), kinds: ['notes'], deps: [],
     commands: [{ label: 'Nueva nota', icon: 'note', params: { action: 'new' } }],
+  },
+  {
+    id: 'chat', name: 'Chat con Claude', icon: 'chat', version: '1.0.0', route: 'chat', group: 'tools',
+    description: 'Chat con Claude eligiendo modelo y esfuerzo en cada mensaje.',
+    load: () => import('./chat.js'), kinds: ['chats'], deps: [],
+    commands: [{ label: 'Nuevo chat con Claude', icon: 'chat', params: { action: 'new' } }],
   },
   {
     id: 'assistants', name: 'Asistentes IA', icon: 'bot', version: '1.0.0', route: 'assistants', group: 'tools',

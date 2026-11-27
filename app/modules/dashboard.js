@@ -6,7 +6,7 @@ import { registry } from '../core/registry.js';
 import { prefs } from '../core/prefs.js';
 import { icon } from '../core/icons.js';
 import { on, popMenu, empty, skeleton, toast, scheduler } from '../core/ui.js';
-import { cap, esc, fmtRel, fmtDue, fmtDate, fmtMin, dayKey, startOfDay, DAY, debounce, truncate, bus } from '../core/util.js';
+import { parseDayKey, cap, esc, fmtRel, fmtDue, fmtDate, fmtMin, dayKey, startOfDay, DAY, debounce, truncate, bus } from '../core/util.js';
 import { subjectChip } from '../core/subjects.js';
 import { isDue } from '../core/srs.js';
 import * as xp from '../core/xp.js';
@@ -55,6 +55,15 @@ export const WIDGETS = [
       const list = store.col('summaries').all().sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 5);
       if (!list.length) return none('Genera tu primer resumen manuscrito.') + `<div><button class="btn btn-sm btn-primary" data-go="summaries" data-p="new">${icon('feather', 13)}Nuevo resumen</button></div>`;
       return list.map((s) => { const v = s.versions?.at(-1); return li(`<span class="grow">${esc(s.title)}</span><span class="s">${v ? v.pages.length + ' pág.' : ''} · ${fmtRel(s.updatedAt)}</span>`, `data-go="summaries" data-conv="${s.convId}"`); }).join('');
+    },
+  },
+  {
+    id: 'homework', title: 'Deberes', icon: 'graduation', size: 'm', module: 'school', kinds: ['homework'],
+    render: () => {
+      const k = dayKey();
+      const list = store.col('homework').all().filter((h) => h.status === 'pending').sort((a, b) => (a.date || '9').localeCompare(b.date || '9')).slice(0, 6);
+      if (!list.length) return none('Sin deberes pendientes.') + `<div><button class="btn btn-sm" data-go="school">${icon('graduation', 13)}Apuntar deberes o nota</button></div>`;
+      return list.map((h) => li(`<span class="grow">${esc(h.summary)}</span><span class="s ${h.date && h.date < k ? 'prio-high' : ''}">${h.date === k ? 'hoy' : h.date ? fmtDue(parseDayKey(h.date) + 12 * 3600000) : ''}</span>`, 'data-go="school"')).join('');
     },
   },
   {
@@ -138,7 +147,7 @@ export const WIDGETS = [
   },
 ];
 
-const DEFAULT_LAYOUT = ['quick', 'exams', 'tasks', 'summaries', 'docs', 'calendar', 'flash', 'study', 'quicknote', 'favorites', 'focus', 'errors'];
+const DEFAULT_LAYOUT = ['quick', 'homework', 'exams', 'tasks', 'summaries', 'docs', 'calendar', 'flash', 'study', 'quicknote', 'favorites', 'focus', 'errors'];
 const layout = () => {
   const l = store.meta('dashboard', { widgets: null }).widgets;
   return (l || DEFAULT_LAYOUT.map((id) => ({ id, size: WIDGETS.find((w) => w.id === id).size, hidden: false }))).filter((w) => WIDGETS.some((x) => x.id === w.id));
