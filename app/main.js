@@ -1,7 +1,7 @@
 // App shell: boot, sidebar, router (lazy modules), command palette, shortcuts.
 import { store } from './core/store.js';
 import { registry } from './core/registry.js';
-import { prefs, setPrefs, applyTheme } from './core/prefs.js';
+import { prefs, setPrefs, applyTheme, ACCENTS } from './core/prefs.js';
 import { initAI, status as aiStatus } from './core/ai.js';
 import { icon } from './core/icons.js';
 import { toast, on, $, skeleton, empty } from './core/ui.js';
@@ -178,6 +178,7 @@ function openPalette(initial = '') {
       for (const cmd of m.commands || []) c.push({ icon: cmd.icon || m.icon, label: cmd.label, sub: m.name, run: () => navigate(m.route, cmd.params) });
     }
     c.push({ icon: 'sun', label: 'Cambiar tema claro/oscuro', sub: 'Apariencia', run: toggleTheme });
+    for (const [hex, name] of ACCENTS) c.push({ icon: 'sun', label: `Color de acento: ${name}`, sub: 'Apariencia', run: () => setPrefs({ accent: hex }) });
     c.push({ icon: 'sidebar', label: 'Plegar/desplegar barra lateral', sub: 'Ctrl+B', run: toggleSidebar });
     c.push({ icon: 'download', label: 'Exportar copia de seguridad', sub: 'Ajustes', run: () => navigate('settings', { action: 'export' }) });
     c.push({ icon: 'command', label: 'Atajos de teclado', sub: '?', run: showShortcuts });
@@ -187,7 +188,8 @@ function openPalette(initial = '') {
   const draw = () => {
     const q = input.value.trim();
     const nq = norm(q);
-    const cmds = commands().filter((c) => !nq || norm(c.label).includes(nq)).slice(0, q ? 6 : 12);
+    const terms = nq.split(/\s+/).filter(Boolean);
+    const cmds = commands().filter((c) => terms.every((t) => norm(c.label).includes(t))).slice(0, q ? 6 : 12);
     const res = q ? search.search(q, 24) : [];
     items = [...cmds.map((c) => ({ ...c, sec: 'Comandos' })), ...res.map((r) => ({ icon: r.p.icon, label: r.title, sub: r.p.label + (r.sub ? ' · ' + r.sub : ''), sec: 'Resultados', run: () => navigate(r.p.module.route, r.p.params(r.x)) }))];
     sel = Math.min(sel, Math.max(0, items.length - 1));

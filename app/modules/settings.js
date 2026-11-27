@@ -1,16 +1,16 @@
 // Settings: profile, appearance, AI, subjects, data (export/import/demo), performance.
 import { store, SCHEMA_VERSION } from '../core/store.js';
 import { registry } from '../core/registry.js';
-import { prefs, setPrefs, ACCENTS } from '../core/prefs.js';
+import { prefs, setPrefs, ACCENTS, accentText } from '../core/prefs.js';
 import { status as aiStatus } from '../core/ai.js';
 import { icon } from '../core/icons.js';
 import { on, toast, modal, confirmDialog, saveFile, formDialog } from '../core/ui.js';
-import { esc, fmtBytes, uid, DAY, startOfDay, debounce, fmtDateTime } from '../core/util.js';
+import { bus, esc, fmtBytes, uid, DAY, startOfDay, debounce, fmtDateTime } from '../core/util.js';
 import { subjects, createSubject } from '../core/subjects.js';
 import { perf, errorLog } from '../main.js';
 
-let el, ctx;
-export const APP_VERSION = '1.1.0';
+let el, ctx, offPrefs = null;
+export const APP_VERSION = '1.1.1';
 
 function section(title, body, sub = '') { return `<div class="card" style="margin-bottom:14px"><div class="card-head"><h3>${title}</h3>${sub ? `<span class="act small muted">${sub}</span>` : ''}</div>${body}</div>`; }
 
@@ -23,7 +23,8 @@ async function render() {
   el.innerHTML = `<div class="page" style="max-width:860px"><div class="page-head"><div><h1>Ajustes</h1><div class="sub">Second Brain OS v${APP_VERSION} · esquema de datos v${SCHEMA_VERSION}</div></div></div>
   ${section('Perfil', `<div class="field"><label class="lbl" for="s-name">Tu nombre (para el saludo)</label><input class="input" id="s-name" value="${esc(p.name)}" style="max-width:320px"></div>`)}
   ${section('Apariencia', `<div class="field"><div class="lbl">Tema</div><div class="seg">${[['dark', 'Oscuro', 'moon'], ['light', 'Claro', 'sun'], ['system', 'Sistema', 'settings']].map(([v, l, ic]) => `<button class="${p.theme === v ? 'on' : ''}" data-theme-set="${v}">${icon(ic, 14)}${l}</button>`).join('')}</div></div>
-    <div class="field"><div class="lbl">Color de acento</div><div class="accents">${ACCENTS.map((c) => `<button style="background:${c}" class="${p.accent === c ? 'on' : ''}" data-accent="${c}" aria-label="${c}"></button>`).join('')}<input type="color" class="input" id="s-accent" value="${esc(p.accent)}" title="Personalizado" style="width:40px;height:28px"></div></div>
+    <div class="field"><div class="lbl">Color de acento</div><div class="accents">${ACCENTS.map(([c, n]) => `<button class="accent-opt ${p.accent === c ? 'on' : ''}" data-accent="${c}" title="${n}" aria-label="${n}" aria-pressed="${p.accent === c}"><i style="background:${c};color:${accentText(c)}">${p.accent === c ? icon('check', 13) : ''}</i><span>${n}</span></button>`).join('')}
+      <label class="accent-opt ${ACCENTS.some(([c]) => c === p.accent) ? '' : 'on'}" title="Elige cualquier color"><i style="background:${esc(p.accent)};color:${accentText(p.accent)};position:relative;overflow:hidden">${ACCENTS.some(([c]) => c === p.accent) ? icon('plus', 13) : icon('check', 13)}<input type="color" id="s-accent" value="${esc(p.accent)}" aria-label="Color personalizado" style="position:absolute;inset:0;opacity:0;cursor:pointer"></i><span>Otro</span></label></div></div>
     <label class="check-row"><input type="checkbox" id="s-collapsed" ${p.sidebarCollapsed ? 'checked' : ''}> Barra lateral plegada por defecto</label>`)}
   ${section('Inteligencia artificial', `<p class="small muted">Las funciones de IA usan tu cuenta de Claude a través del entorno de Artifacts (sin claves ni pagos extra). Solo se llama a Claude cuando pulsas una acción; nunca al navegar.</p>
     <div class="cap-box"><div>Estado<br><b>${ai.available === null ? 'comprobando…' : ai.ready ? 'Disponible' : ai.disabled ? 'Sin permiso' : 'No disponible en esta vista'}</b></div><div>Imágenes<br><b>${ai.images ? 'Sí (hasta ' + ai.images.maxCount + ' por petición)' : 'No'}</b></div><div>Peticiones realizadas<br><b>${stats.calls}</b></div><div>Texto enviado<br><b>${fmtBytes(stats.inBytes)}</b></div><div>Tiempo medio<br><b>${stats.calls ? (stats.ms / stats.calls / 1000).toFixed(1) + ' s' : '—'}</b></div></div>
@@ -117,6 +118,7 @@ function wire() {
 }
 
 export default {
-  mount(root, c) { el = root; ctx = c; wire(); render(); if (c.params?.action === 'export') doExport(); },
+  mount(root, c) { el = root; ctx = c; wire(); render(); offPrefs = bus.on('prefs', () => el.isConnected && !el.contains(document.activeElement?.closest?.('#s-name') || null) && render()); if (c.params?.action === 'export') doExport(); },
   onParams(p) { if (p.action === 'export') doExport(); },
+  unmount() { offPrefs?.(); offPrefs = null; },
 };

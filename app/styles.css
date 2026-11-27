@@ -425,9 +425,12 @@ a.btn{text-decoration:none}
 .switch input:checked+span{background:var(--accent)}
 .switch input:checked+span::after{transform:translateX(14px)}
 .switch input:disabled+span{opacity:.5}
-.accents{display:flex;gap:8px;flex-wrap:wrap}
-.accents button{width:28px;height:28px;border-radius:50%;border:2px solid transparent;cursor:pointer}
-.accents button.on{border-color:var(--text)}
+.accents{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px}
+.accent-opt{display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 4px;border:1px solid transparent;border-radius:10px;background:none;color:var(--text2);font-size:12px;cursor:pointer}
+.accent-opt:hover{background:var(--hover);color:var(--text)}
+.accent-opt.on{border-color:var(--border2);background:var(--panel2);color:var(--text)}
+.accent-opt i{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.accent-opt:focus-within{outline:2px solid var(--accent);outline-offset:1px}
 
 /* ---------- responsive ---------- */
 @media (max-width:1100px){

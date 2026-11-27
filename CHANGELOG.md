@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 — 2026-11-27
+- Accent color: 12 named presets + any custom color (Ajustes → Apariencia, or Ctrl+K "acento <color>"); button text switches to dark/white automatically for contrast.
+- Command palette matches commands word by word.
+
 ## 1.1.0 — 2026-11-27
 - **Notas y deberes** (new module): write sentences like in a chat — «un 10 en el examen de
   Programació del RA2» writes the grade in the right RA block/row of the Google Sheets grade book
