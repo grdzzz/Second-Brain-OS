@@ -1,0 +1,242 @@
+// Practice exam simulator: generated from library documents with ONE Claude
+// call; multiple-choice / true-false graded locally; open answers graded in ONE
+// batched Claude call (or self-graded when Claude is unavailable).
+import { store } from '../core/store.js';
+import { registry } from '../core/registry.js';
+import { icon } from '../core/icons.js';
+import { on, toast, modal, confirmDialog, empty, fieldHtml, readFields, scheduler } from '../core/ui.js';
+import { esc, uid, fmtDateTime, fmtRel, bus, sum, truncate } from '../core/util.js';
+import { ask, errorText, SAFETY, wrapDocs, status as aiStatus } from '../core/ai.js';
+import { subjectChip, subjectPairs } from '../core/subjects.js';
+import { gatherSources } from './sum-engine.js';
+import { addMistake } from '../core/mistakes.js';
+import * as xp from '../core/xp.js';
+
+const quizzes = () => store.col('quizzes');
+let el, ctx, offs = [], timerInt = null;
+const st = { view: 'list', quizId: null, run: null, attemptIdx: null, busy: false };
+const QT = { mcq: 'Opción múltiple', tf: 'Verdadero/Falso', short: 'Respuesta corta', open: 'Desarrollo' };
+
+async function newExamDialog(pre = {}) {
+  await store.load('docs');
+  const docs = store.col('docs').all().filter((d) => d.status === 'ready').sort((a, b) => (b.lastUsedAt || 0) - (a.lastUsedAt || 0));
+  if (!docs.length) return toast('Sube documentos a la biblioteca para generar exámenes.', 'error');
+  const sel = new Set(pre.docIds || []);
+  const { value } = await modal({
+    title: 'Nuevo examen de práctica', wide: true,
+    body: `<div class="lbl">Documentos</div><div class="rows list-card" style="max-height:200px;overflow:auto;margin-bottom:12px">${docs.map((d) => `<label class="row"><input type="checkbox" name="doc" value="${d.id}" ${sel.has(d.id) ? 'checked' : ''}><span class="grow t">${esc(d.name)}</span>${subjectChip(d.subjectId)}</label>`).join('')}</div>
+    <div class="form-grid">
+      ${fieldHtml({ id: 'title', label: 'Título', value: '' , placeholder: 'Se genera solo si lo dejas vacío' })}
+      ${fieldHtml({ id: 'count', label: 'Número de preguntas', type: 'number', value: 10, min: 3, max: 40 })}
+      ${fieldHtml({ id: 'difficulty', label: 'Dificultad', type: 'select', value: 'media', options: [['facil', 'Fácil'], ['media', 'Media'], ['dificil', 'Difícil'], ['mixta', 'Mixta']] })}
+      ${fieldHtml({ id: 'duration', label: 'Duración (min, 0 = sin límite)', type: 'number', value: 20, min: 0, max: 240 })}
+      ${fieldHtml({ id: 'subjectId', label: 'Asignatura', type: 'select', value: '', options: subjectPairs() })}
+      ${fieldHtml({ id: 'topics', label: 'Temas incluidos (opcional)', value: '' })}
+      ${fieldHtml({ id: 'criteria', label: 'Criterios de corrección', type: 'textarea', rows: 2, value: 'Valora la precisión de conceptos clave. En desarrollo, la estructura y que no falte nada esencial.' })}
+    </div>
+    <div class="lbl">Tipos de pregunta</div><div style="display:flex;gap:12px;flex-wrap:wrap">${Object.entries(QT).map(([k, l]) => `<label class="check-row"><input type="checkbox" name="qt" value="${k}" ${k !== 'open' ? 'checked' : ''}> ${l}</label>`).join('')}</div>`,
+    actions: [{ label: 'Cancelar', value: null }, { label: 'Generar examen', kind: 'primary', value: (w) => ({ ...readFields(w, [{ id: 'title' }, { id: 'count', type: 'number' }, { id: 'difficulty' }, { id: 'duration', type: 'number' }, { id: 'subjectId' }, { id: 'topics' }, { id: 'criteria' }]), docIds: [...w.querySelectorAll('[name=doc]:checked')].map((i) => i.value), types: [...w.querySelectorAll('[name=qt]:checked')].map((i) => i.value) }) }],
+  });
+  if (!value) return;
+  if (!value.docIds.length) return toast('Elige al menos un documento.', 'error');
+  if (!aiStatus().ready) return toast('Claude no está disponible en esta vista para generar el examen.', 'error');
+  st.busy = true; render();
+  try {
+    const { sources } = await gatherSources(value.docIds, { maxChars: 120000 });
+    const types = value.types.length ? value.types : ['mcq'];
+    const out = await ask(`Crea un examen de práctica de ${value.count} preguntas basado SOLO en los apuntes.
+Dificultad: ${value.difficulty}. Tipos: ${types.join(', ')} (repártelos). ${value.topics ? 'Temas: ' + value.topics + '.' : ''}
+Cada pregunta: {"type": "mcq"|"tf"|"short"|"open", "q": enunciado, "options": [4 opciones] (solo mcq), "answer": índice 0-3 (mcq) | true/false (tf) | respuesta modelo (short/open), "explanation": por qué es correcta y error típico, "topic": tema breve, "points": 1 (2 en desarrollo)}.
+Responde solo con JSON: {"title": título breve, "questions": [...]}.
+${SAFETY}
+
+${wrapDocs(sources)}`, { task: 'main', json: true });
+    const qs = (out?.questions || []).filter((q) => q && q.q && QT[q.type]).map((q) => ({ id: uid('q'), type: q.type, q: String(q.q), options: Array.isArray(q.options) ? q.options.map(String) : [], answer: q.type === 'tf' ? q.answer === true || q.answer === 'true' : q.type === 'mcq' ? Number(q.answer) || 0 : String(q.answer ?? ''), explanation: String(q.explanation || ''), topic: String(q.topic || 'General'), points: Number(q.points) || 1 }));
+    if (!qs.length) throw { code: 'invalid_json' };
+    const subjectId = value.subjectId || store.col('docs').get(value.docIds[0])?.subjectId || '';
+    const quiz = quizzes().put({ title: value.title || String(out.title || 'Examen de práctica'), docIds: value.docIds, subjectId, config: { duration: value.duration, difficulty: value.difficulty, criteria: value.criteria, types }, questions: qs, attempts: [] });
+    st.quizId = quiz.id; st.view = 'detail';
+  } catch (e) { toast(errorText(e), 'error', 5000); }
+  st.busy = false; render();
+}
+
+// ---------- taking ----------
+function start(quizId) {
+  const q = quizzes().get(quizId);
+  st.run = { quizId, answers: {}, startedAt: Date.now(), dur: (q.config?.duration || 0) * 60000 };
+  st.view = 'take'; render();
+  clearInterval(timerInt);
+  if (st.run.dur) timerInt = setInterval(() => {
+    const left = st.run ? st.run.dur - (Date.now() - st.run.startedAt) : 0;
+    const t = el.querySelector('#ex-timer');
+    if (t) t.textContent = fmtLeft(left);
+    if (st.run && left <= 0) { clearInterval(timerInt); toast('Tiempo agotado: corrigiendo.', 'info'); submit(true); }
+  }, 1000);
+}
+const fmtLeft = (ms) => { ms = Math.max(0, ms); const m = Math.floor(ms / 60000), s = Math.floor((ms % 60000) / 1000); return `${m}:${String(s).padStart(2, '0')}`; };
+
+async function submit(force = false) {
+  const run = st.run;
+  if (!run) return;
+  const q = quizzes().get(run.quizId);
+  const missing = q.questions.filter((x) => run.answers[x.id] == null || run.answers[x.id] === '').length;
+  if (!force && missing && !(await confirmDialog(`Quedan ${missing} preguntas sin responder. ¿Entregar igualmente?`, { ok: 'Entregar' }))) return;
+  clearInterval(timerInt);
+  st.busy = true; render();
+  const results = {};
+  for (const x of q.questions) {
+    const a = run.answers[x.id];
+    if (x.type === 'mcq') results[x.id] = { score: Number(a) === Number(x.answer) ? 1 : 0 };
+    if (x.type === 'tf') results[x.id] = { score: a === x.answer ? 1 : 0 };
+  }
+  const open = q.questions.filter((x) => (x.type === 'short' || x.type === 'open'));
+  let selfGrade = false;
+  if (open.length) {
+    const answered = open.filter((x) => String(run.answers[x.id] || '').trim());
+    open.filter((x) => !String(run.answers[x.id] || '').trim()).forEach((x) => { results[x.id] = { score: 0, feedback: 'Sin respuesta.' }; });
+    if (answered.length && aiStatus().ready) {
+      try {
+        const out = await ask(`Corrige estas respuestas de un examen de práctica. Criterios: ${q.config?.criteria || 'precisión y conceptos clave'}.
+Para cada una devuelve {"id", "score": 0 a 1 (permite parciales), "feedback": 1-2 frases concretas sobre qué falta o qué está mal, "reason": "knowledge"|"confusion"|"calculation"|"comprehension"|"attention"|"memory" si no es 1}.
+Responde solo con un array JSON.
+${SAFETY}
+${answered.map((x) => `<pregunta id="${x.id}">\nEnunciado: ${x.q}\nRespuesta modelo: ${x.answer}\nRespuesta del estudiante: ${String(run.answers[x.id]).slice(0, 4000)}\n</pregunta>`).join('\n')}`, { task: 'main', json: true });
+        for (const r of Array.isArray(out) ? out : []) if (results[r.id] === undefined && answered.some((x) => x.id === r.id)) results[r.id] = { score: Math.max(0, Math.min(1, Number(r.score) || 0)), feedback: String(r.feedback || ''), reason: r.reason };
+      } catch (e) { toast('No se pudieron corregir con Claude (' + errorText(e) + '). Autocorrígelas.', 'error', 6000); }
+    }
+    for (const x of answered) if (!results[x.id]) { results[x.id] = { score: null, self: true }; selfGrade = true; }
+  }
+  const attempt = { at: Date.now(), answers: run.answers, results, durationSec: Math.round((Date.now() - run.startedAt) / 1000) };
+  attempt.score = scoreOf(q, attempt);
+  quizzes().patch(q.id, { attempts: [...(q.attempts || []), attempt].slice(-20) });
+  st.run = null; st.busy = false; st.view = 'result'; st.attemptIdx = (q.attempts || []).length;
+  if (!selfGrade) finalize(q.id, st.attemptIdx);
+  render();
+}
+function scoreOf(q, att) {
+  const pts = sum(q.questions.map((x) => x.points || 1));
+  const got = sum(q.questions.map((x) => (att.results[x.id]?.score || 0) * (x.points || 1)));
+  return pts ? Math.round((got / pts) * 100) : 0;
+}
+async function finalize(quizId, idx) {
+  const q = quizzes().get(quizId);
+  const att = q.attempts[idx];
+  if (att.finalized) return;
+  xp.event('exam', 1, { examScore: att.score });
+  const auto = registry.enabled('errors') && registry.settings('errors').autoSave !== false;
+  let n = 0;
+  if (auto) {
+    for (const x of q.questions) {
+      const r = att.results[x.id];
+      if (!r || r.score == null || r.score >= 0.75) continue;
+      await addMistake({ question: x.q, mine: answerText(x, att.answers[x.id]) || '(sin respuesta)', correct: answerText(x, x.answer, true), explanation: [x.explanation, r.feedback].filter(Boolean).join('\n'), subjectId: q.subjectId || '', topic: x.topic, category: r.reason || 'knowledge', source: 'exam:' + q.id });
+      n++;
+    }
+  }
+  const attempts = [...q.attempts]; attempts[idx] = { ...att, finalized: true };
+  quizzes().patch(quizId, { attempts });
+  if (n) toast(`${n} fallo${n > 1 ? 's' : ''} guardado${n > 1 ? 's' : ''} en el cuaderno de errores`, 'info', 3500);
+}
+function answerText(x, a, model = false) {
+  if (a == null || a === '') return '';
+  if (x.type === 'mcq') return x.options[Number(a)] ?? '';
+  if (x.type === 'tf') return a === true || a === 'true' ? 'Verdadero' : 'Falso';
+  return String(a);
+}
+
+// ---------- views ----------
+function listView() {
+  const list = quizzes().all().sort((a, b) => b.updatedAt - a.updatedAt);
+  const atts = list.flatMap((q) => (q.attempts || []).map((a) => ({ q, a }))).sort((x, y) => y.a.at - x.a.at);
+  return `<div class="page-head"><div><h1>Simulador de exámenes</h1><div class="sub">Practica con preguntas generadas desde tus documentos.</div></div><div class="actions"><button class="btn btn-primary" data-a="new" ${st.busy ? 'disabled' : ''}>${st.busy ? '<span class="spin"></span>Generando…' : icon('plus', 15) + 'Nuevo examen'}</button></div></div>
+    ${atts.length ? `<div class="stats"><div class="stat"><b>${atts.length}</b><span>intentos</span></div><div class="stat"><b>${Math.round(sum(atts.map((x) => x.a.score)) / atts.length)} %</b><span>nota media</span></div><div class="stat"><b>${Math.max(...atts.map((x) => x.a.score))} %</b><span>mejor nota</span></div></div>` : ''}
+    ${list.length ? `<div class="list-card">${list.map((q) => { const last = q.attempts?.at(-1); return `<div class="row" data-quiz="${q.id}">${icon('exam', 16)}<div class="grow"><div class="t">${esc(q.title)}</div><div class="s">${q.questions.length} preguntas · ${q.config?.duration ? q.config.duration + ' min' : 'sin límite'} · ${fmtRel(q.createdAt)}</div></div>${subjectChip(q.subjectId)}${last ? `<span class="chip ${last.score >= 50 ? 'ok' : 'danger'}">${last.score} %</span>` : '<span class="chip">Sin hacer</span>'}</div>`; }).join('')}</div>` : empty('exam', 'Aún no hay exámenes', 'Elige documentos de la biblioteca, número de preguntas, dificultad y duración.')}`;
+}
+
+function topicBreakdown(q, att) {
+  const by = {};
+  for (const x of q.questions) { const r = att.results[x.id]; by[x.topic] ||= [0, 0]; by[x.topic][0] += (r?.score || 0) * (x.points || 1); by[x.topic][1] += x.points || 1; }
+  return Object.entries(by).map(([t, [g, n]]) => ({ t, p: Math.round((g / n) * 100) })).sort((a, b) => a.p - b.p);
+}
+
+function detailView() {
+  const q = quizzes().get(st.quizId);
+  if (!q) { st.view = 'list'; return listView(); }
+  const atts = q.attempts || [];
+  return `<div class="page-head"><div><button class="btn btn-sm btn-ghost" data-a="list">${icon('left', 14)}Exámenes</button><h1 style="margin-top:6px">${esc(q.title)}</h1><div class="sub">${q.questions.length} preguntas · ${q.config?.duration ? q.config.duration + ' min' : 'sin límite'} · ${(q.config?.types || []).map((t) => QT[t]).join(', ')}</div></div>
+    <div class="actions"><button class="btn btn-danger" data-a="delete">${icon('trash', 14)}</button><button class="btn btn-primary btn-lg" data-a="start">${icon('play', 15)}${atts.length ? 'Repetir' : 'Empezar'}</button></div></div>
+    ${atts.length ? `<div class="card"><div class="card-head"><h3>Historial</h3></div>${atts.map((a, i) => `<div class="mini-row" data-att="${i}"><span class="grow">${fmtDateTime(a.at)} · ${Math.round(a.durationSec / 60)} min</span><span class="chip ${a.score >= 50 ? 'ok' : 'danger'}">${a.score} %</span></div>`).reverse().join('')}</div>` : empty('play', 'Listo para empezar', 'Cuando lo entregues verás la corrección, explicaciones y tus puntos débiles.')}`;
+}
+
+function takeView() {
+  const run = st.run;
+  const q = quizzes().get(run.quizId);
+  const answered = q.questions.filter((x) => run.answers[x.id] != null && run.answers[x.id] !== '').length;
+  return `<div style="position:sticky;top:0;z-index:3;background:var(--bg);padding:10px 0;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border);margin-bottom:14px"><b class="grow" style="flex:1">${esc(q.title)}</b><span class="small muted">${answered}/${q.questions.length}</span>${run.dur ? `<span class="chip accent num" id="ex-timer">${fmtLeft(run.dur - (Date.now() - run.startedAt))}</span>` : ''}<button class="btn btn-ghost btn-sm" data-a="abandon">Abandonar</button><button class="btn btn-primary" data-a="submit" ${st.busy ? 'disabled' : ''}>${st.busy ? '<span class="spin"></span>Corrigiendo…' : 'Entregar'}</button></div>
+    ${q.questions.map((x, i) => `<div class="q-card"><div class="q-num">Pregunta ${i + 1} · ${QT[x.type]} · ${x.points || 1} pt</div><h4>${esc(x.q)}</h4>
+      ${x.type === 'mcq' ? x.options.map((o, j) => `<button class="opt ${Number(run.answers[x.id]) === j && run.answers[x.id] != null ? 'sel' : ''}" data-ans="${x.id}" data-v="${j}"><b>${'ABCDEF'[j]}</b> ${esc(o)}</button>`).join('')
+      : x.type === 'tf' ? `<div class="grid2">${[[true, 'Verdadero'], [false, 'Falso']].map(([v, l]) => `<button class="opt ${run.answers[x.id] === v ? 'sel' : ''}" data-ans="${x.id}" data-v="${v}">${l}</button>`).join('')}</div>`
+      : `<textarea class="input" rows="${x.type === 'open' ? 6 : 2}" data-text="${x.id}" placeholder="Tu respuesta…">${esc(run.answers[x.id] || '')}</textarea>`}</div>`).join('')}`;
+}
+
+function resultView() {
+  const q = quizzes().get(st.quizId);
+  const att = q.attempts[st.attemptIdx];
+  const needSelf = q.questions.filter((x) => att.results[x.id]?.self && att.results[x.id].score == null);
+  const topics = topicBreakdown(q, att);
+  const weak = topics.filter((t) => t.p < 60);
+  return `<div class="page-head"><div><button class="btn btn-sm btn-ghost" data-a="detail">${icon('left', 14)}${esc(q.title)}</button><h1 style="margin-top:6px">Resultado: ${att.score} %</h1><div class="sub">${fmtDateTime(att.at)} · ${Math.round(att.durationSec / 60)} min</div></div><div class="actions"><button class="btn" data-a="start">${icon('refresh', 14)}Repetir</button></div></div>
+    ${needSelf.length ? `<div class="banner warn">${icon('info', 15)}<span>Autocorrige ${needSelf.length} respuesta${needSelf.length > 1 ? 's' : ''} abierta${needSelf.length > 1 ? 's' : ''} comparándolas con la respuesta modelo.</span></div>` : ''}
+    <div class="grid2" style="margin-bottom:14px"><div class="card"><div class="card-head"><h3>Por tema</h3></div><div class="hbars">${topics.map((t) => `<div class="hbar"><span title="${esc(t.t)}">${esc(truncate(t.t, 22))}</span><div class="bar ${t.p < 50 ? 'danger' : t.p < 75 ? 'warn' : ''}"><i style="width:${t.p}%"></i></div><span class="num">${t.p} %</span></div>`).join('')}</div></div>
+    <div class="card"><div class="card-head"><h3>Puntos débiles</h3></div>${weak.length ? weak.map((t) => `<div class="mini-row"><span class="grow">${esc(t.t)}</span><span class="s">${t.p} %</span></div>`).join('') + (registry.enabled('errors') ? `<button class="btn btn-sm" style="margin-top:10px" data-a="to-errors">${icon('target', 13)}Ver cuaderno de errores</button>` : '') : '<p class="small dim">Ninguno por debajo del 60 %.</p>'}</div></div>
+    ${q.questions.map((x, i) => { const r = att.results[x.id] || {}; const mine = answerText(x, att.answers[x.id]); const ok = r.score >= 0.75; return `<div class="q-card" style="border-color:${r.score == null ? 'var(--warn)' : ok ? 'color-mix(in srgb,var(--ok) 50%,var(--border))' : 'color-mix(in srgb,var(--danger) 50%,var(--border))'}"><div class="q-num">Pregunta ${i + 1} · ${esc(x.topic)} · ${r.score == null ? 'por autocorregir' : Math.round(r.score * 100) + ' %'}</div><h4>${esc(x.q)}</h4>
+      <div class="small"><b>Tu respuesta:</b> ${esc(mine || '(sin respuesta)')}</div><div class="small"><b>Correcta:</b> ${esc(answerText(x, x.answer, true))}</div>
+      ${r.feedback ? `<div class="small muted" style="margin-top:6px">${esc(r.feedback)}</div>` : ''}${x.explanation ? `<details style="margin-top:6px"><summary class="small muted">Explicación</summary><div class="small">${esc(x.explanation)}</div></details>` : ''}
+      ${r.self && r.score == null ? `<div style="display:flex;gap:6px;margin-top:8px"><button class="btn btn-sm" data-self="${x.id}" data-s="1">Correcta</button><button class="btn btn-sm" data-self="${x.id}" data-s="0.5">Parcial</button><button class="btn btn-sm" data-self="${x.id}" data-s="0">Incorrecta</button></div>` : ''}</div>`; }).join('')}`;
+}
+
+function render() {
+  const v = { list: listView, detail: detailView, take: takeView, result: resultView }[st.view] || listView;
+  el.innerHTML = `<div class="page" style="max-width:900px">${v()}</div>`;
+}
+
+function wire() {
+  const re = scheduler(() => { if (st.view !== 'take' && !document.querySelector('.modal-wrap')) render(); });
+  offs.push(bus.on('store:change', ({ kind }) => { if (kind === 'quizzes') re(); }));
+  on(el, 'click', '[data-quiz]', (e, r) => { st.quizId = r.dataset.quiz; st.view = 'detail'; render(); });
+  on(el, 'click', '[data-att]', (e, r) => { st.attemptIdx = Number(r.dataset.att); st.view = 'result'; render(); });
+  on(el, 'click', '[data-ans]', (e, b) => { const v = b.dataset.v; st.run.answers[b.dataset.ans] = v === 'true' ? true : v === 'false' ? false : Number(v); const y = el.closest('.view').scrollTop; render(); el.closest('.view').scrollTop = y; });
+  on(el, 'input', '[data-text]', (e, t) => { st.run.answers[t.dataset.text] = t.value; });
+  on(el, 'click', '[data-self]', (e, b) => {
+    const q = quizzes().get(st.quizId);
+    const attempts = [...q.attempts];
+    const att = { ...attempts[st.attemptIdx], results: { ...attempts[st.attemptIdx].results, [b.dataset.self]: { score: Number(b.dataset.s), self: true } } };
+    att.score = scoreOf(q, att);
+    attempts[st.attemptIdx] = att;
+    quizzes().patch(q.id, { attempts });
+    if (!q.questions.some((x) => att.results[x.id]?.self && att.results[x.id].score == null)) finalize(q.id, st.attemptIdx);
+    render();
+  });
+  on(el, 'click', '[data-a]', async (e, b) => {
+    const a = b.dataset.a;
+    if (a === 'new') newExamDialog();
+    if (a === 'list') { st.view = 'list'; render(); }
+    if (a === 'detail') { st.view = 'detail'; render(); }
+    if (a === 'start') start(st.quizId);
+    if (a === 'submit') submit();
+    if (a === 'abandon' && (await confirmDialog('Se perderán las respuestas de este intento.', { ok: 'Abandonar', danger: true }))) { clearInterval(timerInt); st.run = null; st.view = 'detail'; render(); }
+    if (a === 'delete' && (await confirmDialog('¿Eliminar este examen y su historial?', { danger: true, ok: 'Eliminar' }))) { quizzes().remove(st.quizId); st.view = 'list'; render(); }
+    if (a === 'to-errors') ctx.navigate('errors');
+  });
+}
+
+export default {
+  mount(root, c) { el = root; ctx = c; wire(); this.onParams(c.params || {}); },
+  onParams(p) {
+    if (p.id && quizzes().get(p.id)) { st.quizId = p.id; st.view = 'detail'; }
+    if (st.view === 'take' && !st.run) st.view = 'detail';
+    render();
+    if (p.action === 'new') newExamDialog(p);
+  },
+  unmount() { offs.forEach((f) => f()); offs = []; /* an exam in progress keeps its answers in memory and timer state */ },
+};

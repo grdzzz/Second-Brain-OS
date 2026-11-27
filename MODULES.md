@@ -1,0 +1,86 @@
+# Modules
+
+| id | Name | Route | Storage kinds | Notes |
+|---|---|---|---|---|
+| dashboard | Inicio | `#home` | — (meta `dashboard`) | core; widgets in `dashboard.js` |
+| summarizer | Resúmenes | `#summaries` | convs, summaries, profiles | requires library |
+| library | Biblioteca | `#library` | docs, folders | + chunked `texts` |
+| planner | Planificador | `#planner` | tasks, events, exams, sessions | local study-plan algorithm |
+| flashcards | Flashcards | `#flashcards` | cards, decks | local SM-2 |
+| exams | Simulador | `#exams` | quizzes | requires library |
+| errors | Errores | `#errors` | mistakes | |
+| notes | Notas | `#notes` | notes | |
+| assistants | Asistentes IA | `#assistants` | assistants, achats | |
+| focus | Concentración | `#focus` | focus | timer service in `core/timer.js`; gamification in `core/xp.js` |
+| modules | Módulos | `#modules` | requests | core |
+| settings | Ajustes | `#settings` | — | core |
+
+## Add a module (e.g. "gestor de certificados y cursos")
+1. Create `app/modules/courses.js`:
+   ```js
+   import { store } from '../core/store.js';
+   import { esc } from '../core/util.js';
+   import { on, empty } from '../core/ui.js';
+   const col = () => store.col('courses');
+   let el, ctx;
+   function render() { el.innerHTML = `<div class="page"><div class="page-head"><h1>Cursos</h1></div>${col().all().length ? '…' : empty('graduation', 'Sin cursos')}</div>`; }
+   export default {
+     mount(root, c) { el = root; ctx = c; render(); on(el, 'click', '[data-a]', (e, b) => { /* … */ }); },
+     onParams(p) { render(); },   // optional: called when navigated to while mounted
+     unmount() {},                // optional: remove bus listeners / timers
+   };
+   ```
+2. Add its manifest to `MANIFESTS` in `app/modules/index.js`:
+   ```js
+   { id: 'courses', name: 'Cursos', icon: 'graduation', version: '1.0.0', route: 'courses', group: 'study',
+     description: 'Certificados y cursos.', load: () => import('./courses.js'), kinds: ['courses'], deps: [],
+     settings: [{ id: 'reminder', label: 'Recordatorio (días)', type: 'number', default: 7 }],
+     commands: [{ label: 'Nuevo curso', icon: 'plus', params: { action: 'new' } }] }
+   ```
+   That's all: sidebar, palette commands, module center, settings form, export/backup and
+   storage registration come from the manifest. Pick `icon` from `ICON_NAMES` in `core/icons.js`.
+3. Optional global search: add `search: {kind, label, icon, title(x), text(x), sub(x), params(x)}` to
+   the manifest (see `core/search.js`).
+4. Add it to the publish `files` list, add a mount check in `tests/smoke.mjs`, update this table and CHANGELOG.
+
+Manifest fields: `id` (unique, never reuse), `name`, `icon`, `description`, `version`, `route`
+(letters/digits/hyphens), `load`, `kinds` (collections it owns → used for export & purge),
+`deps` (enabling it enables deps; disabling a dep disables dependants), `settings` (schema
+rendered by the module center: `text|number|select|checkbox|textarea`, with `default`),
+`core` (cannot be disabled), `group` (`main|study|tools|system`), `commands` (palette).
+Read settings with `ctx.settings()` or `registry.settings(id)`.
+
+## Remove / disable a module without losing data
+- From the UI: Módulos → switch off (data kept) or Desinstalar → "Solo desactivar".
+- In code: removing the manifest hides the module but its collections stay in the store. Keep the
+  kind names reserved, or write a migration (`store.addMigration`) if you rename/move data.
+  To really delete: Desinstalar → "Desactivar y borrar datos" (double confirmation) or
+  `registry.purgeData(id)`.
+
+## Add a dashboard widget
+Append to `WIDGETS` in `app/modules/dashboard.js`:
+```js
+{ id: 'streak', title: 'Racha', icon: 'flame', size: 's', module: 'focus', kinds: ['focus'],
+  render: () => `<div class="big-num">…</div>`,            // pure HTML string, escape data with esc()
+  wire: (el) => on(el, 'click', '[data-x]', () => {}) }   // optional
+```
+`module` hides it when that module is disabled; `kinds` are loaded before `render`. Use
+`data-go="<route>" data-p="<action>"` on elements to navigate. Users add/resize/hide/reorder via
+"Personalizar"; new widgets appear in "Añadir widget" (not in existing layouts automatically).
+
+## Create an AI assistant
+- Without code: Asistentes IA → "Crear asistente" (name, icon, instructions, model tier, reference docs).
+- Built-in: add an object to `BUILTIN` in `app/modules/assistants.js`
+  (`{id:'b-…', name, icon, tier, description, instructions, starters}`), or `route` to open a module.
+
+## Cross-module conventions
+- Navigate with `ctx.navigate(route, params)`; modules read `params.action`, `params.id`, etc.
+  Existing entry points: `summaries {action:'new'|'calibrate', conv, docIds}`,
+  `library {action:'upload', id}`, `planner {action:'newTask'|'newExam', view:'plan'|'month', task}`,
+  `flashcards {action:'review'|'newCard'|'generate', summaryId, docId, doc, fromMistakes}`,
+  `exams {action:'new', docIds, id}`, `notes {action:'new', id}`, `focus {action:'start', minutes, label}`,
+  `settings {action:'export'}`, `modules {configure}`.
+- Shared helpers: subjects (`core/subjects.js`), mistakes (`core/mistakes.js`), XP events
+  (`xp.event('review'|'summary'|…)`), documents (`core/docs.js`).
+- React to data changes with `bus.on('store:change', ({kind,id}) => …)` and re-render through
+  `scheduler()`; unsubscribe in `unmount`.

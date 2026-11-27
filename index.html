@@ -1,0 +1,26 @@
+<title>Second Brain OS</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Kalam:wght@400;700&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="app/styles.css">
+<style>
+/* critical first paint (full styles in app/styles.css) */
+html,body{height:100%;margin:0}
+body{background:#0e0f11;color:#e8e9eb;font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+html[data-sb-theme=light] body{background:#fafafa;color:#18181b}
+#boot{position:fixed;inset:0;display:grid;place-items:center;color:#6b6f78;font-size:13px}
+#boot b{display:block;width:28px;height:28px;margin:0 auto 10px;border-radius:8px;background:#3fb68b;animation:bp 1s ease-in-out infinite alternate}
+@keyframes bp{to{opacity:.35}}
+</style>
+<script>
+// apply saved theme before first paint (per-device convenience only)
+try { var t = localStorage.getItem('sb-theme'); var a = localStorage.getItem('sb-accent');
+  if (t) document.documentElement.dataset.sbTheme = t === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : t;
+  else document.documentElement.dataset.sbTheme = 'dark';
+  if (a) document.documentElement.style.setProperty('--accent', a);
+} catch (e) { document.documentElement.dataset.sbTheme = 'dark'; }
+</script>
+<div id="boot"><div><b></b>Cargando Second Brain OS…</div></div>
+<div id="app" hidden></div>
+<script type="module" src="app/main.js"></script>
