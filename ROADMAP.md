@@ -10,7 +10,10 @@ Ideas ordered by expected value. Add new ones from the in-app "Solicitudes de fu
 - Visual drawing reservation editor (drag a box on the page preview instead of typing `[esquema | N líneas]`).
 - PDF export with an embedded Unicode font (math symbols, Greek) — today standard Latin-1 fonts.
 
-- Two-way sync: completing a calendar-linked task in the Planner should also gray it in Google Calendar.
+- Completing a calendar-linked task in the Planner should also gray it in Google Calendar.
+- Calendar: drag between all-day row and time grid; ICS import/export; per-calendar colors from Google.
+- Display events in the calendar's timezone (today: device timezone; writes use Europe/Madrid).
+- Desktop: free icon positions (today grid order) and multiple desktops.
 - Exams pending ("tengo examen el jueves") could also create a planner exam with topics.
 
 ## Later
@@ -20,6 +23,8 @@ Ideas ordered by expected value. Add new ones from the in-app "Solicitudes de fu
 - More modules: certificates & courses, English vocabulary, programming projects, reading list.
 
 ## Known limitations
+- Google Calendar sync is periodic (on open, focus, every few minutes while visible, or on demand):
+  the connector has no push/sync tokens and nothing runs while the artifact is closed.
 - AI requires opening the app inside Claude (the `sample` capability); outside, local features work.
 - Page fit is an estimate (calibrable), not a guarantee; very irregular handwriting needs feedback rounds.
 - Word: only `.docx` (not legacy `.doc`); images inside DOCX are ignored.

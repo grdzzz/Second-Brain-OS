@@ -11,7 +11,7 @@
 
 import { uid, now, bus, sleep } from './util.js';
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 const PAGE = 500;
 const TEXT_CHUNK = 60000; // chars per text chunk (<= ~180 KB even with multibyte chars)
 const MAX_DOC_BYTES = 250000;
@@ -262,6 +262,7 @@ class Store {
   async _migrate() {
     const cur = this.meta('schema', { version: 0 }).version;
     if (cur === 0) { this.setMeta('schema', { version: SCHEMA_VERSION }); return; }
+    if (cur < SCHEMA_VERSION) await this.snapshot('pre-v' + SCHEMA_VERSION).catch((e) => console.warn('snapshot failed', e)); // safety copy BEFORE migrating
     for (const m of this.migrations) {
       if (m.to > cur && m.to <= SCHEMA_VERSION) {
         await m.run(this);
@@ -271,18 +272,31 @@ class Store {
   }
 
   // ---------- export / import ----------
-  async exportAll() {
+  async exportAll({ texts = true } = {}) {
     const kinds = [...this.kinds].filter((k) => k !== 'texts');
     await this.load(kinds);
-    const data = { app: 'second-brain-os', schema: SCHEMA_VERSION, exportedAt: new Date().toISOString(), kinds: {}, texts: {} };
+    const data = { app: 'second-brain-os', schema: this.col('meta').get('schema')?.version || SCHEMA_VERSION, exportedAt: new Date().toISOString(), kinds: {}, texts: {} };
     for (const k of kinds) data.kinds[k] = [...this.col(k).map.values()];
     const docs = this.col('docs');
-    for (const d of docs.map.values()) {
+    if (texts) for (const d of docs.map.values()) {
       const t = await this.getText(d.id).catch(() => null);
       if (t) data.texts[d.id] = t;
     }
     return data;
   }
+  // Internal backup stored in the user's own private store (chunked text). Kept: last 3.
+  async snapshot(label) {
+    const data = await this.exportAll({ texts: false });
+    const id = 'bk_' + label.replace(/[^A-Za-z0-9_-]/g, '') + '_' + Date.now().toString(36);
+    const json = JSON.stringify(data);
+    await this.setText(id, json);
+    const list = [...(this.meta('backups', { list: [] }).list || []), { id, label, at: Date.now(), size: json.length, schema: data.schema }];
+    for (const old of list.slice(0, -3)) await this.delText(old.id).catch(() => {});
+    this.setMeta('backups', { list: list.slice(-3) });
+    await this.flush();
+    return id;
+  }
+  async readSnapshot(id) { const t = await this.getText(id); return t ? JSON.parse(t) : null; }
   validateBackup(data) {
     if (!data || data.app !== 'second-brain-os' || typeof data.kinds !== 'object') throw new Error('El archivo no es una copia de seguridad de Second Brain OS.');
     if (data.schema > SCHEMA_VERSION) throw new Error('La copia es de una versión más nueva de la app.');

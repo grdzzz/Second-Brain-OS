@@ -1,0 +1,120 @@
+// Dock (pinned + open apps, launcher) and system tray (real statuses only).
+import { store } from '../core/store.js';
+import { registry } from '../core/registry.js';
+import { icon } from '../core/icons.js';
+import { on, popMenu } from '../core/ui.js';
+import { esc, bus, fmtRel } from '../core/util.js';
+import { status as aiStatus } from '../core/ai.js';
+import { timer } from '../core/timer.js';
+import * as gcal from '../core/gcal.js';
+import * as notify from '../core/notify.js';
+import { appearance } from '../core/prefs.js';
+import { appColor } from './apps.js';
+import { clockText } from './desktop.js';
+import * as wm from './wm.js';
+
+const DEFAULT_PINNED = ['chat', 'calendar', 'summarizer', 'library', 'school', 'notes', 'planner'];
+const meta = () => store.meta('dock', { pinned: DEFAULT_PINNED });
+const pinned = () => (meta().pinned || DEFAULT_PINNED).filter((id) => registry.get(id)?.enabled);
+export function togglePin(id) { const p = meta().pinned || DEFAULT_PINNED; store.setMeta('dock', { pinned: p.includes(id) ? p.filter((x) => x !== id) : [...p, id] }); render(); }
+
+let root, tipEl;
+const item = (id) => {
+  const m = registry.get(id);
+  const w = wm.list().find((x) => x.appId === id);
+  const active = wm.focusedId() === id;
+  return `<button class="dock-it ${w ? 'open' : ''} ${active ? 'active' : ''} ${w?.minimized ? 'min' : ''}" data-app="${id}" draggable="true" aria-label="${esc(m.name)}" data-tip="${esc(m.name)}${w?.minimized ? ' (minimizada)' : ''}"><div class="app-tile" style="--c:${esc(appColor(id))}">${icon(m.icon, 20)}</div></button>`;
+};
+export function render() {
+  if (!root) return;
+  const pin = pinned();
+  const openOnly = wm.list().map((w) => w.appId).filter((id) => !pin.includes(id) && registry.get(id));
+  const a = appearance();
+  root.querySelector('.dock-wrap').classList.toggle('autohide', !!a.dockAutohide);
+  root.querySelector('.dock').innerHTML = `<button class="dock-it" data-launch aria-label="Aplicaciones" data-tip="Aplicaciones"><div class="app-tile" style="--c:#2a3150">${icon('grid', 20)}</div></button><span class="dock-sep"></span>${pin.map(item).join('')}${openOnly.length ? '<span class="dock-sep"></span>' + openOnly.map(item).join('') : ''}`;
+  renderTray();
+}
+export function renderTray() {
+  const t = root?.querySelector('.tray');
+  if (!t) return;
+  const ai = aiStatus();
+  const g = gcal.status();
+  const tm = timer.get();
+  const unread = notify.unread();
+  const tmMs = tm.running ? (tm.mode === 'stopwatch' ? timer.elapsed(tm) : timer.remaining(tm)) : 0;
+  const now = new Date();
+  const gIcon = g.state === 'syncing' ? `<span class="sync-spin" style="display:inline-grid">${icon('refresh', 15)}</span>` : icon(g.state === 'ok' || g.state === 'pending' ? 'cloud' : 'cloudoff', 16);
+  t.innerHTML = `
+    ${tm.running && registry.enabled('focus') ? `<button class="tray-b" data-sys="focus" data-tip="Concentración">${icon(tm.paused ? 'pause' : 'timer', 15)}<b class="num">${String(Math.floor(tmMs / 60000)).padStart(2, '0')}:${String(Math.floor((tmMs % 60000) / 1000)).padStart(2, '0')}</b></button>` : ''}
+    <button class="tray-b tray-hide-sm" data-sys="claude" data-tip="${ai.available === null ? 'Comprobando Claude…' : ai.ready ? 'Claude disponible (tu cuenta)' : 'Claude no disponible en esta vista'}"><span class="dot ${ai.available === null ? '' : ai.ready ? 'ok' : 'off'}"></span>Claude</button>
+    <button class="tray-b tray-hide-sm" data-sys="gcal" data-tip="${esc(g.label + (g.lastSync ? ' · ' + fmtRel(g.lastSync) : ''))}" style="color:${g.state === 'ok' ? 'var(--ok)' : g.state === 'error' ? 'var(--danger)' : 'var(--text3)'}">${gIcon}</button>
+    <button class="tray-b" data-sys="notifs" data-tip="Notificaciones" aria-label="Notificaciones">${icon('bell', 16)}${unread ? `<span class="badge-n">${unread > 99 ? '99+' : unread}</span>` : ''}</button>
+    <button class="tray-b" data-sys="cc" data-tip="Centro de control" aria-label="Centro de control">${icon('sliders', 16)}</button>
+    <button class="tray-b tray-clock" data-sys="clock" data-tip="Abrir calendario"><b>${esc(clockText(now))}</b><small>${now.toLocaleDateString(undefined, { day: '2-digit', month: '2-digit', year: 'numeric' })}</small></button>`;
+}
+
+function showTip(el) {
+  hideTip();
+  const text = el.dataset.tip; if (!text) return;
+  tipEl = Object.assign(document.createElement('div'), { className: 'tip glass', textContent: text });
+  document.body.append(tipEl);
+  const r = el.getBoundingClientRect();
+  tipEl.style.left = Math.max(6, Math.min(innerWidth - tipEl.offsetWidth - 6, r.left + r.width / 2 - tipEl.offsetWidth / 2)) + 'px';
+  tipEl.style.top = r.top - tipEl.offsetHeight - 10 + 'px';
+}
+const hideTip = () => { tipEl?.remove(); tipEl = null; };
+
+export function mount(container) {
+  root = container;
+  root.innerHTML = `<div class="dock-hot"></div><div class="dock-wrap"><nav class="dock glass" aria-label="Dock"></nav></div><div class="tray glass" role="toolbar" aria-label="Sistema"></div>`;
+  render();
+  const dock = root.querySelector('.dock');
+  on(root, 'click', '[data-launch]', () => import('./panels.js').then((p) => p.toggleLauncher()));
+  on(dock, 'click', '[data-app]', (e, b) => { hideTip(); wm.toggle(b.dataset.app); });
+  on(dock, 'contextmenu', '[data-app]', (e, b) => {
+    e.preventDefault(); hideTip();
+    const id = b.dataset.app; const w = wm.list().find((x) => x.appId === id);
+    popMenu(b, [
+      { icon: 'right', label: w ? 'Mostrar' : 'Abrir', run: () => wm.open(id) },
+      ...(w ? [{ icon: 'minus', label: 'Minimizar', run: () => wm.minimize(id) }, { icon: 'x', label: 'Cerrar', run: () => wm.close(id) }] : []),
+      { icon: 'pin', label: pinned().includes(id) ? 'Desanclar del dock' : 'Anclar al dock', run: () => togglePin(id) },
+    ]);
+  });
+  on(root, 'mouseover', '[data-tip]', (e, b) => showTip(b));
+  on(root, 'mouseout', '[data-tip]', hideTip);
+  on(root.querySelector('.tray'), 'click', '[data-sys]', (e, b) => {
+    hideTip();
+    const s = b.dataset.sys;
+    if (s === 'notifs') import('./panels.js').then((p) => p.toggleNotifications());
+    if (s === 'cc') import('./panels.js').then((p) => p.toggleControl());
+    if (s === 'clock') wm.open('calendar', { date: Date.now() });
+    if (s === 'gcal') wm.open('settings', { section: 'integraciones' });
+    if (s === 'claude') import('./panels.js').then((p) => p.toggleControl());
+    if (s === 'focus') wm.open('focus');
+  });
+  // drag to reorder pinned apps
+  let dragId = null;
+  on(dock, 'dragstart', '[data-app]', (e, b) => { dragId = b.dataset.app; hideTip(); });
+  on(dock, 'dragover', '[data-app]', (e, b) => { if (dragId && pinned().includes(b.dataset.app)) { e.preventDefault(); b.classList.add('drop'); } });
+  on(dock, 'dragleave', '[data-app]', (e, b) => b.classList.remove('drop'));
+  on(dock, 'drop', '[data-app]', (e, b) => {
+    e.preventDefault(); b.classList.remove('drop');
+    const to = b.dataset.app; if (!dragId || dragId === to) return;
+    const p = [...(meta().pinned || DEFAULT_PINNED)].filter((x) => x !== dragId);
+    p.splice(p.indexOf(to), 0, dragId); store.setMeta('dock', { pinned: p }); dragId = null; render();
+  });
+  // auto-hide: reveal when the pointer reaches the bottom edge
+  const wrap = root.querySelector('.dock-wrap');
+  let hideT;
+  root.querySelector('.dock-hot').addEventListener('mouseenter', () => { clearTimeout(hideT); wrap.classList.add('peek'); });
+  dock.addEventListener('mouseenter', () => { clearTimeout(hideT); wrap.classList.add('peek'); });
+  dock.addEventListener('mouseleave', () => { hideT = setTimeout(() => wrap.classList.remove('peek'), 600); });
+  // live updates
+  bus.on('wm:change', render);
+  bus.on('modules:change', render);
+  bus.on('appearance', render);
+  for (const ev of ['ai:status', 'gcal:status', 'notifs', 'clock', 'timer']) bus.on(ev, renderTray);
+  let ti = null;
+  const runTimer = () => { clearInterval(ti); ti = null; if (timer.get().running) ti = setInterval(() => { timer.tick(); renderTray(); bus.emit('timer:tick'); }, 1000); };
+  bus.on('timer', runTimer); runTimer();
+}

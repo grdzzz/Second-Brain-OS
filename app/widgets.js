@@ -1,0 +1,112 @@
+// Desktop widgets (WidgetContainer content). Each widget renders from REAL data
+// and refreshes independently when one of its `deps` (store kinds or bus events) changes.
+// Add a widget: append an object here (see MODULES.md → "Añadir un widget").
+import { store } from './core/store.js';
+import { registry } from './core/registry.js';
+import { icon } from './core/icons.js';
+import { esc, fmtTime, fmtDue, fmtRel, fmtMin, dayKey, startOfDay, DAY, parseDayKey, debounce, truncate } from './core/util.js';
+import * as cal from './core/calendar.js';
+import * as notify from './core/notify.js';
+import * as xp from './core/xp.js';
+
+const none = (t) => `<div class="wg-sub">${esc(t)}</div>`;
+const row = (inner, attrs = '') => `<div class="mini-row" ${attrs}>${inner}</div>`;
+const col = (k) => (store.kinds.has(k) && store.col(k).loaded ? store.col(k).all() : []);
+const until = (t) => { const m = Math.round((t - Date.now()) / 60000); return m < 60 ? `en ${Math.max(0, m)} min` : m < 1440 ? `en ${Math.floor(m / 60)} h ${m % 60 ? (m % 60) + ' min' : ''}` : fmtDue(t); };
+
+export const OS_WIDGETS = [
+  {
+    id: 'next', title: 'Lo siguiente', deps: ['calendar:change', ...cal.KINDS],
+    render() {
+      const e = cal.nextEvent();
+      if (!e) return none('No hay eventos próximos en los próximos 30 días.');
+      return `<div data-open="calendar" data-date="${e.start}" style="cursor:pointer"><div class="wg-t"><span>Lo siguiente</span><span>${e.start <= Date.now() ? 'ahora' : until(e.start)}</span></div><div class="wg-big">${fmtTime(e.start)} ${esc(e.title)}</div><div class="wg-sub"><i class="swatch" style="background:${esc(e.color)}"></i> ${esc(cal.cat(e.cat).name)} · ${fmtMin((e.end - e.start) / 60000)}${e.location ? ' · ' + esc(e.location) : ''}</div></div>`;
+    },
+  },
+  {
+    id: 'exam', title: 'Próximo examen', module: 'planner', deps: ['exams'],
+    render() {
+      const x = col('exams').filter((e) => e.date >= startOfDay()).sort((a, b) => a.date - b.date)[0];
+      if (!x) return `<div class="wg-t"><span>Próximo examen</span></div>${none('Sin exámenes próximos.')}`;
+      const d = Math.round((startOfDay(x.date) - startOfDay()) / DAY);
+      const p = Math.max(0.04, Math.min(1, 1 - d / 30));
+      const C = 2 * Math.PI * 26;
+      return `<div style="display:flex;gap:12px;align-items:center;cursor:pointer" data-open="planner" data-view="plan"><div class="ring-s"><svg viewBox="0 0 62 62"><circle cx="31" cy="31" r="26" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="5"/><circle cx="31" cy="31" r="26" fill="none" stroke="var(--violet)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - p)}"/></svg><b>${d}<small>${d === 1 ? 'día' : 'días'}</small></b></div>
+        <div style="min-width:0"><div class="wg-t"><span>Próximo examen</span></div><div class="wg-big">${esc(x.title)}</div><div class="wg-sub">${esc(new Date(x.date).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }))}${x.topics?.length ? ` · ${x.topics.length} temas` : ''}</div></div></div>`;
+    },
+  },
+  {
+    id: 'today', title: 'Agenda de hoy', deps: ['calendar:change', ...cal.KINDS],
+    render() {
+      const list = cal.dayEvents(Date.now());
+      return `<div class="wg-t"><span>Agenda de hoy</span><span>${list.length}</span></div>${list.length ? list.slice(0, 7).map((e) => row(`<i class="swatch" style="background:${esc(e.color)}"></i><span class="grow" style="${e.state === 'past' ? 'opacity:.5' : ''}">${esc(e.title)}</span><span class="s">${e.allDay ? 'todo el día' : fmtTime(e.start)}</span>`, `data-open="calendar" data-date="${e.start}"`)).join('') : none('Nada en el calendario hoy.')}`;
+    },
+  },
+  {
+    id: 'urgent', title: 'Tareas urgentes', module: 'planner', deps: ['tasks'],
+    render() {
+      const lim = startOfDay() + 3 * DAY;
+      const list = col('tasks').filter((t) => t.status !== 'done' && ((t.due && t.due < lim) || t.priority === 'high')).sort((a, b) => (a.due || 9e15) - (b.due || 9e15)).slice(0, 5);
+      return `<div class="wg-t"><span>Tareas urgentes</span><span>${list.length}</span></div>${list.length ? list.map((t) => row(`<span class="grow">${esc(t.title)}</span><span class="s ${t.due && t.due < Date.now() ? 'prio-high' : ''}">${t.due ? fmtDue(t.due) : 'prioridad alta'}</span>`, `data-open="planner" data-task="${t.id}"`)).join('') : none('Nada urgente.')}`;
+    },
+  },
+  {
+    id: 'due', title: 'Entregas pendientes', deps: ['calendar:change', ...cal.KINDS],
+    render() {
+      const list = cal.events(Date.now() - DAY, Date.now() + 21 * DAY, { includeHidden: true }).filter((e) => e.cat === 'entregas' && !/^✅/.test(e.title) && e.end > Date.now()).slice(0, 5);
+      return `<div class="wg-t"><span>Entregas</span><span>${list.length}</span></div>${list.length ? list.map((e) => row(`<span class="grow">${esc(e.title)}</span><span class="s">${fmtDue(e.start)}</span>`, `data-open="calendar" data-date="${e.start}"`)).join('') : none('Sin entregas en las próximas 3 semanas.')}`;
+    },
+  },
+  {
+    id: 'projects', title: 'Proyectos', module: 'projects', deps: ['projects'],
+    render() {
+      const list = col('projects').filter((p) => p.status !== 'archived' && p.status !== 'done').slice(0, 4);
+      if (!list.length) return `<div class="wg-t"><span>Proyectos</span></div>${none('Sin proyectos activos.')}`;
+      return `<div class="wg-t"><span>Proyectos</span><span>${list.length}</span></div>${list.map((p) => { const ms = p.milestones || []; const pc = ms.length ? Math.round((ms.filter((m) => m.done).length / ms.length) * 100) : 0; const next = ms.filter((m) => !m.done).sort((a, b) => (a.date || '9').localeCompare(b.date || '9'))[0]; return `<div style="margin:8px 0;cursor:pointer" data-open="projects" data-id="${p.id}"><div style="display:flex;justify-content:space-between;font-size:13px;font-weight:600"><span>${esc(p.name)}</span><span class="num">${pc} %</span></div>${next ? `<div class="wg-sub">Hito: ${esc(next.title)}${next.date ? ' · ' + fmtDue(parseDayKey(next.date)) : ''}</div>` : ''}<div class="bar" style="margin-top:6px"><i style="width:${pc}%;background:${esc(cal.cat(p.area || 'empresa').color)}"></i></div></div>`; }).join('')}`;
+    },
+  },
+  {
+    id: 'notifs', title: 'Avisos', deps: ['notifs', 'notifs:bus'],
+    render() {
+      const list = col('notifs').filter((n) => !n.read && !notify.prefs().muted[n.cat]).sort((a, b) => b.at - a.at).slice(0, 3);
+      return `<div class="wg-t"><span>Avisos</span><span>${notify.unread()} sin leer</span></div>${list.length ? list.map((n) => row(`<span class="grow">${esc(n.title)}</span><span class="s">${fmtRel(n.at)}</span>`, `data-notif="${n.id}"`)).join('') : none('Todo al día.')}`;
+    },
+  },
+  {
+    id: 'finance', title: 'Finanzas', module: 'finance', deps: ['money'],
+    async render() {
+      const { summary } = await import('./modules/finance.js');
+      if (!col('money').length) return `<div class="wg-t"><span>Finanzas</span></div>${none('Sin movimientos registrados. Apunta ingresos y gastos en Finanzas.')}`;
+      const s = summary();
+      return `<div data-open="finance" style="cursor:pointer"><div class="wg-t"><span>Dinero libre</span><span>${esc(s.monthName)}</span></div><div class="wg-big num">${s.fmt(s.free)}</div><div class="wg-sub">Gastado este mes: ${s.fmt(s.spentMonth)}${s.nextPayment ? ` · próximo pago: ${esc(s.nextPayment.concept)}, ${fmtDue(parseDayKey(s.nextPayment.date))}` : ''}</div></div>`;
+    },
+  },
+  {
+    id: 'quicknote', title: 'Nota rápida', deps: [],
+    render: () => `<div class="wg-t"><span>Nota rápida</span></div><textarea class="quick-note" id="wg-qn" placeholder="Apunta algo… (se guarda solo)" style="min-height:70px">${esc(store.meta('quicknote', { text: '' }).text)}</textarea>`,
+    wire(el) { const save = debounce((v) => store.setMeta('quicknote', { text: v }), 500); el.querySelector('#wg-qn')?.addEventListener('input', (e) => save(e.target.value)); },
+  },
+  {
+    id: 'recent', title: 'Actividad reciente', deps: ['docs', 'notes', 'summaries', 'chats', 'quizzes'],
+    render() {
+      const items = [
+        ...col('docs').map((x) => ({ t: x.lastUsedAt || x.updatedAt, label: x.name, ic: 'file', app: 'library', id: x.id })),
+        ...col('notes').filter((x) => !x.isTemplate).map((x) => ({ t: x.updatedAt, label: x.title || 'Nota', ic: 'note', app: 'notes', id: x.id })),
+        ...col('summaries').map((x) => ({ t: x.updatedAt, label: x.title, ic: 'feather', app: 'summarizer', conv: x.convId })),
+        ...col('chats').map((x) => ({ t: x.updatedAt, label: x.title, ic: 'chat', app: 'chat', id: x.id })),
+      ].filter((x) => registry.enabled(x.app)).sort((a, b) => b.t - a.t).slice(0, 5);
+      return `<div class="wg-t"><span>Actividad reciente</span></div>${items.length ? items.map((x) => row(`${icon(x.ic, 13)}<span class="grow">${esc(truncate(x.label || '', 40))}</span><span class="s">${fmtRel(x.t)}</span>`, `data-open="${x.app}" ${x.id ? `data-id="${x.id}"` : ''} ${x.conv ? `data-conv="${x.conv}"` : ''}`)).join('') : none('Aún no hay actividad.')}`;
+    },
+  },
+  {
+    id: 'focus', title: 'Concentración', module: 'focus', deps: ['focus'],
+    render() {
+      const today = col('focus').filter((f) => f.at >= startOfDay()).reduce((a, f) => a + f.minutes, 0);
+      return `<div data-open="focus" style="cursor:pointer"><div class="wg-t"><span>Concentración</span>${xp.enabled() ? `<span>Nivel ${xp.level(xp.state().total)}</span>` : ''}</div><div class="wg-big">${fmtMin(today)} hoy</div></div>`;
+    },
+  },
+];
+export const DEFAULT_OS_WIDGETS = ['next', 'exam', 'today', 'due', 'urgent', 'notifs', 'projects', 'finance', 'quicknote', 'recent'];
+export const usableWidget = (w) => !w.module || registry.enabled(w.module);
+export const widgetKinds = () => [...new Set(OS_WIDGETS.flatMap((w) => w.deps).filter((d) => store.kinds.has(d)))];
+void dayKey;

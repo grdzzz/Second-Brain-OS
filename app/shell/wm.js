@@ -1,0 +1,262 @@
+// WindowManager: every app (module) opens in a GlassWindow.
+// Desktop mode (≥1024px): free windows — move, resize, snap to halves/maximize,
+// split view, z-order/focus, geometry remembered per app.
+// Stack mode (<1024px): apps are full screen, one at a time (tablet/phone).
+// Minimized windows are display:none (no paint) and modules get a visibility event.
+import { store } from '../core/store.js';
+import { registry } from '../core/registry.js';
+import { icon } from '../core/icons.js';
+import { bus, debounce, esc } from '../core/util.js';
+import { skeleton, empty, popMenu } from '../core/ui.js';
+import { appColor } from './apps.js';
+
+const wins = new Map(); // appId -> {appId, el, body, mod, minimized, max, snap, z}
+let host, zTop = 20, mode = 'desktop', ctxFactory;
+export const perfViews = {};
+const geo = () => store.meta('windows', { rects: {}, open: [], focused: null });
+const saveGeo = debounce(() => {
+  const rects = { ...geo().rects };
+  for (const w of wins.values()) if (!w.max && !w.snap && mode === 'desktop') rects[w.appId] = rectOf(w.el);
+  store.setMeta('windows', { rects, open: [...wins.keys()], focused: focusedId() });
+}, 400);
+const rectOf = (el) => ({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight });
+
+export function initWM(container, makeCtx) {
+  host = container; ctxFactory = makeCtx;
+  const mq = matchMedia('(max-width:1023px)');
+  const setMode = () => { mode = mq.matches ? 'stack' : 'desktop'; document.documentElement.dataset.wm = mode; for (const w of wins.values()) applyMode(w); bus.emit('wm:change'); };
+  mq.addEventListener('change', setMode); setMode();
+  addEventListener('resize', debounce(() => { for (const w of wins.values()) clampIntoView(w); }, 150));
+}
+export const getMode = () => mode;
+export const list = () => [...wins.values()];
+export const isOpen = (id) => wins.has(id);
+export function focusedId() {
+  let best = null;
+  for (const w of wins.values()) if (!w.minimized && (!best || w.z > best.z)) best = w;
+  return best?.appId || null;
+}
+
+function area() { return { W: host.clientWidth, H: host.clientHeight }; }
+function defaultRect(appId) {
+  const { W, H } = area();
+  const n = wins.size;
+  const w = Math.min(W - 40, appId === 'calendar' ? 1080 : appId === 'summarizer' ? 1180 : 960);
+  const h = Math.min(H - 30, 700);
+  return { x: Math.max(10, (W - w) / 2 + (n % 5) * 28 - 56), y: Math.max(10, (H - h) / 2 + (n % 5) * 22 - 30), w, h };
+}
+function place(el, r) { Object.assign(el.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px', transform: '' }); }
+function clampIntoView(w) {
+  if (mode !== 'desktop' || w.max || w.snap) return;
+  const { W, H } = area();
+  const r = rectOf(w.el);
+  const nr = { w: Math.min(r.w, W), h: Math.min(r.h, H), x: Math.min(Math.max(0, r.x), Math.max(0, W - 120)), y: Math.min(Math.max(0, r.y), Math.max(0, H - 44)) };
+  place(w.el, nr);
+}
+function applyMode(w) {
+  w.el.classList.toggle('max', mode === 'stack' || w.max);
+  if (mode === 'stack') { const f = focusedId(); w.el.classList.toggle('hidden-app', w.minimized || (f && f !== w.appId)); }
+  else w.el.classList.toggle('hidden-app', w.minimized);
+}
+
+export function focus(appId) {
+  const w = wins.get(appId);
+  if (!w) return;
+  w.z = ++zTop; w.el.style.zIndex = w.z;
+  if (w.minimized) { w.minimized = false; notifyVis(w, true); }
+  for (const o of wins.values()) { o.el.classList.toggle('active', o === w); applyMode(o); }
+  bus.emit('wm:change'); saveGeo();
+}
+function notifyVis(w, visible) { try { w.mod?.onVisibility?.(visible); } catch {} bus.emit('wm:visibility', { appId: w.appId, visible }); }
+
+export async function open(appId, params = null) {
+  const m = registry.get(appId);
+  if (!m) return;
+  let w = wins.get(appId);
+  if (w) {
+    focus(appId);
+    if (params && w.mod?.onParams) w.mod.onParams(params);
+    return w;
+  }
+  const el = document.createElement('section');
+  el.className = 'win glass';
+  el.dataset.app = appId;
+  el.style.setProperty('--c', appColor(appId));
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-label', m.name);
+  el.innerHTML = `<header class="win-bar"><span class="win-ico">${icon(m.icon, 14)}</span><span class="win-title">${esc(m.name)}</span>
+    <div class="win-ctl"><button data-w="min" title="Minimizar" aria-label="Minimizar">${icon('minus', 15)}</button><button data-w="max" title="Maximizar / restaurar" aria-label="Maximizar">${icon('resize', 14)}</button><button data-w="close" class="cls" title="Cerrar" aria-label="Cerrar">${icon('x', 15)}</button></div></header>
+    <div class="win-body view" tabindex="-1"></div>${['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map((d) => `<div class="rz rz-${d}" data-rz="${d}"></div>`).join('')}`;
+  host.append(el);
+  const body = el.querySelector('.win-body');
+  w = { appId, el, body, mod: null, minimized: false, max: false, snap: null, z: ++zTop };
+  wins.set(appId, w);
+  const saved = geo().rects[appId];
+  const r = saved ? { ...saved } : defaultRect(appId);
+  place(el, r);
+  if (saved?.max) w.max = true;
+  wire(w);
+  focus(appId);
+  clampIntoView(w);
+  if (!m.enabled) {
+    body.innerHTML = `<div class="page">${empty(m.icon, `${m.name} está desactivado`, 'Sus datos se conservan. Puedes activarlo de nuevo.', `<button class="btn btn-primary" data-enable="${m.id}">Activar módulo</button>`)}</div>`;
+    body.querySelector('[data-enable]').onclick = () => { registry.setEnabled(m.id, true); close(appId, true); open(appId, params); };
+    return w;
+  }
+  const t = performance.now();
+  const sk = setTimeout(() => { if (!w.mod) body.innerHTML = `<div class="page">${skeleton(6)}</div>`; }, 90);
+  try {
+    const [mod] = await Promise.all([registry.load(appId), store.load(m.kinds || [])]);
+    clearTimeout(sk);
+    if (!wins.has(appId)) return null; // closed while loading
+    const mountEl = document.createElement('div');
+    mountEl.className = 'view-inner'; mountEl.style.height = '100%';
+    body.replaceChildren(mountEl);
+    w.mod = mod;
+    await mod.mount(mountEl, ctxFactory(appId, params || {}, (title) => { el.querySelector('.win-title').textContent = title || m.name; }));
+    perfViews[appId] = Math.round(performance.now() - t);
+  } catch (e) {
+    clearTimeout(sk);
+    console.error(e);
+    body.innerHTML = `<div class="page">${empty('alert', 'No se pudo abrir esta aplicación', String(e.message || e.code || e), '<button class="btn" data-retry>Reintentar</button>')}</div>`;
+    body.querySelector('[data-retry]').onclick = () => { close(appId, true); open(appId, params); };
+  }
+  saveGeo();
+  return w;
+}
+
+export function close(appId, instant = false) {
+  const w = wins.get(appId);
+  if (!w) return;
+  wins.delete(appId);
+  try { w.mod?.unmount?.(); } catch (e) { console.error(e); }
+  const done = () => w.el.remove();
+  if (instant || document.documentElement.dataset.motion === 'off') done();
+  else { w.el.classList.add('closing'); setTimeout(done, 140); }
+  const f = focusedId(); if (f) focus(f);
+  bus.emit('wm:change'); saveGeo();
+}
+export function closeAll() { for (const id of [...wins.keys()]) close(id, true); }
+export function minimize(appId) {
+  const w = wins.get(appId);
+  if (!w || w.minimized) return;
+  w.el.classList.add('minimizing');
+  setTimeout(() => { w.el.classList.remove('minimizing'); w.minimized = true; applyMode(w); notifyVis(w, false); const f = focusedId(); if (f) focus(f); bus.emit('wm:change'); }, document.documentElement.dataset.motion === 'off' ? 0 : 180);
+}
+export function toggle(appId) {
+  const w = wins.get(appId);
+  if (!w) return open(appId);
+  if (w.minimized || focusedId() !== appId) focus(appId); else minimize(appId);
+}
+export function toggleMax(appId) {
+  const w = wins.get(appId);
+  if (!w || mode === 'stack') return;
+  if (w.snap) { w.snap = null; w.max = true; }
+  else { w.max = !w.max; const rects = { ...geo().rects, [appId]: { ...(geo().rects[appId] || rectOf(w.el)), max: w.max } }; store.setMeta('windows', { rects }); }
+  applyMode(w); bus.emit('wm:change');
+}
+export function snap(appId, side) {
+  const w = wins.get(appId);
+  if (!w || mode === 'stack') return;
+  const { W, H } = area();
+  if (side === 'max') { w.max = true; w.snap = null; applyMode(w); return; }
+  w.max = false; w.snap = side;
+  if (!w.preSnap) w.preSnap = rectOf(w.el);
+  place(w.el, { x: side === 'left' ? 0 : W / 2, y: 0, w: W / 2, h: H });
+  applyMode(w); focus(appId);
+}
+export function split(a, b) { if (!wins.has(b)) open(b).then(() => { snap(a, 'left'); snap(b, 'right'); }); else { snap(a, 'left'); snap(b, 'right'); } }
+export function home() { for (const w of wins.values()) if (!w.minimized) { w.minimized = true; applyMode(w); notifyVis(w, false); } bus.emit('wm:change'); }
+
+// ---------- pointer interactions ----------
+function wire(w) {
+  const { el } = w;
+  el.addEventListener('pointerdown', () => { if (focusedId() !== w.appId) focus(w.appId); }, true);
+  el.querySelector('.win-ctl').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-w]'); if (!b) return;
+    if (b.dataset.w === 'close') close(w.appId);
+    if (b.dataset.w === 'min') mode === 'stack' ? home() : minimize(w.appId);
+    if (b.dataset.w === 'max') toggleMax(w.appId);
+  });
+  const bar = el.querySelector('.win-bar');
+  bar.addEventListener('dblclick', (e) => { if (!e.target.closest('button')) toggleMax(w.appId); });
+  bar.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    const others = [...wins.keys()].filter((k) => k !== w.appId);
+    popMenu(bar, [
+      { icon: 'columns', label: 'Ajustar a la izquierda', run: () => snap(w.appId, 'left') },
+      { icon: 'columns', label: 'Ajustar a la derecha', run: () => snap(w.appId, 'right') },
+      ...others.map((o) => ({ icon: 'sidebar', label: `Vista dividida con ${registry.get(o)?.name}`, run: () => split(w.appId, o) })),
+      '-', { icon: 'minus', label: 'Minimizar', run: () => minimize(w.appId) }, { icon: 'x', label: 'Cerrar', run: () => close(w.appId) },
+    ]);
+  });
+  // drag to move (transform while dragging, commit on release), snap to edges
+  bar.addEventListener('pointerdown', (e) => {
+    if (mode === 'stack' || e.button !== 0 || e.target.closest('button')) return;
+    const start = { x: e.clientX, y: e.clientY };
+    let r = rectOf(el), moved = false, ghost = null, target = null;
+    const hostR = host.getBoundingClientRect();
+    bar.setPointerCapture(e.pointerId);
+    const move = (ev) => {
+      const dx = ev.clientX - start.x, dy = ev.clientY - start.y;
+      if (!moved && Math.hypot(dx, dy) < 4) return;
+      if (!moved) {
+        moved = true; el.classList.add('dragging');
+        if (w.max || w.snap) { // un-maximize under the cursor
+          const pr = w.preSnap || geo().rects[w.appId] || defaultRect(w.appId);
+          w.max = false; w.snap = null; w.preSnap = null; applyMode(w);
+          const ratio = (start.x - hostR.left - r.x) / Math.max(1, r.w);
+          r = { ...pr, x: start.x - hostR.left - pr.w * ratio, y: 0 };
+          place(el, r);
+        }
+      }
+      el.style.transform = `translate3d(${dx}px,${dy}px,0)`;
+      const px = ev.clientX - hostR.left, py = ev.clientY - hostR.top;
+      const { W, H } = area();
+      target = py < 6 ? 'max' : px < 8 ? 'left' : px > W - 8 ? 'right' : null;
+      if (target && !ghost) { ghost = document.createElement('div'); ghost.className = 'snap-ghost'; host.append(ghost); }
+      if (!target && ghost) { ghost.remove(); ghost = null; }
+      if (ghost) Object.assign(ghost.style, target === 'max' ? { left: '6px', top: '6px', width: W - 12 + 'px', height: H - 12 + 'px' } : { left: (target === 'left' ? 6 : W / 2 + 3) + 'px', top: '6px', width: W / 2 - 9 + 'px', height: H - 12 + 'px' });
+    };
+    const up = (ev) => {
+      bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up);
+      el.classList.remove('dragging');
+      ghost?.remove();
+      if (!moved) return;
+      const dx = ev.clientX - start.x, dy = ev.clientY - start.y;
+      const { H } = area();
+      place(el, { ...r, x: r.x + dx, y: Math.min(Math.max(0, r.y + dy), H - 44) });
+      if (target) snap(w.appId, target);
+      saveGeo();
+    };
+    bar.addEventListener('pointermove', move); bar.addEventListener('pointerup', up); bar.addEventListener('pointercancel', up);
+  });
+  // resize from 8 handles (rAF-throttled)
+  el.querySelectorAll('[data-rz]').forEach((h) => h.addEventListener('pointerdown', (e) => {
+    if (mode === 'stack') return;
+    e.preventDefault(); e.stopPropagation();
+    const d = h.dataset.rz; const s = { x: e.clientX, y: e.clientY }; const r0 = rectOf(el);
+    let raf = 0, last = e;
+    h.setPointerCapture(e.pointerId);
+    el.classList.add('resizing');
+    const apply = () => {
+      raf = 0;
+      const dx = last.clientX - s.x, dy = last.clientY - s.y;
+      const r = { ...r0 };
+      if (d.includes('e')) r.w = Math.max(320, r0.w + dx);
+      if (d.includes('s')) r.h = Math.max(220, r0.h + dy);
+      if (d.includes('w')) { r.w = Math.max(320, r0.w - dx); r.x = r0.x + (r0.w - r.w); }
+      if (d.includes('n')) { r.h = Math.max(220, r0.h - dy); r.y = Math.max(0, r0.y + (r0.h - r.h)); }
+      place(el, r);
+    };
+    const mv = (ev) => { last = ev; raf ||= requestAnimationFrame(apply); };
+    const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); el.classList.remove('resizing'); w.snap = null; saveGeo(); bus.emit('wm:resize', w.appId); };
+    h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up);
+  }));
+}
+
+export function restoreSession(limit = 4) {
+  const g = geo();
+  const ids = (g.open || []).filter((id) => registry.get(id)?.enabled).slice(-limit);
+  return ids.reduce((p, id) => p.then(() => open(id)), Promise.resolve()).then(() => { if (g.focused && wins.has(g.focused)) focus(g.focused); });
+}

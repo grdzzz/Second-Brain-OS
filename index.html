@@ -1,26 +1,30 @@
 <title>Second Brain OS</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<meta name="color-scheme" content="dark">
+<style>
+/* critical first paint: always dark, no white flash (full styles in app/styles.css + app/os.css) */
+html{color-scheme:dark;background:#0b0e17}
+html,body{height:100%;margin:0}
+body{background:#0b0e17;color:#f1f4ff;font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+html[data-sb-theme=light]{color-scheme:light;background:#eef1f8}
+html[data-sb-theme=light] body{background:#eef1f8;color:#141826}
+#boot{position:fixed;inset:0;display:grid;place-items:center;color:#8b93a8;font-size:13px;background:radial-gradient(120% 90% at 20% 10%,#1b2140 0,#0b0e17 60%)}
+#boot b{display:block;width:30px;height:30px;margin:0 auto 12px;border-radius:9px;background:linear-gradient(135deg,#8ea2ff,#a78bfa);animation:bp 1s ease-in-out infinite alternate}
+@keyframes bp{to{opacity:.4}}
+</style>
+<script>
+// apply saved appearance before first paint (per-device convenience; real prefs live in the store)
+try { var d = document.documentElement, t = localStorage.getItem('sb-theme'), a = localStorage.getItem('sb-accent');
+  d.dataset.sbTheme = t === 'light' ? 'light' : 'dark';
+  d.dataset.fx = localStorage.getItem('sb-fx') || 'balanced'; d.dataset.wall = localStorage.getItem('sb-wall') || 'aurora';
+  if (a) d.style.setProperty('--accent', a);
+} catch (e) { document.documentElement.dataset.sbTheme = 'dark'; }
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Kalam:wght@400;700&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="app/styles.css">
-<style>
-/* critical first paint (full styles in app/styles.css) */
-html,body{height:100%;margin:0}
-body{background:#0e0f11;color:#e8e9eb;font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-html[data-sb-theme=light] body{background:#fafafa;color:#18181b}
-#boot{position:fixed;inset:0;display:grid;place-items:center;color:#6b6f78;font-size:13px}
-#boot b{display:block;width:28px;height:28px;margin:0 auto 10px;border-radius:8px;background:#3fb68b;animation:bp 1s ease-in-out infinite alternate}
-@keyframes bp{to{opacity:.35}}
-</style>
-<script>
-// apply saved theme before first paint (per-device convenience only)
-try { var t = localStorage.getItem('sb-theme'); var a = localStorage.getItem('sb-accent');
-  if (t) document.documentElement.dataset.sbTheme = t === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : t;
-  else document.documentElement.dataset.sbTheme = 'dark';
-  if (a) document.documentElement.style.setProperty('--accent', a);
-} catch (e) { document.documentElement.dataset.sbTheme = 'dark'; }
-</script>
-<div id="boot"><div><b></b>Cargando Second Brain OS…</div></div>
+<link rel="stylesheet" href="app/os.css">
+<div id="boot"><div><b></b>Iniciando…</div></div>
 <div id="app" hidden></div>
 <script type="module" src="app/main.js"></script>

@@ -22,9 +22,14 @@ page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 const shot = (n) => shots && page.screenshot({ path: `${shots}/${n}.png` });
 const calls = (tool) => page.evaluate((t) => window.__mcpCalls.filter((c) => c.tool === t).map((c) => c.input), tool);
+const openApp = async (pg, r) => {
+  if (!(await pg.evaluate(() => !!window.__sbos).catch(() => false))) { await pg.goto(base); await pg.waitForSelector('#clk'); }
+  await pg.evaluate(async (r) => { const w = window.__sbos.wm; w.closeAll(); const { registry } = await import('./app/core/registry.js'); const m = registry.byRoute(r === 'home' ? 'panel' : r) || registry.get(r); await w.open(m.id); }, r);
+  await pg.waitForTimeout(250);
+};
 const say = async (text) => { await page.fill('#sc-in', text); await page.press('#sc-in', 'Enter'); };
 try {
-  await page.goto(base + '#school');
+  await openApp(page, 'school');
   await page.waitForSelector('[data-s=find-sheet]');
   await page.click('[data-s=find-sheet]');
   await page.waitForSelector('text=3 asignaturas');
@@ -96,7 +101,7 @@ try {
   ok('non-matching message explained, nothing written', (await calls('create_event')).length === 2);
 
   // chat with model + effort
-  await page.goto(base + '#chat');
+  await openApp(page, 'chat');
   await page.waitForSelector('#ch-model');
   await page.selectOption('#ch-model', 'claude-opus-5-5');
   await page.selectOption('#ch-effort', 'high');
@@ -132,7 +137,7 @@ try {
 
   // no-mcp degraded state
   await page.evaluate(() => localStorage.setItem('nomcp', '1'));
-  await page.goto(base + '#school'); await page.reload();
+  await page.reload(); await page.waitForSelector('#clk'); await openApp(page, 'school');
   await page.waitForSelector('text=no están disponibles en esta vista');
   ok('no connectors → clear banner', true);
   await page.evaluate(() => localStorage.removeItem('nomcp'));
@@ -142,7 +147,7 @@ try {
   await m.addInitScript(mock);
   const mp = await m.newPage();
   for (const r of ['school', 'chat']) {
-    await mp.goto(base + '#' + r); await mp.waitForTimeout(400);
+    await openApp(mp, r); await mp.waitForTimeout(150);
     const w = await mp.evaluate(() => Math.max(document.documentElement.scrollWidth, document.querySelector('.view').scrollWidth));
     ok(`mobile ${r}: fits width`, w <= 392, 'width ' + w);
     if (shots) await mp.screenshot({ path: `${shots}/phone-${r}.png` });

@@ -1,0 +1,230 @@
+// GoogleCalendarAdapter — two-way sync with the viewer's Google Calendar through
+// the claude.ai connector (artifact `mcp` capability). Verified contract:
+//   list_calendars → {calendars:[{id,summary,timeZone}]}
+//   list_events    → {accessRole, events?:[…], nextPageToken?}  (no `events` key when empty)
+//   create/update  → the full event object (with id, updated, start/end)
+//   delete_event   → {id, status:'cancelled'}
+// The connector offers NO push notifications and NO sync tokens, so "real time" =
+// fetch on open, on window focus, on demand, and every N minutes while visible.
+// Events are cached in the store (instant display), keyed by Google's event id
+// (never duplicated). Writes check `updated` first to avoid clobbering changes.
+import { store } from './store.js';
+import { call, connectorError, getMcp, SERVERS } from './connectors.js';
+import { bus, DAY, startOfDay, parseDayKey, sleep } from './util.js';
+import { confirmDialog } from './ui.js';
+import { calMeta } from './calendar.js';
+
+const S = SERVERS.cal;
+export const meta = () => store.meta('gcal', { connected: false, calendars: [], defaultCal: '', auto: true, interval: 180000, lastSync: 0, lastError: '', errors: [] });
+const setMeta = (p) => { store.setMeta('gcal', p); bus.emit('gcal:status', status()); };
+const col = () => store.col('gcal');
+const st = { syncing: false, available: null, timer: null, fetched: new Map() };
+
+const hash = (s) => { let h = 5381; for (const c of String(s)) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0; return h.toString(36); };
+export const calKey = (calendarId) => 'k' + hash(calendarId);
+const docId = (key, eventId) => `${key}_${String(eventId).replace(/[^A-Za-z0-9_\-.~:@+]/g, '-')}`;
+const tz = () => calMeta().tz || 'Europe/Madrid';
+const wall = (ms) => new Intl.DateTimeFormat('sv-SE', { timeZone: tz(), year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(new Date(ms)).replace(' ', 'T');
+const httpsOnly = (u) => (typeof u === 'string' && /^https:\/\//.test(u) ? u : '');
+
+export function status() {
+  const m = meta();
+  if (st.available === false) return { state: 'unavailable', label: 'Conectores no disponibles en esta vista' };
+  if (!m.connected) return { state: 'off', label: 'Google Calendar no conectado' };
+  if (st.syncing) return { state: 'syncing', label: 'Sincronizando…' };
+  if (m.lastError) return { state: 'error', label: m.lastError, lastSync: m.lastSync };
+  if (!m.lastSync) return { state: 'pending', label: 'Pendiente de sincronizar' };
+  return { state: 'ok', label: 'Sincronizado', lastSync: m.lastSync };
+}
+
+function guessCat(name) {
+  if (/smx|clase|horari|school|institut/i.test(name)) return 'clases';
+  if (/^tasks$|tarea|deberes|entreg/i.test(name)) return 'entregas';
+  if (/festiu|festiv|holiday/i.test(name)) return 'festivos';
+  if (/basket|deport|gym|entren/i.test(name)) return 'deporte';
+  if (/ingl|english/i.test(name)) return 'ingles';
+  return 'personal';
+}
+
+export async function connect() {
+  const p = await call(S, 'list_calendars', {}, { read: true, cache: false });
+  const prev = new Map(meta().calendars.map((c) => [c.id, c]));
+  const calendars = (p?.calendars || []).map((c) => {
+    const id = String(c.id), name = String(c.summary || id), old = prev.get(id);
+    return { id, key: calKey(id), name, timeZone: c.timeZone || '', selected: old ? old.selected : true, cat: old?.cat || guessCat(name), accessRole: old?.accessRole || '' };
+  });
+  const m = meta();
+  setMeta({ connected: true, calendars, defaultCal: m.defaultCal && calendars.some((c) => c.id === m.defaultCal) ? m.defaultCal : (calendars.find((c) => /^tasks$/i.test(c.name)) || calendars[0])?.id || '', lastError: '' });
+  await syncNow();
+  startAuto();
+  return calendars;
+}
+export async function disconnect({ purge = false } = {}) {
+  stopAuto();
+  setMeta({ connected: false, lastSync: 0, lastError: '' });
+  if (purge) await store.purgeKind('gcal');
+}
+export function setCalendar(id, patch) {
+  setMeta({ calendars: meta().calendars.map((c) => (c.id === id ? { ...c, ...patch } : c)) });
+  bus.emit('calendar:change');
+}
+
+function norm(ev, cal) {
+  const allDay = !ev.start?.dateTime && !!ev.start?.date;
+  const start = allDay ? parseDayKey(ev.start.date) : Date.parse(ev.start?.dateTime);
+  const end = allDay ? parseDayKey(ev.end?.date || ev.start.date) : Date.parse(ev.end?.dateTime || ev.start?.dateTime);
+  return {
+    id: docId(cal.key, ev.id), calKey: cal.key, calendarId: cal.id, eventId: String(ev.id), summary: String(ev.summary || ''), description: String(ev.description || '').slice(0, 4000),
+    location: String(ev.location || ''), htmlLink: httpsOnly(ev.htmlLink), colorId: ev.colorId || '', recurringEventId: ev.recurringEventId || '', updated: ev.updated || '',
+    status: ev.status || 'confirmed', attendees: Array.isArray(ev.attendees) ? ev.attendees.filter((a) => !a.self).length : 0, start, end: Math.max(end, start), allDay,
+  };
+}
+
+// Fetch [from,to) for the selected calendars and reconcile the cache.
+export async function syncRange(from, to, { quiet = false } = {}) {
+  const m = meta();
+  if (!m.connected) return;
+  if (!(await getMcp())) { st.available = false; bus.emit('gcal:status', status()); return; }
+  st.available = true;
+  st.syncing = true; bus.emit('gcal:status', status());
+  await store.load('gcal');
+  let err = '';
+  const cals = m.calendars.filter((c) => c.selected);
+  const roles = {};
+  for (const cal of cals) {
+    try {
+      const items = [];
+      let token = null, complete = true;
+      for (let page = 0; page < 8; page++) {
+        const p = await call(S, 'list_events', { calendarId: cal.id, startTime: wall(from), endTime: wall(to), pageSize: 250, orderBy: 'startTime', ...(token ? { pageToken: token } : {}) }, { read: true, cache: false });
+        if (p?.accessRole) roles[cal.id] = p.accessRole;
+        items.push(...(p?.events || []));
+        token = p?.nextPageToken;
+        if (!token) break;
+        if (page === 7) complete = false;
+      }
+      apply(cal, from, to, items, complete);
+    } catch (e) {
+      err = connectorError(e, S);
+      if (e?.code === 'needs_reauth' || e?.code === 'server_not_connected' || e?.code === 'not_in_manifest') break;
+    }
+  }
+  st.syncing = false;
+  const errors = err ? [{ t: Date.now(), msg: err }, ...(m.errors || [])].slice(0, 10) : m.errors;
+  setMeta({ calendars: meta().calendars.map((c) => (roles[c.id] ? { ...c, accessRole: roles[c.id] } : c)), lastSync: err ? m.lastSync : Date.now(), lastError: err, errors });
+  if (err && !quiet) bus.emit('notify', { key: 'gsync:' + err.slice(0, 40) + ':' + new Date().getHours(), cat: 'sync', app: 'calendar', title: 'Error al sincronizar Google Calendar', body: err });
+  bus.emit('calendar:change');
+}
+function apply(cal, from, to, items, complete) {
+  const c = col();
+  const seen = new Set();
+  for (const ev of items) {
+    if (!ev?.id || !(ev.start?.dateTime || ev.start?.date)) continue;
+    const d = norm(ev, cal);
+    seen.add(d.id);
+    const old = c.get(d.id);
+    if (old && old.updated === d.updated && old.start === d.start && old.end === d.end && old.status === d.status) continue;
+    c.put({ ...d, cat: old?.cat });
+  }
+  if (complete) for (const old of c.all()) if (old.calKey === cal.key && old.start < to && old.end >= from && !seen.has(old.id)) c.remove(old.id); // deleted in Google
+}
+
+export const baseRange = () => [startOfDay() - 21 * DAY, startOfDay() + 120 * DAY];
+export function syncNow(opts) { const [a, b] = baseRange(); return syncRange(a, b, opts); }
+// Calendar views ask for far ranges on demand (throttled per month window).
+export function ensureRange(from, to) {
+  const [a, b] = baseRange();
+  if (!meta().connected || (from >= a && to <= b)) return;
+  const k = `${startOfDay(from)}-${startOfDay(to)}`;
+  if (Date.now() - (st.fetched.get(k) || 0) < 300000) return;
+  st.fetched.set(k, Date.now());
+  syncRange(from, to, { quiet: true });
+}
+
+// periodic refresh only while visible; catch-up on return
+export function startAuto() {
+  stopAuto();
+  const m = meta();
+  if (!m.connected || !m.auto) return;
+  const tick = () => { if (document.visibilityState === 'visible' && !st.syncing && Date.now() - meta().lastSync >= meta().interval - 1000) syncNow({ quiet: true }); };
+  st.timer = setInterval(tick, Math.max(60000, m.interval));
+  st.vis = () => { if (document.visibilityState === 'visible') tick(); };
+  document.addEventListener('visibilitychange', st.vis);
+  addEventListener('focus', st.vis);
+}
+export function stopAuto() { clearInterval(st.timer); st.timer = null; if (st.vis) { document.removeEventListener('visibilitychange', st.vis); removeEventListener('focus', st.vis); } }
+
+// ---------- writes ----------
+const calById = (id) => meta().calendars.find((c) => c.id === id);
+export async function createEvent({ title, start, end, allDay, description, location, rrule, calendarId, cat }) {
+  const cal = calById(calendarId || meta().defaultCal);
+  if (!cal) throw { msg: 'Elige un calendario de Google para guardar el evento.' };
+  const input = { calendarId: cal.id, summary: title, timeZone: tz() };
+  if (allDay) { input.allDay = true; input.startTime = wall(startOfDay(start)).slice(0, 10) + 'T00:00:00'; input.endTime = wall(Math.max(startOfDay(end || start + DAY), startOfDay(start) + DAY)).slice(0, 10) + 'T00:00:00'; }
+  else { input.startTime = wall(start); input.endTime = wall(end || start + 3600000); }
+  if (description) input.description = description;
+  if (location) input.location = location;
+  if (rrule) input.recurrenceData = [rrule];
+  const ev = await call(S, 'create_event', input);
+  if (ev?.id) { const d = norm(ev, cal); store.col('gcal').put({ ...d, cat }); }
+  else setTimeout(() => syncNow({ quiet: true }), 500); // unknown shape: reconcile by re-reading
+  bus.emit('calendar:change');
+  return ev;
+}
+
+async function fresh(doc) {
+  try { return await call(S, 'get_event', { calendarId: doc.calendarId, eventId: doc.eventId }, { read: true, cache: false }); } catch { return null; }
+}
+export async function updateEvent(id, changes) {
+  const doc = store.col('gcal').get(id);
+  if (!doc) return;
+  const onlyLocal = Object.keys(changes).every((k) => k === 'cat');
+  if (onlyLocal) { store.col('gcal').patch(id, { cat: changes.cat }); bus.emit('calendar:change'); return; }
+  if (doc.attendees > 0 && !(await confirmDialog(`Este evento tiene ${doc.attendees} invitado(s). El cambio se aplicará también para ellos en Google Calendar.`, { title: 'Evento con invitados', ok: 'Aplicar cambio' }))) return;
+  const remote = await fresh(doc);
+  if (remote?.updated && doc.updated && remote.updated !== doc.updated) {
+    const ok = await confirmDialog('Este evento ha cambiado en Google Calendar desde la última sincronización. ¿Sobrescribir con tus cambios?', { title: 'Cambio simultáneo', ok: 'Sobrescribir' });
+    if (!ok) { syncNow({ quiet: true }); return; }
+  }
+  const input = { calendarId: doc.calendarId, eventId: doc.eventId, timeZone: tz() };
+  if (changes.title != null) input.summary = changes.title;
+  if (changes.description != null) input.description = changes.description;
+  if (changes.location != null) input.location = changes.location;
+  if (changes.start != null) {
+    const allDay = changes.allDay ?? doc.allDay;
+    if (allDay) { input.allDay = true; input.startTime = wall(startOfDay(changes.start)).slice(0, 10) + 'T00:00:00'; input.endTime = wall(startOfDay(changes.start) + Math.max(DAY, startOfDay(changes.end || doc.end) - startOfDay(doc.start))).slice(0, 10) + 'T00:00:00'; }
+    else { input.startTime = wall(changes.start); input.endTime = wall(changes.end ?? changes.start + (doc.end - doc.start)); }
+  }
+  const prev = { ...doc };
+  if (changes.start != null) store.col('gcal').patch(id, { start: changes.start, end: changes.end ?? changes.start + (doc.end - doc.start) }); // optimistic
+  bus.emit('calendar:change');
+  try {
+    const ev = await call(S, 'update_event', input);
+    const cal = meta().calendars.find((c) => c.key === doc.calKey);
+    if (ev?.id && cal) store.col('gcal').put({ ...norm(ev, cal), cat: changes.cat ?? doc.cat });
+    else if (changes.cat) store.col('gcal').patch(id, { cat: changes.cat });
+  } catch (e) {
+    store.col('gcal').put(prev);
+    throw { msg: connectorError(e, S) };
+  } finally { bus.emit('calendar:change'); }
+}
+export async function deleteEvent(id) {
+  const doc = store.col('gcal').get(id);
+  if (!doc) return;
+  const extra = doc.attendees > 0 ? ` Tiene ${doc.attendees} invitado(s): se les notificará.` : '';
+  const rec = doc.recurringEventId ? ' Es una ocurrencia de un evento repetido: solo se borra esta.' : '';
+  if (!(await confirmDialog(`Se eliminará «${doc.summary}» de Google Calendar.${extra}${rec}`, { title: 'Eliminar evento', danger: true, ok: 'Eliminar' }))) return false;
+  await call(S, 'delete_event', { calendarId: doc.calendarId, eventId: doc.eventId });
+  store.col('gcal').remove(id);
+  bus.emit('calendar:change');
+  return true;
+}
+// Upload a local event to Google (then the local copy is removed: one source of truth).
+export async function uploadLocal(localEvent, calendarId) {
+  const { toGoogleRRule } = await import('./calendar.js');
+  await createEvent({ title: localEvent.title, start: localEvent.start, end: localEvent.end, allDay: localEvent.allDay, description: localEvent.description, location: localEvent.location, rrule: toGoogleRRule(localEvent.rrule), calendarId, cat: localEvent.cat });
+  store.col('events').remove(localEvent.id);
+  bus.emit('calendar:change');
+}
+export const writableCalendars = () => meta().calendars.filter((c) => c.selected && (!c.accessRole || ['owner', 'writer'].includes(c.accessRole)));
+void sleep;

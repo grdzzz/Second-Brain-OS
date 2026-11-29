@@ -1,0 +1,249 @@
+// e2e for the Liquid Glass OS shell: node tests/os.mjs [screenshotDir]
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { readFile, mkdir } from 'node:fs/promises';
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PW_PATH || '/opt/node-tools/node_modules/playwright');
+const PORT = 5189, shots = process.argv[2];
+if (shots) await mkdir(shots, { recursive: true });
+const srv = spawn('node', ['tools/serve.mjs', String(PORT)], { stdio: 'ignore' });
+await new Promise((r) => setTimeout(r, 600));
+const base = `http://localhost:${PORT}/`;
+const mock = await readFile(new URL('./mock-claude.js', import.meta.url), 'utf8');
+const browser = await chromium.launch();
+const results = [], errors = [];
+const ok = (n, c, x = '') => results.push(`${c ? 'PASS' : 'FAIL'} ${n}${x ? ' — ' + x : ''}`);
+const ctx = await browser.newContext({ viewport: { width: 1600, height: 950 } });
+await ctx.addInitScript(mock);
+if (process.env.MOCKDB) await ctx.addInitScript(() => { try { localStorage.setItem('mockdb', '1'); } catch {} });
+const page = await ctx.newPage();
+page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+const shot = (n) => shots && page.screenshot({ path: `${shots}/${n}.png` });
+const ev = (fn, a) => page.evaluate(fn, a);
+const confirm = async () => { await page.waitForSelector('.modal-foot .btn-primary, .modal-foot .btn-danger', { timeout: 4000 }); await page.click('.modal-foot .btn-primary, .modal-foot .btn-danger'); };
+
+try {
+  // ---- 1. migration from a v1 store: snapshot BEFORE migrating, data preserved, dark forced
+  await page.goto(base);
+  await page.waitForSelector('#clk');
+  await ev(async () => { const { store } = await import('./app/core/store.js'); store.setMeta('schema', { version: 1 }); store.setMeta('settings', { theme: 'system', name: 'Quim' }); await store.load('notes'); store.col('notes').put({ title: 'Nota antigua v1', body: 'conservar' }); await store.flush(); });
+  await page.reload();
+  await page.waitForSelector('#clk');
+  await page.waitForTimeout(600);
+  const mig = await ev(async () => { const { store } = await import('./app/core/store.js'); await store.load('notes'); const b = store.meta('backups', { list: [] }).list; const snap = b.length ? await store.readSnapshot(b[0].id) : null; return { schema: store.meta('schema').version, backups: b.length, snapHasNote: !!snap?.kinds?.notes?.some((n) => n.title === 'Nota antigua v1'), note: store.col('notes').all().some((n) => n.title === 'Nota antigua v1'), theme: document.documentElement.dataset.sbTheme }; });
+  ok('migration v1→v2 with automatic snapshot first', mig.schema === 2 && mig.backups >= 1 && mig.snapHasNote && mig.note, JSON.stringify(mig));
+  ok('dark mode forced (old "system" theme)', mig.theme === 'dark');
+  const boot = await ev(() => window.__sbos.perf.boot);
+  ok('desktop boot time', boot < 2000, boot + ' ms');
+  const clock = await page.locator('#clk').textContent();
+  ok('real clock', /\d{1,2}:\d{2}/.test(clock), clock);
+  ok('greeting uses name', /Quim/.test(await page.locator('#clk-date').textContent()));
+  await shot('os-desktop');
+
+  // ---- 2. desktop icons, folders, rename persistence
+  await page.click('.d-ico:has-text("Estudios")');
+  await page.waitForSelector('.osp-folder #fold-grid .d-ico');
+  ok('folder opens with apps', (await page.locator('#fold-grid .d-ico').count()) >= 6);
+  await page.keyboard.press('Escape');
+  await page.click('.d-ico:has-text("Finanzas")', { button: 'right' });
+  await page.click('.menu-item:has-text("Cambiar nombre")');
+  await page.fill('#pd-in', 'Dinero');
+  await page.click('.modal-foot .btn-primary');
+  await page.waitForTimeout(600);
+  await page.reload(); await page.waitForSelector('#clk');
+  ok('desktop rename persists', (await page.locator('.d-ico:has-text("Dinero")').count()) === 1);
+
+  // ---- 3. windows: open two apps, minimize, maximize, snap, drag
+  await ev(() => window.__sbos.wm.closeAll());
+  await page.click('.dock [data-app=calendar]');
+  await page.waitForSelector('.win[data-app=calendar] .cal');
+  await page.click('.dock [data-app=chat]');
+  await page.waitForSelector('.win[data-app=chat] #ch-ta');
+  ok('two windows open simultaneously', (await page.locator('.win').count()) === 2);
+  ok('active window highlighted', (await page.locator('.win.active[data-app=chat]').count()) === 1);
+  await page.waitForTimeout(350); // let the open animation finish before measuring
+  const before = await page.locator('.win[data-app=chat]').boundingBox();
+  await page.mouse.move(before.x + 200, before.y + 20); await page.mouse.down(); await page.mouse.move(before.x + 320, before.y + 90, { steps: 6 }); await page.mouse.up();
+  const after = await page.locator('.win[data-app=chat]').boundingBox();
+  ok('drag moves window', Math.abs(after.x - before.x - 120) < 4 && Math.abs(after.y - before.y - 70) < 4, `${Math.round(after.x - before.x)},${Math.round(after.y - before.y)}`);
+  await page.click('.win[data-app=chat] [data-w=min]');
+  await page.waitForTimeout(300);
+  ok('minimize hides window and keeps it in dock', (await page.locator('.win[data-app=chat].hidden-app').count()) === 1 && (await page.locator('.dock [data-app=chat].open').count()) === 1);
+  await page.click('.dock [data-app=chat]');
+  await page.waitForTimeout(150);
+  ok('dock restores minimized window', (await page.locator('.win[data-app=chat]:not(.hidden-app)').count()) === 1);
+  await ev(() => window.__sbos.wm.split('chat', 'calendar'));
+  await page.waitForTimeout(250);
+  const L = await page.locator('.win[data-app=chat]').boundingBox(), R = await page.locator('.win[data-app=calendar]').boundingBox();
+  ok('split view side by side', Math.abs(L.width - R.width) < 3 && R.x >= L.x + L.width - 3, `${Math.round(L.x)}/${Math.round(L.width)} | ${Math.round(R.x)}/${Math.round(R.width)}`);
+  await shot('os-split');
+  await page.dblclick('.win[data-app=calendar] .win-title');
+  ok('double-click maximizes', (await page.locator('.win[data-app=calendar].max').count()) === 1);
+  await page.dblclick('.win[data-app=calendar] .win-title');
+  await page.waitForTimeout(500);
+  await page.reload(); await page.waitForSelector('#clk');
+  await page.waitForSelector('.win[data-app=calendar]', { timeout: 6000 });
+  ok('open windows restored after reload', (await page.locator('.win').count()) === 2);
+
+  // ---- 4. universal search: local intents (no Claude)
+  await ev(() => window.__sbos.wm.closeAll());
+  const callsBefore = await ev(() => window.__mockCalls.length);
+  await page.fill('#omni-q', 'abre el calendario');
+  await page.waitForTimeout(250);
+  ok('omnibox: open app intent', /Abrir Calendario/.test(await page.locator('.omni-res .pal-item').first().textContent()));
+  await page.fill('#omni-q', 'crea un evento mañana a las 17:00 dentista');
+  await page.waitForTimeout(150);
+  ok('omnibox: create-event intent parsed locally', /dentista/.test(await page.locator('.omni-res .pal-item').first().textContent()));
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.modal #f-title');
+  ok('event editor prefilled', (await page.inputValue('#f-title')) === 'dentista' && (await page.inputValue('#f-st')) === '17:00');
+  await page.click('.modal-foot .btn-primary');
+  await page.waitForTimeout(400);
+  await page.fill('#omni-q', '¿qué tengo mañana?');
+  await page.waitForTimeout(200);
+  ok('omnibox: agenda answer from real data', /dentista/.test(await page.locator('.omni-res').textContent()));
+  ok('no Claude call for local intents', (await ev(() => window.__mockCalls.length)) === callsBefore);
+  await page.keyboard.press('Escape');
+
+  // ---- 5. calendar app: views, local event drag-move, conflicts, layers
+  await ev(() => window.__sbos.wm.open('calendar'));
+  await page.waitForSelector('.win[data-app=calendar] .tg');
+  for (const v of ['day', 'month', 'year', 'agenda', 'upcoming', 'week']) { await page.click(`.win[data-app=calendar] [data-view=${v}]`); await page.waitForTimeout(80); }
+  ok('all 6 calendar views render', (await page.locator('.win[data-app=calendar] .tg').count()) === 1);
+  await page.click('.win[data-app=calendar] [data-c=next]').catch(() => {});
+  await page.click('.win[data-app=calendar] [data-c=today]');
+  const tomorrow = await ev(() => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + 1); return d.getTime(); });
+  const colSel = `.tg-col[data-col="${tomorrow}"]`;
+  if (await page.locator(colSel).count()) {
+    const blk = page.locator(`${colSel} .blk:has-text("dentista")`);
+    const bb = await blk.boundingBox();
+    await page.mouse.move(bb.x + 20, bb.y + 8); await page.mouse.down(); await page.mouse.move(bb.x + 20, bb.y + 8 + 48, { steps: 8 }); await page.mouse.up();
+    await page.waitForTimeout(300);
+    const moved = await ev(async () => { const { store } = await import('./app/core/store.js'); const e = store.col('events').all().find((x) => x.title === 'dentista'); return new Date(e.start).getHours() + ':' + new Date(e.start).getMinutes(); });
+    ok('drag event 1h later in week view', moved === '18:0', moved);
+  } else ok('drag event (tomorrow in next week view)', true, 'skipped: tomorrow is in next week');
+  await ev(async () => { const cal = await import('./app/core/calendar.js'); const t = new Date(); t.setDate(t.getDate() + 1); const den = (await import('./app/core/store.js')).store.col('events').all().find((x) => x.title === 'dentista'); t.setTime(den.start + 30 * 60000); await cal.createLocal({ title: 'Choque', start: t.getTime(), end: t.getTime() + 3600000, cat: 'personal' }); });
+  await page.waitForTimeout(300);
+  const conf = await ev(async () => { const cal = await import('./app/core/calendar.js'); return cal.conflicts(Date.now(), Date.now() + 3 * 864e5).map((e) => e.title); });
+  ok('conflict detection', conf.includes('dentista') && conf.includes('Choque'), conf.join(','));
+  await page.click('.win[data-app=calendar] [data-layer=personal]');
+  await page.waitForTimeout(200);
+  ok('layer toggle hides category', !(await page.locator('.win[data-app=calendar] .blk:has-text("Choque")').count()));
+  await page.click('.win[data-app=calendar] [data-layer=personal]');
+  await shot('os-calendar');
+
+  // ---- 6. Google Calendar two-way sync (mocked connector, real contract shapes)
+  await page.click('.win[data-app=calendar] [data-c=connect]');
+  await page.waitForSelector('[data-g=connect]');
+  await page.click('[data-g=connect]');
+  await page.waitForSelector('[data-gsel]', { timeout: 8000 });
+  await page.waitForFunction(() => window.__sbos.store.meta('gcal').lastSync > 0, null, { timeout: 8000 });
+  const g1 = await ev(async () => { const { store } = await import('./app/core/store.js'); const m = store.meta('gcal'); return { cals: m.calendars.length, cache: store.col('gcal').all().length, roles: m.calendars.map((c) => c.accessRole).join(','), last: !!m.lastSync }; });
+  ok('connect + first sync (classes + holidays cached)', g1.cals === 3 && g1.cache > 10 && g1.last && /reader/.test(g1.roles), JSON.stringify(g1));
+  await shot('os-integrations');
+  // app → Google
+  const created = await ev(async () => { const g = await import('./app/core/gcal.js'); const t = new Date(); t.setDate(t.getDate() + 3); t.setHours(10, 0, 0, 0); window.__createdAt = t.getTime(); await g.createEvent({ title: 'Prueba sync', start: t.getTime(), end: t.getTime() + 3600000, calendarId: 'tasks@example.test' }); const { store } = await import('./app/core/store.js'); return store.col('gcal').all().filter((x) => x.summary === 'Prueba sync').length; });
+  ok('app → Google create (cached once)', created === 1);
+  await ev(async () => { const g = await import('./app/core/gcal.js'); await g.syncNow(); });
+  const dups = await ev(async () => { const { store } = await import('./app/core/store.js'); return store.col('gcal').all().filter((x) => x.summary === 'Prueba sync').length; });
+  ok('no duplicates after re-sync', dups === 1);
+  // Google → app (remote edit + remote delete detection)
+  await ev(() => window.__gRemote((evs) => { const e = evs.find((x) => x.summary === 'Prueba sync'); e.summary = 'Prueba sync (editado en Google)'; e.updated = new Date(Date.now() + 5000).toISOString(); }));
+  await ev(async () => { const g = await import('./app/core/gcal.js'); await g.syncNow(); });
+  const remote = await ev(async () => { const { store } = await import('./app/core/store.js'); return store.col('gcal').all().filter((x) => /Prueba sync/.test(x.summary)).map((x) => x.summary); });
+  ok('Google → app change reflected', remote.length === 1 && /editado/.test(remote[0]), remote.join('|'));
+  // move from the app with simultaneous-change check
+  const gid = await ev(async () => { const { store } = await import('./app/core/store.js'); return store.col('gcal').all().find((x) => /Prueba sync/.test(x.summary)).id; });
+  await ev(() => window.__gRemote((evs) => { const e = evs.find((x) => /Prueba sync/.test(x.summary)); e.updated = new Date(Date.now() + 9000).toISOString(); }));
+  const mv = ev(async (id) => { const g = await import('./app/core/gcal.js'); const { store } = await import('./app/core/store.js'); const d = store.col('gcal').get(id); await g.updateEvent(id, { start: d.start + 3600000, end: d.end + 3600000 }); return true; }, gid);
+  await page.waitForSelector('.modal:has-text("Cambio simultáneo")', { timeout: 5000 });
+  ok('simultaneous change detected before overwriting', true);
+  await confirm(); await mv;
+  const movedG = await ev(async () => { const evs = JSON.parse(localStorage.getItem('__mockmcp')).events; const e = evs.find((x) => /Prueba sync/.test(x.summary)); const { store } = await import('./app/core/store.js'); return { remote: Date.parse(e.start.dateTime), local: store.col('gcal').all().find((x) => /Prueba sync/.test(x.summary)).start, created: window.__createdAt }; });
+  ok('app → Google move applied (+1 h, Europe/Madrid wall time)', movedG.remote === movedG.local && movedG.remote - movedG.created === 3600000, JSON.stringify(movedG));
+  const del = ev(async (id) => { const g = await import('./app/core/gcal.js'); return g.deleteEvent(id); }, gid);
+  await confirm(); await del;
+  await ev(async () => { const g = await import('./app/core/gcal.js'); await g.syncNow(); });
+  const gone = await ev(async () => { const { store } = await import('./app/core/store.js'); return store.col('gcal').all().filter((x) => /Prueba sync/.test(x.summary)).length + JSON.parse(localStorage.getItem('__mockmcp')).events.filter((x) => /Prueba sync/.test(x.summary)).length; });
+  ok('delete removes it on both sides', gone === 0);
+  ok('read-only calendar events not draggable', await ev(async () => { const cal = await import('./app/core/calendar.js'); const h = cal.events(Date.now() - 864e5, Date.now() + 60 * 864e5, { includeHidden: true }).find((e) => e.title === 'Inmaculada Concepción'); return !!h && !h.editable.move && h.cat === 'festivos'; }));
+
+  // ---- 7. integration across modules (single source of truth)
+  await ev(async () => { const { store } = await import('./app/core/store.js'); await store.load(['exams', 'tasks', 'projects']); const d = Date.now() + 5 * 864e5; store.col('exams').put({ title: 'Ofimàtica', date: d, topics: [] }); store.col('tasks').put({ title: 'Entrega Redes', kind: 'deliverable', due: Date.now() + 864e5, status: 'todo' }); store.col('projects').put({ name: 'Empresa web', area: 'empresa', milestones: [{ id: 'm1', title: 'Primera venta', date: new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10), done: false }] }); });
+  await page.waitForTimeout(700);
+  const integ = await ev(async () => { const cal = await import('./app/core/calendar.js'); const e = cal.events(Date.now() - 864e5, Date.now() + 10 * 864e5, { includeHidden: true }); return ['Examen: Ofimàtica', 'Entrega Redes', 'Empresa web: Primera venta'].map((t) => e.some((x) => x.title === t)); });
+  ok('exam, deliverable and milestone appear in calendar', integ.every(Boolean), integ.join(','));
+  ok('exam countdown widget updated live', /Ofimàtica/.test(await page.locator('[data-wg=exam]').textContent()));
+  ok('deliveries widget shows deliverable', /Entrega Redes/.test(await page.locator('[data-wg=due]').textContent()));
+  ok('week strip shows exam', /Ofimàtica|Entrega Redes/.test(await page.locator('#d-week').textContent()));
+
+  // ---- 8. notifications
+  await ev(async () => (await import('./app/core/notify.js')).scan());
+  await page.waitForTimeout(300);
+  await page.click('.tray [data-sys=notifs]');
+  await page.waitForSelector('.nc');
+  const nc = await page.locator('.nc').textContent();
+  ok('notification center with real items', /Entrega mañana: Entrega Redes/.test(nc), nc.slice(0, 160));
+  await page.click('[data-nc=readall]');
+  ok('mark all read clears badge', (await page.locator('.tray [data-sys=notifs] .badge-n').count()) === 0);
+  await page.keyboard.press('Escape');
+
+  // ---- 9. control center: theme, effects profile, transparency
+  await page.click('.tray [data-sys=cc]');
+  await page.waitForSelector('.cc');
+  await page.click('[data-fx=perf]');
+  ok('performance profile removes blur', (await ev(() => document.documentElement.dataset.fx)) === 'perf' && (await ev(() => getComputedStyle(document.querySelector('.dock')).backdropFilter)) === 'none');
+  await page.click('[data-fx=balanced]');
+  await page.click('[data-cc=theme]');
+  ok('light theme toggle', (await ev(() => document.documentElement.dataset.sbTheme)) === 'light');
+  await shot('os-light');
+  await page.click('[data-cc=theme]');
+  await page.click('[data-cc=dnd]');
+  ok('do not disturb toggles', await ev(async () => (await import('./app/core/notify.js')).prefs().dnd));
+  await page.click('[data-cc=dnd]');
+  await shot('os-cc');
+  await page.keyboard.press('Escape');
+
+  // ---- 10. Claude chat with OS tools (mock calls create_event through the page tool)
+  await ev(() => window.__sbos.wm.closeAll());
+  await page.click('.chat-chip[data-chat=calendario]');
+  await page.waitForSelector('.win[data-app=chat] #ch-ta');
+  await page.fill('.win[data-app=chat] #ch-ta', 'Añade una sesión de inglés el martes');
+  await page.press('.win[data-app=chat] #ch-ta', 'Enter');
+  await page.waitForSelector('.win[data-app=chat] .msg.assistant .bubble', { timeout: 8000 });
+  const created2 = await ev(async () => { const { store } = await import('./app/core/store.js'); return store.col('events').all().some((e) => e.title === 'Sesión de inglés' && e.cat === 'ingles'); });
+  ok('Claude tool call created a real event', created2);
+  ok('chat profile is the specialist', (await page.inputValue('.win[data-app=chat] #ch-profile')) === 'calendario');
+
+  // ---- 11. launcher + module toggle keeps data
+  await page.click('.dock [data-launch]');
+  await page.waitForSelector('.launch .d-ico');
+  ok('launcher lists apps', (await page.locator('.launch .d-ico').count()) >= 15);
+  await page.keyboard.press('Escape');
+  await shot('os-final');
+} catch (e) { results.push('FAIL exception — ' + e.message.split('\n')[0]); await shot('os-failure'); }
+
+// ---- 12. phone: home screen + full-screen apps
+try {
+  const m = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await m.addInitScript(mock);
+  const p = await m.newPage();
+  p.on('pageerror', (e) => errors.push('pageerror(mobile): ' + e.message));
+  await p.goto(base); await p.waitForSelector('#clk');
+  ok('phone: no horizontal scroll', (await p.evaluate(() => document.documentElement.scrollWidth)) <= 390);
+  await p.click('.dock [data-app=calendar]');
+  await p.waitForSelector('.win[data-app=calendar].max');
+  const box = await p.locator('.win[data-app=calendar]').boundingBox();
+  ok('phone: app opens full screen', box.width >= 388, Math.round(box.width) + 'px');
+  if (shots) await p.screenshot({ path: `${shots}/os-phone-cal.png` });
+  await p.goBack(); await p.waitForTimeout(300);
+  ok('phone: back button returns home', (await p.locator('.win:not(.hidden-app)').count()) === 0);
+  if (shots) await p.screenshot({ path: `${shots}/os-phone-home.png`, fullPage: false });
+  await m.close();
+} catch (e) { results.push('FAIL mobile — ' + e.message.split('\n')[0]); }
+await browser.close(); srv.kill();
+console.log(results.join('\n'));
+const u = [...new Set(errors)];
+console.log(`\nconsole errors: ${u.length}`); u.slice(0, 20).forEach((e) => console.log('  ' + e));
+process.exit(results.some((r) => r.startsWith('FAIL')) || u.length ? 1 : 0);

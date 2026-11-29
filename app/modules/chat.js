@@ -10,6 +10,8 @@ import { esc, uid, fmtRel, fmtTime, truncate, debounce } from '../core/util.js';
 import { renderMarkdown } from '../core/markdown.js';
 import { ask, errorText, status as aiStatus, SAFETY, wrapDocs, bytesOf } from '../core/ai.js';
 import { docText, compressImage } from '../core/docs.js';
+import { SPECIALISTS, specialist } from '../shell/apps.js';
+import { toolsFor, snapshot } from '../core/os-tools.js';
 
 export const MODELS = [
   { v: 'tier:default', label: 'Automático · equilibrado' },
@@ -53,7 +55,7 @@ function answeredBy(m) {
 function listHtml() {
   const list = chats().all().sort((a, b) => b.updatedAt - a.updatedAt);
   return `<div class="aside-head"><h2>Chats</h2><button class="icon-btn" data-c="new" title="Nuevo chat">${icon('plus')}</button><button class="icon-btn mobile-only" data-c="list">${icon('x')}</button></div>
-    <div class="rows" style="padding:0 6px 10px">${list.map((c) => `<div class="row ${c.id === st.id ? 'on' : ''}" data-open="${c.id}"><div class="grow"><div class="t">${esc(c.title)}</div><div class="s">${esc(modelLabel(c.model || 'tier:default'))} · ${fmtRel(c.updatedAt)}</div></div><div class="act"><button class="icon-btn" data-del="${c.id}" title="Eliminar">${icon('trash', 14)}</button></div></div>`).join('') || '<div class="dim small" style="padding:8px">Sin chats todavía</div>'}</div>`;
+    <div class="rows" style="padding:0 6px 10px">${list.map((c) => `<div class="row ${c.id === st.id ? 'on' : ''}" data-open="${c.id}"><div class="grow"><div class="t">${esc(c.title)}</div><div class="s"><span style="color:${specialist(c.profile).color}">●</span> ${esc(specialist(c.profile).name)} · ${fmtRel(c.updatedAt)}</div></div><div class="act"><button class="icon-btn" data-del="${c.id}" title="Eliminar">${icon('trash', 14)}</button></div></div>`).join('') || '<div class="dim small" style="padding:8px">Sin chats todavía</div>'}</div>`;
 }
 
 function msgsHtml(c) {
@@ -61,8 +63,8 @@ function msgsHtml(c) {
   let html = msgs.map((m) => m.role === 'user'
     ? `<div class="msg user"><div class="bubble">${esc(m.content)}${m.images ? `<div class="small" style="opacity:.7;margin-top:4px">${icon('image', 12)} ${m.images} imagen${m.images > 1 ? 'es' : ''}</div>` : ''}</div><div class="meta">${fmtTime(m.at)}</div></div>`
     : `<div class="msg assistant ${m.error ? 'err' : ''}"><div class="bubble ${m.error ? '' : 'prose'}" ${m.error ? 'style="border:1px solid;padding:9px 12px;border-radius:12px"' : ''}>${m.error ? esc(m.content) : renderMarkdown(m.content)}</div><div class="meta">${m.error ? `<button class="btn btn-sm" data-c="retry">${icon('refresh', 12)}Reintentar</button>` : `<span>${esc(answeredBy(m))}</span><button class="btn btn-sm btn-ghost" data-copy="${m.id}">${icon('copy', 12)}Copiar</button>${registry.enabled('notes') ? `<button class="btn btn-sm btn-ghost" data-note="${m.id}">${icon('note', 12)}A nota</button>` : ''}`}${m.truncated ? '<span class="chip warn">cortada por longitud</span>' : ''}</div></div>`).join('');
-  if (st.running && st.running.id === c?.id) html += `<div class="msg assistant">${st.running.text ? `<div class="bubble prose">${renderMarkdown(st.running.text)}</div>` : ''}<div class="thinking"><span class="spin"></span>${st.running.text ? 'Escribiendo…' : `Pensando con ${esc(modelLabel(st.running.model))}…`}</div></div>`;
-  if (!msgs.length && !st.running) html = `<div class="empty" style="margin:auto">${icon('chat', 26)}<h3>Chat con Claude</h3><p>Elige el modelo y el esfuerzo abajo; puedes cambiarlos en cualquier mensaje. Usa tu propia cuenta de Claude.</p></div>`;
+  if (st.running && st.running.id === c?.id) html += `<div class="msg assistant">${st.running.text ? `<div class="bubble prose">${renderMarkdown(st.running.text)}</div>` : ''}<div class="thinking"><span class="spin"></span>${esc(st.running.status || (st.running.text ? 'Escribiendo…' : `Pensando con ${modelLabel(st.running.model)}…`))}</div></div>`;
+  if (!msgs.length && !st.running) { const sp = specialist(c?.profile || st.profile); const tools = aiStatus().tools; html = `<div class="empty" style="margin:auto"><div class="app-tile" style="--c:${sp.color};--icon:52px;margin-bottom:6px">${icon(sp.icon, 22)}</div><h3>${esc(sp.name)}</h3><p>${esc(sp.instructions.split('.')[0])}.</p><p class="small dim">${tools ? 'Puede consultar y modificar tus datos con herramientas controladas (te pide confirmación para mover o borrar).' : 'En esta vista Claude no puede usar herramientas: recibirá un resumen de tu agenda para no inventar datos.'} Modelo y esfuerzo se eligen abajo.</p></div>`; }
   return html;
 }
 
@@ -75,6 +77,7 @@ function render() {
   const draft = el.querySelector('#ch-ta')?.value ?? c?.draft ?? '';
   el.innerHTML = `<div class="split ${st.showList ? 'show-aside' : ''}"><aside>${listHtml()}</aside>
     <section class="chat-wrap"><div class="sum-chat-head"><button class="icon-btn" data-c="list" title="Chats">${icon('sidebar')}</button><div class="t">${esc(c?.title || 'Nuevo chat')}</div>
+      <select class="input" id="ch-profile" title="Chat especializado" style="width:auto;height:28px;font-size:12.5px">${SPECIALISTS.map((s) => `<option value="${s.id}" ${s.id === (c?.profile || st.profile || 'so') ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
       ${c ? `<button class="btn btn-sm btn-ghost" data-c="system" title="Instrucciones para este chat">${icon('settings', 13)}<span class="hide-sm">Instrucciones${c.system ? ' ✓' : ''}</span></button><button class="icon-btn" data-c="rename" title="Renombrar">${icon('edit', 15)}</button>` : ''}</div>
       ${!ai.ready && ai.available !== null ? `<div class="banner warn" style="margin:10px 12px 0">${icon('alert', 15)}<span>${esc(ai.disabled ? errorText({ code: ai.disabled }) : 'Claude no está disponible en esta vista. Abre la app dentro de claude.ai.')}</span></div>` : ''}
       <div class="msgs" id="ch-msgs">${msgsHtml(c)}</div>
@@ -95,7 +98,7 @@ function render() {
 
 function ensureChat() {
   let c = chats().get(st.id);
-  if (!c) { c = chats().put({ title: 'Nuevo chat', messages: [], model: prefs().model, effort: prefs().effort, system: '', docIds: [] }); st.id = c.id; store.setMeta('chatUI', { last: c.id }); }
+  if (!c) { c = chats().put({ title: 'Nuevo chat', messages: [], model: prefs().model, effort: prefs().effort, system: '', docIds: [], profile: el.querySelector('#ch-profile')?.value || st.profile || 'so' }); st.id = c.id; store.setMeta('chatUI', { last: c.id }); }
   return c;
 }
 
@@ -116,7 +119,10 @@ async function send(text) {
     const docs = [];
     let budget = 80000;
     for (const id of c0.docIds || []) { const d = store.col('docs').get(id); if (!d || budget <= 0) continue; const t = (await docText(id)).slice(0, budget); budget -= t.length; docs.push({ id, name: d.name, text: t }); }
-    const head = `Eres Claude, conversando con un estudiante dentro de su app de estudio. Responde en su idioma, en Markdown, con claridad.${c0.system ? `\nInstrucciones del estudiante para este chat: ${c0.system}` : ''}${docs.length ? `\n${SAFETY}\nDOCUMENTOS ADJUNTOS:\n${wrapDocs(docs)}` : ''}`;
+    const sp = specialist(c0.profile);
+    const canTools = !!aiStatus().tools && sp.tools !== undefined;
+    const ctxData = !canTools && ['so', 'calendario', 'estudios', 'avisos'].includes(sp.id) ? await snapshot().catch(() => '') : '';
+    const head = `Eres Claude, dentro de «Second Brain OS», el sistema operativo personal de un estudiante. Chat especializado: ${sp.name}. ${sp.instructions}\nResponde en su idioma, en Markdown, con claridad. Hoy es ${new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.${canTools ? '\nTienes herramientas para leer y modificar sus datos: úsalas en lugar de suponer. Para cambiar o borrar algo, el sistema le pedirá confirmación.' : ctxData ? `\nDATOS ACTUALES (no tienes herramientas en esta vista; no inventes nada fuera de esto):\n${ctxData}` : ''}${c0.system ? `\nInstrucciones del estudiante para este chat: ${c0.system}` : ''}${docs.length ? `\n${SAFETY}\nDOCUMENTOS ADJUNTOS:\n${wrapDocs(docs)}` : ''}`;
     // history: newest turns first until ~180 KB, oldest dropped (never the head)
     const hist = [];
     let size = bytesOf(head);
@@ -128,7 +134,8 @@ async function send(text) {
       hist.unshift({ role: m.role, content });
     }
     const turns = [{ role: 'user', content: head }, { role: 'assistant', content: 'De acuerdo.' }, ...hist];
-    const res = await ask(turns, { ...optsFor(model, effort), cache: false, signal: ctl.signal, images: images.length ? images : undefined, onText: ({ text: t }) => { st.running.text = t; if (el.isConnected && st.id === c0.id) { const b = el.querySelector('#ch-msgs'); if (b) { b.innerHTML = msgsHtml(chats().get(c0.id)); b.scrollTop = b.scrollHeight; } } } });
+    const tools = canTools ? toolsFor(sp.tools, (name) => { st.running.status = 'Usando ' + name.replace(/_/g, ' ') + '…'; const b = el.querySelector('#ch-msgs .thinking'); if (b) b.lastChild.textContent = st.running.status; }) : undefined;
+    const res = await ask(turns, { ...optsFor(model, effort), cache: false, signal: ctl.signal, tools, images: images.length ? images : undefined, onText: ({ text: t }) => { st.running.text = t; if (el.isConnected && st.id === c0.id) { const b = el.querySelector('#ch-msgs'); if (b) { b.innerHTML = msgsHtml(chats().get(c0.id)); b.scrollTop = b.scrollHeight; } } } });
     messages = [...messages, { id: uid('m'), role: 'assistant', content: res.text, at: Date.now(), model, effort, modelApplied: res.modelApplied || null, tierApplied: res.modelTierApplied || null, truncated: res.truncated || undefined }];
   } catch (e) {
     if (e?.text) messages = [...messages, { id: uid('m'), role: 'assistant', content: e.text + '\n\n*(interrumpido)*', at: Date.now(), model, effort }];
@@ -144,6 +151,7 @@ function wire() {
   const saveDraft = debounce((id, v) => { if (chats().get(id)) chats().patch(id, { draft: v }); }, 800);
   on(el, 'input', '#ch-ta', (e, t) => { if (st.id) saveDraft(st.id, t.value); });
   on(el, 'keydown', '#ch-ta', (e, t) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); el.querySelector('[data-c=send]')?.click(); } });
+  on(el, 'change', '#ch-profile', (e, s) => { st.profile = s.value; const c = chats().get(st.id); if (c && !c.messages?.length) chats().patch(c.id, { profile: s.value }); else if (c) { st.id = null; } render(); });
   on(el, 'change', '#ch-model,#ch-effort', () => {
     const model = el.querySelector('#ch-model').value, effort = el.querySelector('#ch-effort').value;
     store.setMeta('chatUI', { model, effort });
@@ -187,7 +195,9 @@ export default {
   },
   onParams(p) {
     if (p.id && chats().get(p.id)) st.id = p.id;
+    if (p.profile) st.profile = p.profile;
     if (p.action === 'new') st.id = null;
     render();
+    if (p.text && !st.running) send(String(p.text));
   },
 };

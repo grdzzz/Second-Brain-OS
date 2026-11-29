@@ -11,15 +11,23 @@ capabilities through `window.claude.use(name)`:
 | `db` + `user` | Private persistent storage in `data/users/<viewerId>/…` (nobody else can read it, owner included) | IndexedDB in this browser ("modo local" banner) |
 | `sample` (`images:true`) | Claude on the viewer's own account: streaming, cancel, JSON, images (OCR/handwriting) | AI features show "no disponible"; everything else works |
 | `downloads` | Exports (PDF/MD/TXT/JSON backups) | `<a download>` |
-| `mcp` | Viewer's Google Calendar, Google Sheets, Google Drive connectors (Notas y deberes) | Banner explaining how to connect; rest of the app unaffected |
+| `mcp` | Viewer's Google Calendar (two-way calendar sync, Notas y deberes), Google Sheets, Google Drive | Banner / Ajustes → Integraciones explains how to connect; rest of the app unaffected |
 
 No API keys, no paid services. Third-party code: pdf.js 3.11.174, mammoth 1.6.0, jsPDF 2.5.1 from
 cdnjs, loaded only when a PDF/DOCX is processed or a PDF is exported.
 
 ## Layers
 ```
-index.html ─ critical CSS + theme pre-paint ─ <script type=module src=app/main.js>
-app/main.js        shell: sidebar, top bar, router (#route), command palette, shortcuts, timer pill
+index.html ─ critical dark CSS + theme/fx/wallpaper pre-paint ─ <script type=module src=app/main.js>
+app/main.js        boot, migrations, navigate(route) → window, hash sync, global shortcuts
+app/shell/         the desktop OS (owns the page)
+  desktop.js       icons/folders (DnD, context menu), clock, omnibox, chat chips, week strip, widgets column
+  wm.js            window manager: open/close/min/max/snap/split, z-order, geometry in meta 'windows'
+  dock.js          dock (pinned + open apps, launcher) and tray (timer, Claude, Google, bell, clock)
+  panels.js        launcher, control center, notification center, Ctrl+K palette
+  omnibox.js       universal search: local intents (open, agenda, create event, exams, conflicts) → Claude fallback
+  apps.js          app categories/colors, Claude specialists (profiles + allowed tools), default desktop
+app/widgets.js     desktop widgets (real data; each refreshes on its own deps)
 app/core/          shared services (no DOM ownership except ui.js helpers)
   store.js         persistence: backends, collections, writes, chunked text, migrations, export/import
   ai.js            Claude access: ask(), tiers, error copy, usage stats, prompt-injection framing
@@ -28,12 +36,71 @@ app/core/          shared services (no DOM ownership except ui.js helpers)
   budget.js        handwriting space estimator + calibration (pure, unit-tested)
   srs.js plan.js   spaced repetition & adaptive study plan (pure, unit-tested)
   markdown.js      safe Markdown renderer · search.js global search · timer.js xp.js prefs.js …
+  calendar.js      CalendarProvider: one event model over all sources, recurrence, layers, conflicts
+  gcal.js          Google Calendar adapter (MCP): calendar selection, sync, writes with confirmations
+  notify.js        notification center: deduped notifications, scanner (events, exams, tasks), DND/mute
+  os-tools.js      validated tools Claude may call (schemas + confirmations) · when.js Spanish date parser
 app/modules/       one file per feature module, lazy-imported on first navigation
   index.js         MANIFESTS: the single list of modules
 ```
-A module exports `{ mount(el, ctx), onParams?(params), unmount?() }`. The router unmounts the
-current view, loads the module (`import()`, cached), loads its `kinds` from storage, then mounts.
-Module-level state survives navigation, so returning to a module is instant.
+A module exports `{ mount(el, ctx), onParams?(params), onVisibility?(visible), unmount?() }`.
+`wm.open(id, params)` creates (or focuses) the app's window, loads the module (`import()`, cached)
+and its `kinds`, then mounts it into the window body. An already-open window only receives
+`onParams`. Minimized/covered windows get `onVisibility(false)` so they can pause timers.
+Module-level state survives closing, so reopening is instant. One window per app.
+
+## Desktop shell (2.0)
+- **Window manager** (`shell/wm.js`): drag via `transform` (no layout during drag), 8 resize
+  handles, snap to halves/quarters/maximize at screen edges (ghost preview), split two apps, z-order,
+  minimize to dock. Geometry, open set and focus persist in meta `windows`; the last 4 windows are
+  restored on boot. Below 1024 px windows become full-screen stacked views with back navigation
+  (`history.pushState`). Window body is a CSS container (`container-name: win`), so module layouts
+  react to window width, not viewport width.
+- **Desktop** (`shell/desktop.js`): items model in meta `desktop` (apps, folders, shortcuts, actions;
+  new apps are appended automatically, nothing fake is ever added). Widgets order/hidden/collapsed in
+  meta `osWidgets`. The clock is minute-aligned; widgets re-render individually on their deps.
+- **Dock/tray** (`shell/dock.js`): pinned list in meta `dock`; tray shows only real statuses
+  (focus timer, Claude availability, Google Calendar sync state, unread notifications).
+- **Design system**: tokens in `styles.css` (palette #0B0E17/#111827/#191D29/#8EA2FF/#A78BFA/#164E63/
+  #F1F4FF), glass primitives in `os.css`. Effect profiles `html[data-fx]`: `full` (blur 26 + sheen +
+  refraction border), `balanced` (blur 14, default), `perf` (no blur, solid surfaces). Only the
+  dock, tray, popovers, window title bars/bodies and widget cards use `backdrop-filter`.
+
+## Calendar (2.0)
+`core/calendar.js` merges, for any range: Google events (cache in kind `gcal`), local events
+(`events`, incl. weekly classes and RRULE-like recurrence with exdates), exams, tasks with due
+date, study sessions, homework and project milestones. Each event has `{id, src, title, start, end,
+allDay, cat, color, state(past|now|next), conflict, editable, ref}`. Layers (categories) are in meta
+`calendar` (`cats`, `hidden`, `view`, `tz: 'Europe/Madrid'`). `moveEvent/deleteEvent` route the
+change to the owning source (Google, local series/occurrence, exam, task…). Everything emits
+`calendar:change`; widgets, omnibox, notifications and the Calendar app all read through it.
+
+### Google Calendar sync (`core/gcal.js`)
+Verified against the real connector (authorized test event created, listed, moved and deleted):
+`list_events` returns `{accessRole, events?, nextPageToken?}` (no `events` key when empty),
+writes return the full event, delete returns `{status:'cancelled'}`.
+- **Read**: `list_events` paged over [−21 d, +120 d] per selected calendar, on connect, on demand,
+  on focus/visibility, and every N minutes (default 3) **only while the page is visible**.
+  Navigating outside the window triggers a throttled `ensureRange`. Complete pages upsert by
+  `${calKey}_${eventId}` (no duplicates) and remove events that disappeared remotely.
+- **Write**: create/update/delete through `create_event`/`update_event`/`delete_event` with
+  `timeZone` = calendar tz (Europe/Madrid by default). Optimistic local patch, reverted on error.
+  Before updating, `get_event` compares `updated`; if it changed remotely the user chooses
+  ("Cambio simultáneo"). Deleting, changing events with attendees and recurring events ask first.
+  Read-only calendars (accessRole reader/freeBusy) are never written.
+- **Limits** (platform, not simulated): MCP has no push notifications or sync tokens, so changes
+  made in Google appear on the next refresh (focus, interval while open, or "Sincronizar ahora");
+  nothing syncs while the artifact is closed. Display uses the device timezone.
+
+## Notifications & Claude tools (2.0)
+- `core/notify.js` stores notifications in kind `notifs` (dedupe key, read/trash), scans upcoming
+  events (per-event reminder), exams (7/3/1/0 days), overdue tasks and homework; prefs (mute per
+  category, Do Not Disturb, toasts) in meta `notifPrefs`. Runs at idle, then every 5 min and on change.
+- `core/os-tools.js` defines the tools Claude may call from the Chat (via `sample` `tools`): each has
+  a JSON schema, argument validation and runs local, deterministic code; destructive tools
+  (`move_event`, `delete_event`, `replan_study`) ask the user to confirm. Specialist profiles
+  (`shell/apps.js`) restrict which tools each one gets. If the runtime has no tool support, the chat
+  sends a compact read-only snapshot instead. Claude never executes arbitrary code.
 
 ## Persistence
 - **Collections** (`store.col(kind)`): one document per entity at
@@ -45,8 +112,10 @@ Module-level state survives navigation, so returning to a module is instant.
   (`texts/<id>_<n>`); the head chunk is written last. Read with `getText()` (cached in memory).
 - **Original files** (PDF/images) are kept in IndexedDB of the browser that uploaded them (blobs
   are not synced); their extracted text is synced. Documented limitation.
-- **Schema**: `SCHEMA_VERSION` + `store.addMigration(to, fn)`; runs on boot and after importing an
-  older backup. Export/import = full JSON (`app: 'second-brain-os'`), merge or replace.
+- **Schema**: `SCHEMA_VERSION` (2) + `store.addMigration(to, fn)`; runs on boot and after importing an
+  older backup. Before migrating, `store.snapshot('pre-vN')` saves a full JSON export as chunked
+  text (last 3 kept, listed in Ajustes → Copias internas, downloadable/restorable). Migration 2
+  (Liquid Glass): theme `system` → `dark`, records `osVersion`; no data is rewritten. Export/import = full JSON (`app: 'second-brain-os'`), merge or replace.
 - Limits respected: 256 KiB per document (refused above 250 KB with a toast), 25 000 docs per
   artifact (chats/messages and versions are aggregated per document and capped).
 
@@ -86,6 +155,8 @@ Feature requests are inert text; nothing user-written is ever executed.
 
 ## Key decisions
 - Vanilla JS over React/Vue: zero build, ~200 KB of first-party JS total, instant boot.
-- Hash routing with plain `#name` (artifact URLs only keep `#name`); sub-state lives in memory.
+- Hash `#name` opens that app's window on boot (artifact URLs only keep `#name`); sub-state lives in memory.
+- Desktop over sidebar (2.0): windows let several apps be used at once; on phones it degrades to
+  a stacked full-screen app model, so there is still one code path per module.
 - One file per module + manifest registry → add/remove features without touching the shell.
 - Deterministic local algorithms for SRS (SM-2 variant), planning and space estimation.

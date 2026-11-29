@@ -7,6 +7,15 @@ repaso y herramientas de IA en una sola app que funciona como **Artifact de Clau
 **Artifact publicado:** https://claude.ai/artifact/VaKWpbFTzkMfSsPKURhw1F (privado: solo tú puedes abrirlo)
 
 ## Qué incluye
+- **Escritorio Liquid Glass (2.0)**: iconos y carpetas (arrastrar, renombrar, colores, favoritos),
+  reloj, búsqueda universal (abre apps, «¿qué tengo mañana?», «crea un evento el jueves a las 17»,
+  o pregunta a Claude), chats con especialistas, semana, accesos rápidos y widgets con tus datos
+  reales. Cada app en su ventana (mover, redimensionar, minimizar, maximizar, encajar, dividir),
+  dock, centro de control, centro de notificaciones y tema oscuro con efectos configurables.
+- **Calendario central**: día, semana, mes, año, agenda y próximos; capas por categoría,
+  arrastrar para crear/mover/redimensionar, repeticiones, conflictos y línea de «ahora». Reúne
+  clases, exámenes, tareas, sesiones de estudio, deberes, hitos de proyectos y **Google Calendar
+  sincronizado en ambos sentidos** (Ajustes → Integraciones).
 - **Resúmenes manuscritos (función principal)**: chat con Claude que convierte PDF, Word, fotos de
   apuntes, capturas, TXT/MD o texto pegado en hojas que **caben a mano** en el número de páginas
   elegido. Perfil de escritura calibrable, presupuesto de espacio por página, validación página a

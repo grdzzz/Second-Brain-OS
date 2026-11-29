@@ -644,7 +644,7 @@ export default {
   onParams(p) {
     if (p.action === 'new') { newConv(); mobTab = 'chat'; }
     else if (p.conv && convs().get(p.conv)) { convId = p.conv; viewIdx = null; page = 0; }
-    else if (p.docIds) { newConv({ docIds: p.docIds }); }
+    else if (p.docIds) { newConv({ docIds: p.docIds, ...(p.pages ? { config: { ...cfgOf(null), pages: Number(p.pages) } } : {}) }); }
     render();
     if (p.action === 'calibrate') openCalibration().then(() => el.isConnected && render());
   },

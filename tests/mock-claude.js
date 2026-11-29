@@ -10,6 +10,12 @@
     calls.push({ input: text0.slice(0, 4000), len: text0.length, opts: { modelTier: opts.modelTier, model: opts.model, effort: opts.effort, images: opts.images?.length || 0 } });
     let out;
     if (window.__mockFail) { const f = window.__mockFail; window.__mockFail = null; throw f; }
+    if (opts.tools?.length && Array.isArray(input)) {
+      const last = input[input.length - 1].content;
+      const t = (n) => opts.tools.find((x) => x.name === n);
+      if (/crea|añade/i.test(last) && t('create_event')) { const r = await t('create_event').execute({ title: 'Sesión de inglés', date: new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10), start_time: '17:00', end_time: '18:00', category: 'ingles' }, { signal: opts.signal }); const txt = 'He creado la sesión: ' + JSON.stringify(r); opts.onText?.({ text: txt, delta: txt }); return { text: txt, truncated: false, modelTierApplied: 'default' }; }
+      if (/pendiente|tengo/i.test(last) && t('list_events')) { const r = await t('list_events').execute({}, { signal: opts.signal }); const txt = 'Tienes ' + r.length + ' eventos.'; opts.onText?.({ text: txt, delta: txt }); return { text: txt, truncated: false, modelTierApplied: 'default' }; }
+    }
     if (/Transcribe fielmente/.test(text0)) out = '[p.1]\nApuntes transcritos de prueba.';
     else if (/Condensa estos apuntes/.test(text0)) out = 'Texto condensado.';
     else if (/MODO CONVERSACIÓN/.test(text0)) {
@@ -31,7 +37,7 @@
     return res;
   }
   sample.json = async (input, opts) => { const r = await sample(input, opts); const m = r.text.match(/[[{][\s\S]*[\]}]/); return JSON.parse(m ? m[0] : r.text); };
-  sample.limits = async () => ({ maxPromptBytes: 262144, images: { maxCount: 5, maxInputBytes: 20e6, mediaTypes: ['image/jpeg', 'image/png'] } });
+  sample.limits = async () => ({ maxPromptBytes: 262144, images: { maxCount: 5, maxInputBytes: 20e6, mediaTypes: ['image/jpeg', 'image/png'] }, ...(localStorage.getItem('notools') === '1' ? {} : { tools: { maxCount: 32 } }) });
   // Optional in-memory `db` + `user` (enable with localStorage 'mockdb'='1'), enforcing the
   // documented path grammar, 256 KiB bodies and the 1-1000 limit, persisted in localStorage.
   let mockDb;
@@ -107,10 +113,17 @@
   };
   const tools = {
     'Google Calendar': {
-      list_calendars: () => ({ calendars: [{ id: TASKS, summary: 'Tasks', timeZone: 'Europe/Madrid' }, { id: SMX, summary: 'SMX1 - Horario', timeZone: 'Europe/Madrid' }] }),
-      list_events: (i) => i.calendarId === SMX ? { events: classEvents(i.startTime) } : { events: mem.events.filter((e) => (!i.startTime || e.start.dateTime >= i.startTime) && (!i.endTime || e.start.dateTime < i.endTime) && (!i.fullText || e.summary.toLowerCase().includes(i.fullText.toLowerCase()))) },
-      create_event: (i) => { const e = { id: 'ev' + Math.random().toString(36).slice(2, 8), summary: i.summary, colorId: i.colorId, start: { dateTime: i.startTime + '+01:00' }, end: { dateTime: i.endTime + '+01:00' } }; mem.events.push(e); saveMem(); return e; },
-      update_event: (i) => { const e = mem.events.find((x) => x.id === i.eventId); if (!e) throw { code: 'tool_error', message: 'not found' }; Object.assign(e, i.summary ? { summary: i.summary } : {}, i.colorId ? { colorId: i.colorId } : {}); saveMem(); return e; },
+      list_calendars: () => ({ calendars: [{ id: TASKS, summary: 'Tasks', timeZone: 'Europe/Madrid' }, { id: SMX, summary: 'SMX1 - Horario', timeZone: 'Europe/Madrid' }, { id: 'holidays@group.v.calendar.example.test', summary: 'Festivos en España', timeZone: 'Europe/Madrid' }] }),
+      list_events: (i) => {
+        if (i.calendarId === SMX) { const ev = []; for (let d = new Date(i.startTime.slice(0, 10) + 'T12:00:00'); d.toISOString().slice(0, 10) < (i.endTime || i.startTime).slice(0, 10); d.setDate(d.getDate() + 1)) ev.push(...classEvents(d.toISOString().slice(0, 10))); return { accessRole: 'owner', summary: 'SMX1 - Horario', ...(ev.length ? { events: ev } : {}) }; }
+        if (i.calendarId === 'holidays@group.v.calendar.example.test') return { accessRole: 'reader', summary: 'Festivos', events: [{ id: 'hol1', summary: 'Inmaculada Concepción', start: { date: '2026-12-08' }, end: { date: '2026-12-09' }, updated: '2026-01-01T00:00:00Z' }] };
+        const ev = mem.events.filter((e) => e.status !== 'cancelled' && (!i.startTime || e.start.dateTime.slice(0, 19) >= i.startTime.slice(0, 19)) && (!i.endTime || e.start.dateTime.slice(0, 19) < i.endTime.slice(0, 19)) && (!i.fullText || e.summary.toLowerCase().includes(i.fullText.toLowerCase())));
+        return { accessRole: 'owner', summary: 'Tasks', ...(ev.length ? { events: ev } : {}) };
+      },
+      get_event: (i) => { const e = mem.events.find((x) => x.id === i.eventId); if (!e) throw { code: 'tool_error', message: 'not found' }; return e; },
+      delete_event: (i) => { const e = mem.events.find((x) => x.id === i.eventId); if (!e) throw { code: 'tool_error', message: 'not found' }; mem.events = mem.events.filter((x) => x.id !== i.eventId); saveMem(); return { id: i.eventId, status: 'cancelled' }; },
+      create_event: (i) => { const e = { id: 'ev' + Math.random().toString(36).slice(2, 8), summary: i.summary, colorId: i.colorId, description: i.description, start: i.allDay ? { date: i.startTime.slice(0, 10) } : { dateTime: i.startTime + '+01:00' }, end: i.allDay ? { date: i.endTime.slice(0, 10) } : { dateTime: i.endTime + '+01:00' }, updated: new Date().toISOString(), status: 'confirmed' }; mem.events.push(e); saveMem(); window.__gwrites = (window.__gwrites || 0) + 1; return e; },
+      update_event: (i) => { const e = mem.events.find((x) => x.id === i.eventId); if (!e) throw { code: 'tool_error', message: 'not found' }; Object.assign(e, i.summary ? { summary: i.summary } : {}, i.colorId ? { colorId: i.colorId } : {}, i.description != null ? { description: i.description } : {}); if (i.startTime) e.start = i.allDay ? { date: i.startTime.slice(0, 10) } : { dateTime: i.startTime + '+01:00' }; if (i.endTime) e.end = i.allDay ? { date: i.endTime.slice(0, 10) } : { dateTime: i.endTime + '+01:00' }; e.updated = new Date(Date.now() + 1000).toISOString(); saveMem(); return e; },
     },
     'Google Sheets': {
       get_spreadsheet: () => ({ content: { properties: { title: 'Notas_Test' }, sheets: ['Resumen', 'Programació', 'S.O.', 'Xarxes'].map((t) => ({ properties: { title: t } })) } }),
@@ -119,6 +132,7 @@
     },
     'Google Drive': { search_files: () => ({ files: [{ id: SHEET, title: 'Notas_Test' }] }) },
   };
+  window.__gRemote = (fn) => { fn(mem.events); saveMem(); };
   const mcp = {
     async callTool(server, tool, input) {
       window.__mcpCalls.push({ server, tool, input });

@@ -32,7 +32,12 @@ const page = await ctx.newPage();
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 const shot = (n) => shots && page.screenshot({ path: `${shots}/${n}.png` });
-const go = async (r) => { await page.goto(base + '#' + r); await page.waitForTimeout(250); };
+const openApp = async (pg, r) => {
+  if (!(await pg.evaluate(() => !!window.__sbos).catch(() => false))) { await pg.goto(base); await pg.waitForSelector('#clk'); }
+  await pg.evaluate(async (r) => { const w = window.__sbos.wm; w.closeAll(); const { registry } = await import('./app/core/registry.js'); const m = registry.byRoute(r === 'home' ? 'panel' : r) || registry.get(r); await w.open(m.id); }, r);
+  await pg.waitForTimeout(250);
+};
+const go = (r) => openApp(page, r);
 
 try {
   // demo data
@@ -46,7 +51,8 @@ try {
   await go('library');
   const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#lib-main [data-a=upload].btn')]);
   await fc.setFiles([{ name: 'tema1.txt', mimeType: 'text/plain', buffer: Buffer.from('La fotosíntesis convierte luz en energía química. '.repeat(50)) }, { name: 'tema2.md', mimeType: 'text/markdown', buffer: Buffer.from('# Respiración\n- Glucólisis\n- Krebs') }]);
-  await page.waitForSelector('[data-open]', { timeout: 5000 });
+  await page.waitForSelector('#lib-list [data-open]', { timeout: 5000 });
+  await page.waitForTimeout(300);
   ok('library upload', (await page.locator('#lib-list [data-open]').count()) === 2);
   const [fc2] = await Promise.all([page.waitForEvent('filechooser'), page.click('#lib-main [data-a=upload].btn')]);
   await fc2.setFiles([{ name: 'copia.txt', mimeType: 'text/plain', buffer: Buffer.from('La fotosíntesis convierte luz en energía química. '.repeat(50)) }]);
@@ -191,7 +197,7 @@ try {
   await page.click('[data-a=start]');
   await page.waitForTimeout(1200);
   await go('notes');
-  ok('timer pill visible elsewhere', (await page.locator('.timer-pill').count()) === 1);
+  ok('timer pill visible elsewhere', (await page.locator('.tray [data-sys=focus]').count()) === 1);
   await shot('notes');
   await go('focus');
   await shot('focus');
@@ -205,10 +211,10 @@ try {
   await page.click('[data-act2=edit]');
   ok('widget resized', (await page.locator('[data-w=quick].l').count()) === 1);
   // light theme
-  await page.click('[data-act=theme]');
+  await page.evaluate(async () => { const p = await import('./app/core/prefs.js'); p.setPrefs({ theme: p.prefs().theme === 'light' ? 'dark' : 'light' }); });
   await page.waitForTimeout(150);
   await shot('dashboard-light');
-  await page.click('[data-act=theme]');
+  await page.evaluate(async () => { const p = await import('./app/core/prefs.js'); p.setPrefs({ theme: p.prefs().theme === 'light' ? 'dark' : 'light' }); });
 
   // export full backup
   await go('settings');

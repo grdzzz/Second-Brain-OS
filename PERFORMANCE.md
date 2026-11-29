@@ -21,6 +21,29 @@ Not measured here (outside our control): Claude response latency (depends on the
 tier answers in seconds, default/complex think first), `db` round-trips in the real viewer, CDN
 download of pdf.js/mammoth/jsPDF (only when used).
 
+## 2.0 Liquid Glass desktop: before / after
+Same machine and method (Chromium headless, local server, mocked Claude, 3 cold runs).
+
+| Metric | 1.1.1 (sidebar shell) | 2.0.0 (desktop + windows) |
+|---|---|---|
+| First contentful paint | ~400 ms | 60–212 ms |
+| App boot (store init → shell ready) | 41–48 ms | 26–29 ms (desktop + widgets) |
+| Open an app window (first time, code fetched) | — | 20–49 ms (calendar 33–40, summarizer 21–43) |
+| Re-open a closed window | 1–7 ms (revisit) | 7–14 ms |
+| Initial transfer (uncompressed, no CDN libs) | — | 289–362 KB |
+| First-party code | core 104 KB · modules 280 KB · CSS 38 KB | core 200 KB · modules 448 KB (lazy) · shell+widgets 100 KB · CSS 72 KB |
+
+Why it stayed fast: the desktop loads no module code except pinned apps' code at idle; widgets load
+only their own kinds; windows move with `transform` (no layout per frame); clock updates once per
+minute (seconds only if enabled); widgets re-render individually; Google sync runs only while the
+page is visible.
+
+### Effect profiles
+`html[data-fx]` — `full`: blur 26 px + sheen + refraction border; `balanced` (default): blur 14 px;
+`perf`: no `backdrop-filter`, solid surfaces, no shadows/animations on windows. Blur is limited to
+dock, tray, popovers, window chrome and widget cards (never per list row). `prefers-reduced-motion`
+and the Motion setting disable transitions. On weak devices use Centro de control → Modo rendimiento.
+
 ## Techniques in place
 - No framework, no build: native ES modules; each feature module is `import()`ed on first visit,
   then prefetched in idle time; modules keep state so revisits are instant.
@@ -46,8 +69,10 @@ download of pdf.js/mammoth/jsPDF (only when used).
   SRS, plans, stats and page-space estimation.
 
 ## Avoiding regressions
-- Run `npm test`, `node tests/smoke.mjs`, `node tests/flows.mjs` before publishing. The suites fail on
+- Run `npm test`, `node tests/smoke.mjs`, `node tests/flows.mjs`, `node tests/school-chat.mjs`, `node tests/os.mjs` before publishing. The suites fail on
   any console error, mobile overflow (390 px) or broken flow.
 - Never subscribe/load data inside render functions; never call `ask()` from render, timers or loops.
 - New lists that can exceed ~150 rows must use `virtualList()`.
 - Keep per-module files lazy; do not import feature modules from `main.js` or `core/`.
+- Do not add `backdrop-filter` to new elements; reuse `.glass` on a container instead.
+- Widgets/timers must not poll faster than once a minute (except the running focus timer).

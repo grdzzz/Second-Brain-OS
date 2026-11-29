@@ -2,7 +2,8 @@
 
 | id | Name | Route | Storage kinds | Notes |
 |---|---|---|---|---|
-| dashboard | Inicio | `#home` | — (meta `dashboard`) | core; widgets in `dashboard.js` |
+| calendar | Calendario | `#calendar` | events, gcal (+ meta `calendar`, `gcal`) | provider `core/calendar.js`, Google adapter `core/gcal.js` |
+| dashboard | Panel clásico | `#panel` | — (meta `dashboard`) | the 1.x grid dashboard, kept as an app |
 | summarizer | Resúmenes | `#summaries` | convs, summaries, profiles | requires library |
 | library | Biblioteca | `#library` | docs, folders | + chunked `texts` |
 | planner | Planificador | `#planner` | tasks, events, exams, sessions | local study-plan algorithm |
@@ -12,10 +13,18 @@
 | exams | Simulador | `#exams` | quizzes | requires library |
 | errors | Errores | `#errors` | mistakes | |
 | notes | Notas | `#notes` | notes | |
+| projects | Proyectos | `#projects` | projects | milestones appear in the calendar |
+| finance | Finanzas | `#finance` | money | `summary()` feeds the desktop widget |
 | assistants | Asistentes IA | `#assistants` | assistants, achats | |
 | focus | Concentración | `#focus` | focus | timer service in `core/timer.js`; gamification in `core/xp.js` |
 | modules | Módulos | `#modules` | requests | core |
-| settings | Ajustes | `#settings` | — | core |
+| settings | Ajustes | `#settings` | notifs | core; Personalización, Integraciones · Google Calendar, copias internas |
+
+Every module opens in a window (`shell/wm.js`). Manifest fields (see the header of
+`app/modules/index.js`): `id, name, icon, description, version, route, load, kinds, deps, settings,
+core, category` (desktop folder family), `color` (icon), `widgets` (desktop widget ids it feeds),
+`claudeActions` (OS tools Claude may use for it), `permissions` (connectors), `commands` (palette).
+A new app is appended to the desktop automatically and appears in the launcher and search.
 
 ## Add a module (e.g. "gestor de certificados y cursos")
 1. Create `app/modules/courses.js`:
@@ -39,7 +48,7 @@
      settings: [{ id: 'reminder', label: 'Recordatorio (días)', type: 'number', default: 7 }],
      commands: [{ label: 'Nuevo curso', icon: 'plus', params: { action: 'new' } }] }
    ```
-   That's all: sidebar, palette commands, module center, settings form, export/backup and
+   That's all: desktop icon, launcher, palette commands, module center, settings form, export/backup and
    storage registration come from the manifest. Pick `icon` from `ICON_NAMES` in `core/icons.js`.
 3. Optional global search: add `search: {kind, label, icon, title(x), text(x), sub(x), params(x)}` to
    the manifest (see `core/search.js`).
@@ -59,7 +68,18 @@ Read settings with `ctx.settings()` or `registry.settings(id)`.
   To really delete: Desinstalar → "Desactivar y borrar datos" (double confirmation) or
   `registry.purgeData(id)`.
 
-## Add a dashboard widget
+## Add a desktop widget (2.0)
+Append to `OS_WIDGETS` in `app/widgets.js`:
+```js
+{ id: 'streak', title: 'Racha', module: 'focus', deps: ['focus'],   // deps: store kinds and/or bus events
+  render: () => `<div class="wg-t"><span>Racha</span></div>…`,      // real data only; escape with esc()
+  wire: (el) => {} }                                                // optional
+```
+It re-renders only when one of its `deps` changes. `data-open="<appId>"` (+ `data-*` params) opens
+an app. Add the id to `DEFAULT_OS_WIDGETS` to show it by default; users reorder/hide/collapse it
+from the widget panel. Never render placeholder/fake numbers: show an empty state instead.
+
+## Add a classic dashboard widget
 Append to `WIDGETS` in `app/modules/dashboard.js`:
 ```js
 { id: 'streak', title: 'Racha', icon: 'flame', size: 's', module: 'focus', kinds: ['focus'],
@@ -75,6 +95,19 @@ Append to `WIDGETS` in `app/modules/dashboard.js`:
 - Built-in: add an object to `BUILTIN` in `app/modules/assistants.js`
   (`{id:'b-…', name, icon, tier, description, instructions, starters}`), or `route` to open a module.
 
+## Claude specialists and OS tools (2.0)
+- Specialists (`SPECIALISTS` in `app/shell/apps.js`): `{id, name, icon, tools:[…], instructions}`.
+  They appear as chips on the desktop and in the Chat profile selector.
+- Tools (`TOOLS` in `app/core/os-tools.js`): `{name, description, input_schema, confirm?, run(args)}`.
+  `run` must validate its arguments and only touch data through `store` / `calendar` / module APIs;
+  set `confirm` for anything destructive or that affects Google. Give a specialist access by adding
+  the tool name to its `tools` list.
+
+## Calendar sources
+To show another kind of item in the calendar, add its kind to `KINDS` and a mapping block in
+`events()` of `app/core/calendar.js` (return the common event shape), plus routing in `moveEvent`
+/ `deleteEvent` if it is editable. Categories (layers) are data in meta `calendar`, editable in-app.
+
 ## Connectors (Google Calendar / Sheets / Drive)
 `app/core/connectors.js` wraps the `mcp` capability: `call(server, tool, input, {read})` returns the
 tool payload, retries ONE time only for reads stamped `retryable`, never retries writes, and
@@ -89,8 +122,10 @@ time from the class calendar; duplicate check on the homework calendar) → prev
 back. Colors: created `colorId '5'` (yellow), done `'8'` (graphite) + `✅ ` title prefix.
 
 ## Cross-module conventions
-- Navigate with `ctx.navigate(route, params)`; modules read `params.action`, `params.id`, etc.
-  Existing entry points: `summaries {action:'new'|'calibrate', conv, docIds}`,
+- Navigate with `ctx.navigate(route, params)` (opens/focuses that app's window); modules read
+  `params.action`, `params.id`, etc. Existing entry points:
+  `calendar {date, view:'day'|'week'|'month'|'year'|'agenda'|'upcoming', action:'new', create:{start,end,allDay,title}}`,
+  `chat {profile, text}` (text is sent automatically), `summaries {action:'new'|'calibrate', conv, docIds}`,
   `library {action:'upload', id}`, `planner {action:'newTask'|'newExam', view:'plan'|'month', task}`,
   `flashcards {action:'review'|'newCard'|'generate', summaryId, docId, doc, fromMistakes}`,
   `exams {action:'new', docIds, id}`, `notes {action:'new', id}`, `focus {action:'start', minutes, label}`,

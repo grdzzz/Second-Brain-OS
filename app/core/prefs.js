@@ -1,36 +1,74 @@
-// Global preferences (stored in meta/settings) + theme application.
+// Global preferences + appearance (ThemeProvider).
+// Appearance is applied as attributes/CSS variables on <html>; every component
+// reads design tokens, so changing a token restyles the whole OS.
+// Dark is ALWAYS the default and never switches automatically.
 import { store } from './store.js';
 import { bus } from './util.js';
 
 export const DEFAULT_SETTINGS = {
-  name: '', theme: 'dark', accent: '#3fb68b', sidebarCollapsed: false,
+  name: '', theme: 'dark', accent: '#8ea2ff', sidebarCollapsed: false,
   aiQuality: 'balanced', // fast | balanced | max
   weekStart: 1, demoData: false,
 };
 export const ACCENTS = [
-  ['#3fb68b', 'Esmeralda'], ['#22a35a', 'Verde'], ['#14b8c4', 'Turquesa'], ['#4c8dff', 'Azul'],
-  ['#5b5bd6', 'Índigo'], ['#8b7cf6', 'Violeta'], ['#c45ad6', 'Magenta'], ['#e5559a', 'Rosa'],
-  ['#e5484d', 'Rojo'], ['#f26b3a', 'Naranja'], ['#e6b422', 'Ámbar'], ['#8d939c', 'Grafito'],
+  ['#8ea2ff', 'Eléctrico'], ['#a78bfa', 'Violeta'], ['#5b8cff', 'Azul'], ['#38bdf8', 'Cielo'],
+  ['#22c3a6', 'Turquesa'], ['#34c77b', 'Verde'], ['#e8b04b', 'Ámbar'], ['#fb7a45', 'Naranja'],
+  ['#f05d6c', 'Rojo'], ['#e879a7', 'Rosa'], ['#c084fc', 'Lila'], ['#94a3b8', 'Grafito'],
 ];
-// Dark text on light accents (amber, turquoise…), white on dark ones (WCAG relative luminance).
+// Visual-effects profiles: same identity, different cost.
+export const FX = {
+  full: { label: 'Liquid Glass completo', blur: 26, sat: 1.8, motion: 'normal' },
+  balanced: { label: 'Equilibrado', blur: 14, sat: 1.4, motion: 'normal' },
+  perf: { label: 'Rendimiento extremo', blur: 0, sat: 1, motion: 'reduced' },
+};
+export const WALLPAPERS = [
+  ['aurora', 'Aurora'], ['nebula', 'Nebulosa'], ['abyss', 'Abismo'], ['dusk', 'Crepúsculo'], ['ocean', 'Océano'], ['graphite', 'Grafito'],
+];
+export const DEFAULT_APPEARANCE = {
+  fx: 'balanced', blur: 14, winAlpha: 0.86, motion: 'normal', wallpaper: 'aurora',
+  iconSize: 'm', iconGap: 'm', dockSize: 'm', dockAutohide: false,
+  widgetsSide: 'right', widgetsCollapsed: false,
+  hour12: false, showSeconds: false, dateStyle: 'long',
+  show: { clock: true, search: true, chats: true, week: true, quick: true, icons: true },
+};
+
+// Dark text on light accents, white on dark ones (WCAG relative luminance).
 export function accentText(hex) {
   const m = String(hex).match(/^#?([0-9a-f]{6})$/i);
   if (!m) return '#fff';
   const [r, g, b] = [0, 2, 4].map((i) => { const c = parseInt(m[1].slice(i, i + 2), 16) / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
   const L = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return (L + 0.05) / 0.05 > 1.05 / (L + 0.05) ? '#111316' : '#fff';
+  return (L + 0.05) / 0.05 > 1.05 / (L + 0.05) ? '#0b0e17' : '#fff';
 }
 
 export const prefs = () => store.meta('settings', DEFAULT_SETTINGS);
 export function setPrefs(p) { store.setMeta('settings', p); applyTheme(); bus.emit('prefs', prefs()); }
+export const appearance = () => { const a = store.meta('appearance', DEFAULT_APPEARANCE); return { ...DEFAULT_APPEARANCE, ...a, show: { ...DEFAULT_APPEARANCE.show, ...(a.show || {}) } }; };
+export function setAppearance(p) { store.setMeta('appearance', p); applyTheme(); bus.emit('appearance', appearance()); }
+export function resetAppearance() {
+  store.setMeta('appearance', { ...DEFAULT_APPEARANCE });
+  setPrefs({ theme: 'dark', accent: DEFAULT_SETTINGS.accent });
+  bus.emit('appearance', appearance());
+}
 
 export function applyTheme() {
   const p = prefs();
+  const a = appearance();
   const root = document.documentElement;
-  const sys = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-  const viewer = root.dataset.theme; // theme the Claude viewer asks for, if any
-  root.dataset.sbTheme = p.theme === 'system' ? (viewer === 'light' || viewer === 'dark' ? viewer : sys) : p.theme;
-  root.style.setProperty('--accent', p.accent || DEFAULT_SETTINGS.accent);
-  root.style.setProperty('--accent-fg', accentText(p.accent || DEFAULT_SETTINGS.accent));
-  try { localStorage.setItem('sb-theme', p.theme); localStorage.setItem('sb-accent', p.accent); } catch {}
+  const theme = p.theme === 'light' ? 'light' : 'dark'; // 'system' (old value) is treated as dark: no automatic switching
+  root.dataset.sbTheme = theme;
+  root.dataset.fx = FX[a.fx] ? a.fx : 'balanced';
+  root.dataset.motion = a.motion;
+  root.dataset.wall = a.wallpaper;
+  const s = root.style;
+  const accent = p.accent || DEFAULT_SETTINGS.accent;
+  s.setProperty('--accent', accent);
+  s.setProperty('--accent-fg', accentText(accent));
+  s.setProperty('--blur', (a.fx === 'perf' ? 0 : a.blur) + 'px');
+  s.setProperty('--sat', String(FX[a.fx]?.sat ?? 1.4));
+  s.setProperty('--win-alpha', String(a.winAlpha));
+  s.setProperty('--icon', { s: '52px', m: '62px', l: '74px' }[a.iconSize] || '62px');
+  s.setProperty('--icon-gap', { s: '6px', m: '14px', l: '22px' }[a.iconGap] || '14px');
+  s.setProperty('--dock-icon', { s: '38px', m: '46px', l: '56px' }[a.dockSize] || '46px');
+  try { localStorage.setItem('sb-theme', theme); localStorage.setItem('sb-accent', accent); localStorage.setItem('sb-fx', root.dataset.fx); localStorage.setItem('sb-wall', a.wallpaper); } catch {}
 }

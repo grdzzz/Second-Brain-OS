@@ -10,7 +10,8 @@ import { parseDayKey, cap, esc, fmtRel, fmtDue, fmtDate, fmtMin, dayKey, startOf
 import { subjectChip } from '../core/subjects.js';
 import { isDue } from '../core/srs.js';
 import * as xp from '../core/xp.js';
-import { openPalette, quickActions } from '../main.js';
+import { openPalette } from '../main.js';
+import { QUICK } from '../shell/desktop.js';
 
 const nav = (route, params) => ctxRef.navigate(route, params);
 let ctxRef;
@@ -21,8 +22,8 @@ const none = (t) => `<div class="dim small" style="padding:6px 0">${esc(t)}</div
 export const WIDGETS = [
   {
     id: 'quick', title: 'Accesos rápidos', icon: 'zap', size: 'm', kinds: [],
-    render: () => `<div class="qa-grid">${quickActions().map(([ic, label, route, params], i) => `<button class="qa" data-qa="${i}">${icon(ic, 18)}<span>${esc(label)}</span></button>`).join('')}</div>`,
-    wire: (el) => on(el, 'click', '[data-qa]', (e, b) => { const q = quickActions()[+b.dataset.qa]; nav(q[2], q[3]); }),
+    render: () => `<div class="qa-grid">${QUICK.filter((q) => !q.app || registry.enabled(q.app)).map((q) => `<button class="qa" data-qa="${q.id}">${icon(q.icon, 18)}<span>${esc(q.label)}</span></button>`).join('')}</div>`,
+    wire: (el) => on(el, 'click', '[data-qa]', (e, b) => QUICK.find((q) => q.id === b.dataset.qa)?.run()),
   },
   {
     id: 'exams', title: 'Próximos exámenes', icon: 'exam', size: 'm', module: 'planner', kinds: ['exams'],

@@ -1,5 +1,32 @@
 # Changelog
 
+## 2.0.0 — 2026-11-29 · Liquid Glass OS
+Your data is preserved: on first boot a full snapshot (`pre-v2`) is stored before migrating
+(Ajustes → Copias internas). No module or feature was removed.
+- **Desktop shell** replaces the sidebar: icons and folders (DnD, context menu, rename, color,
+  favorites, hide, shortcuts), real clock/date/greeting, universal search (local intents + Claude
+  fallback), specialist chat chips, week strip, quick actions, collapsible widget column with real data.
+- **Window manager**: move, resize (8 handles), minimize, maximize, snap (halves/quarters), split,
+  z-order, remembered geometry and session; full-screen stacked apps on phones.
+- **Dock + tray** (pinned/open apps, launcher, focus timer, Claude and Google status, notifications),
+  **control center** (theme, focus, DND, performance mode, effects, blur/opacity), **notification
+  center** (grouped, mute per category, DND).
+- **Design system**: dark by default, centralized tokens with the new palette, glass primitives,
+  wallpapers, three effect profiles (full / balanced / performance), container-query layouts.
+- **Calendar app** + system-wide CalendarProvider: day/week/month/year/agenda/upcoming, layers,
+  drag create/move/resize, recurrence, popover, editor, conflicts, now line; shows classes, exams,
+  tasks, sessions, homework and project milestones.
+- **Google Calendar two-way sync** (real MCP connector): calendar selection, category per calendar,
+  default calendar, refresh interval, Europe/Madrid, confirmations for deletes/attendees/recurring,
+  concurrent-change check, no duplicates, read-only calendars respected.
+- **Claude as system assistant**: validated OS tools (events, tasks, exams, plan, notes, projects,
+  finance, search, open apps) with confirmations; specialist profiles; fallback context snapshot.
+- New apps: **Proyectos** (milestones in the calendar), **Finanzas** (movements, free money widget).
+  The old dashboard stays available as **Panel clásico**.
+- Notifications for upcoming events, exams, overdue tasks and homework.
+- Palette: keys typed while it opens are no longer lost into the focused field.
+- Tests: new `tests/os.mjs` (47 checks); older suites adapted to windows.
+
 ## 1.1.1 — 2026-11-27
 - Accent color: 12 named presets + any custom color (Ajustes → Apariencia, or Ctrl+K "acento <color>"); button text switches to dark/white automatically for contrast.
 - Command palette matches commands word by word.

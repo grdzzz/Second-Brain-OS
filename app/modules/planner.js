@@ -120,7 +120,7 @@ async function weakness() {
   for (const k in out) out[k] = Math.min(1, out[k]);
   return out;
 }
-async function replan() {
+export async function replan() {
   const s = registry.settings('planner');
   const keep = sessions().all().filter((x) => x.status !== 'planned' || parseDayKey(x.date) < startOfDay());
   const { sessions: list, warnings } = buildPlan({ exams: exams().all(), avail: planMeta().avail, startHour: planMeta().startHour, sessionLen: s.sessionLen, breakLen: s.breakLen, weakness: await weakness(), keep: keep.filter((x) => parseDayKey(x.date) >= startOfDay() && x.status === 'done') });
@@ -129,7 +129,7 @@ async function replan() {
   for (const x of list) sessions().put({ ...x, id: uid('ss') });
   store.setMeta('planner', { lastPlan: Date.now(), warnings });
   toast(`Plan actualizado: ${list.length} sesiones${warnings.length ? ' · falta tiempo para ' + warnings.length + ' examen(es)' : ''}`, warnings.length ? 'info' : 'ok', 4000);
-  render();
+  if (el?.isConnected) render();
 }
 function completeSession(id, done = true) {
   const s = sessions().get(id);

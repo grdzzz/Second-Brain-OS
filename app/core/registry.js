@@ -58,7 +58,9 @@ export const registry = {
   },
   async purgeData(id) {
     const m = MANIFESTS.find((x) => x.id === id);
-    for (const k of m?.kinds || []) await store.purgeKind(k);
+    // never delete a collection that another enabled module also uses (e.g. `events`)
+    const shared = new Set(MANIFESTS.filter((x) => x.id !== id && this.enabled(x.id)).flatMap((x) => x.kinds || []));
+    for (const k of m?.kinds || []) if (!shared.has(k)) await store.purgeKind(k);
   },
 
   async load(id) {

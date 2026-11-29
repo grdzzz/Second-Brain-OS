@@ -22,6 +22,7 @@ export async function initAI() {
     state.images = lim?.images || null;
     state.maxBytes = lim?.maxPromptBytes || 262144;
     state.modelTiers = lim?.modelTiers || null; // absent = default/complex/quick
+    state.tools = lim?.tools || null; // present only when this view can run page tools
   }
   bus.emit('ai:status', status());
   return state.available;
@@ -75,6 +76,7 @@ export async function ask(input, opts = {}) {
   if (opts.onText) o.onText = opts.onText;
   if (opts.signal) o.signal = opts.signal;
   if (opts.images?.length) o.images = opts.images;
+  if (opts.tools?.length) o.tools = opts.tools; // page functions (see core/os-tools.js)
   if (opts.cache !== undefined) o.cache = opts.cache;
   bus.emit('ai:busy', +1);
   const t0 = performance.now();

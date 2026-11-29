@@ -112,3 +112,20 @@ test('markdown is safe and supports tasks/tables', () => {
   assert.ok(!html.includes('href="javascript'));
   assert.equal(toggleTask('- [ ] a', 0), '- [x] a');
 });
+
+import { parseWhen } from '../app/core/when.js';
+test('parseWhen: Spanish dates and times', () => {
+  const now = new Date(2026, 10, 29, 16, 49).getTime(); // Sunday 29 Nov 2026 16:49
+  const d = (ms) => { const x = new Date(ms); return `${x.getMonth() + 1}/${x.getDate()} ${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`; };
+  let r = parseWhen('Crea un evento mañana a las 17:00 dentista', now);
+  assert.equal(d(r.start), '11/30 17:00'); assert.equal(d(r.end), '11/30 18:00'); assert.equal(r.title, 'dentista'); assert.equal(r.allDay, false);
+  r = parseWhen('añade una sesión de inglés el martes de 10 a 11:30', now);
+  assert.equal(d(r.start), '12/1 10:00'); assert.equal(d(r.end), '12/1 11:30'); assert.match(r.title, /inglés/);
+  r = parseWhen('examen el 3 de diciembre', now);
+  assert.equal(d(r.start), '12/3 00:00'); assert.equal(r.allDay, true);
+  r = parseWhen('reunión a las 10 de la mañana el viernes', now);
+  assert.equal(d(r.start), '12/4 10:00');
+  r = parseWhen('quedar a las 5 de la tarde', now);
+  assert.equal(d(r.start), '11/29 17:00');
+  assert.equal(parseWhen('abre el calendario', now), null);
+});

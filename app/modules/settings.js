@@ -1,7 +1,10 @@
 // Settings: profile, appearance, AI, subjects, data (export/import/demo), performance.
 import { store, SCHEMA_VERSION } from '../core/store.js';
 import { registry } from '../core/registry.js';
-import { prefs, setPrefs, ACCENTS, accentText } from '../core/prefs.js';
+import { prefs, setPrefs, ACCENTS, accentText, appearance, setAppearance, resetAppearance, FX, WALLPAPERS } from '../core/prefs.js';
+import * as gcal from '../core/gcal.js';
+import { calMeta, setCalMeta, cats } from '../core/calendar.js';
+import { fmtRel } from '../core/util.js';
 import { status as aiStatus } from '../core/ai.js';
 import { icon } from '../core/icons.js';
 import { on, toast, modal, confirmDialog, saveFile, formDialog } from '../core/ui.js';
@@ -10,9 +13,10 @@ import { subjects, createSubject } from '../core/subjects.js';
 import { perf, errorLog } from '../main.js';
 
 let el, ctx, offPrefs = null;
-export const APP_VERSION = '1.1.1';
+const offs2 = [];
+export const APP_VERSION = '2.0.0';
 
-function section(title, body, sub = '') { return `<div class="card" style="margin-bottom:14px"><div class="card-head"><h3>${title}</h3>${sub ? `<span class="act small muted">${sub}</span>` : ''}</div>${body}</div>`; }
+function section(title, body, sub = '', id = '') { return `<div class="card" style="margin-bottom:14px;scroll-margin-top:12px" ${id ? `id="sec-${id}"` : ''}><div class="card-head"><h3>${title}</h3>${sub ? `<span class="act small muted">${sub}</span>` : ''}</div>${body}</div>`; }
 
 async function render() {
   const p = prefs();
@@ -22,21 +26,85 @@ async function render() {
   const hasDemo = [...store.cols.values()].some((c) => c.all().some((x) => x.demo));
   el.innerHTML = `<div class="page" style="max-width:860px"><div class="page-head"><div><h1>Ajustes</h1><div class="sub">Second Brain OS v${APP_VERSION} · esquema de datos v${SCHEMA_VERSION}</div></div></div>
   ${section('Perfil', `<div class="field"><label class="lbl" for="s-name">Tu nombre (para el saludo)</label><input class="input" id="s-name" value="${esc(p.name)}" style="max-width:320px"></div>`)}
-  ${section('Apariencia', `<div class="field"><div class="lbl">Tema</div><div class="seg">${[['dark', 'Oscuro', 'moon'], ['light', 'Claro', 'sun'], ['system', 'Sistema', 'settings']].map(([v, l, ic]) => `<button class="${p.theme === v ? 'on' : ''}" data-theme-set="${v}">${icon(ic, 14)}${l}</button>`).join('')}</div></div>
-    <div class="field"><div class="lbl">Color de acento</div><div class="accents">${ACCENTS.map(([c, n]) => `<button class="accent-opt ${p.accent === c ? 'on' : ''}" data-accent="${c}" title="${n}" aria-label="${n}" aria-pressed="${p.accent === c}"><i style="background:${c};color:${accentText(c)}">${p.accent === c ? icon('check', 13) : ''}</i><span>${n}</span></button>`).join('')}
-      <label class="accent-opt ${ACCENTS.some(([c]) => c === p.accent) ? '' : 'on'}" title="Elige cualquier color"><i style="background:${esc(p.accent)};color:${accentText(p.accent)};position:relative;overflow:hidden">${ACCENTS.some(([c]) => c === p.accent) ? icon('plus', 13) : icon('check', 13)}<input type="color" id="s-accent" value="${esc(p.accent)}" aria-label="Color personalizado" style="position:absolute;inset:0;opacity:0;cursor:pointer"></i><span>Otro</span></label></div></div>
-    <label class="check-row"><input type="checkbox" id="s-collapsed" ${p.sidebarCollapsed ? 'checked' : ''}> Barra lateral plegada por defecto</label>`)}
+  ${section('Personalización', personalization(p), '', 'personalizacion')}
+  ${section('Integraciones · Google Calendar', integrations(), '', 'integraciones')}
   ${section('Inteligencia artificial', `<p class="small muted">Las funciones de IA usan tu cuenta de Claude a través del entorno de Artifacts (sin claves ni pagos extra). Solo se llama a Claude cuando pulsas una acción; nunca al navegar.</p>
     <div class="cap-box"><div>Estado<br><b>${ai.available === null ? 'comprobando…' : ai.ready ? 'Disponible' : ai.disabled ? 'Sin permiso' : 'No disponible en esta vista'}</b></div><div>Imágenes<br><b>${ai.images ? 'Sí (hasta ' + ai.images.maxCount + ' por petición)' : 'No'}</b></div><div>Peticiones realizadas<br><b>${stats.calls}</b></div><div>Texto enviado<br><b>${fmtBytes(stats.inBytes)}</b></div><div>Tiempo medio<br><b>${stats.calls ? (stats.ms / stats.calls / 1000).toFixed(1) + ' s' : '—'}</b></div></div>
     <div class="field"><div class="lbl">Calidad del modelo</div><div class="seg">${[['fast', 'Rápida'], ['balanced', 'Equilibrada'], ['max', 'Máxima (resúmenes)']].map(([v, l]) => `<button class="${p.aiQuality === v ? 'on' : ''}" data-q="${v}">${l}</button>`).join('')}</div><div class="hint">Las tareas pequeñas siempre usan el modelo rápido. “Máxima” usa el modelo más capaz para generar resúmenes (más lento).</div></div>`)}
   ${section('Asignaturas', `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${subjects().map((s) => `<button class="chip" data-subj="${s.id}"><i class="swatch" style="background:${esc(s.color)}"></i>${esc(s.name)}</button>`).join('') || '<span class="small dim">Aún no hay asignaturas.</span>'}</div><button class="btn btn-sm" data-a="new-subject">${icon('plus', 13)}Nueva asignatura</button>`)}
-  ${section('Datos y copias de seguridad', `<p class="small muted">${store.backend.name === 'cloud' ? 'Tus datos se guardan en el almacenamiento privado de este artifact, visible solo para ti, y se sincronizan entre dispositivos. Los archivos originales (PDF, fotos) se guardan solo en el navegador donde los subiste; el texto extraído sí se sincroniza.' : 'Modo local: tus datos se guardan solo en este navegador (IndexedDB). Exporta copias con regularidad.'}</p>
+  ${section('Datos y copias de seguridad', `${backupsHtml()}<p class="small muted">${store.backend.name === 'cloud' ? 'Tus datos se guardan en el almacenamiento privado de este artifact, visible solo para ti, y se sincronizan entre dispositivos. Los archivos originales (PDF, fotos) se guardan solo en el navegador donde los subiste; el texto extraído sí se sincroniza.' : 'Modo local: tus datos se guardan solo en este navegador (IndexedDB). Exporta copias con regularidad.'}</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button class="btn btn-primary" data-a="export">${icon('download', 14)}Exportar copia (.json)</button><button class="btn" data-a="import">${icon('upload', 14)}Importar copia</button>
     ${hasDemo ? `<button class="btn btn-danger" data-a="demo-del">Eliminar datos de demostración</button>` : `<button class="btn btn-ghost" data-a="demo">Cargar datos de demostración</button>`}</div>
     <details><summary class="small muted">Registros por colección</summary><div class="small" style="columns:2;margin-top:8px">${counts.map(([k, n]) => `<div>${esc(k)}: <b>${n ?? 'sin cargar'}</b></div>`).join('')}</div></details>`)}
   ${section('Rendimiento', `<div class="cap-box"><div>Arranque de la app<br><b>${perf.boot || '—'} ms</b></div>${Object.entries(perf.views).map(([k, v]) => `<div>${esc(registry.get(k)?.name || k)}<br><b>${v} ms</b></div>`).join('')}</div><p class="small dim">Medido en este dispositivo y sesión (incluye la carga diferida del módulo la primera vez).</p>
     ${errorLog().length ? `<details><summary class="small" style="color:var(--warn)">${errorLog().length} errores registrados en esta sesión</summary><div class="small dim" style="margin-top:6px">${errorLog().slice(-10).map((e) => `<div>${fmtDateTime(e.t)} · ${esc(e.msg)}</div>`).join('')}</div></details>` : '<p class="small dim">Sin errores en esta sesión.</p>'}`)}
   </div>`;
+}
+
+// ---------- Personalización ----------
+const seg = (key, val, opts) => `<div class="seg">${opts.map(([v, l]) => `<button class="${String(val) === String(v) ? 'on' : ''}" data-ap="${key}" data-v="${v}">${l}</button>`).join('')}</div>`;
+const row = (label, ctl, hint = '') => `<div class="field"><div class="lbl">${label}</div>${ctl}${hint ? `<div class="hint">${hint}</div>` : ''}</div>`;
+function personalization(p) {
+  const a = appearance();
+  const sw = { aurora: 'radial-gradient(60% 50% at 18% 12%,#25307a,transparent 60%),radial-gradient(50% 45% at 85% 20%,#3b1f6e,transparent 62%),#0b0e17', nebula: 'radial-gradient(55% 45% at 75% 15%,#4a2a86,transparent 60%),radial-gradient(60% 50% at 10% 80%,#163a6b,transparent 62%),#0a0c16', abyss: 'radial-gradient(80% 60% at 50% 110%,#123e52,transparent 60%),#080a12', dusk: 'radial-gradient(60% 50% at 80% 90%,#5a2346,transparent 60%),radial-gradient(60% 50% at 15% 10%,#272f6e,transparent 62%),#0c0d18', ocean: 'radial-gradient(70% 55% at 25% 85%,#0f5566,transparent 60%),radial-gradient(55% 45% at 85% 10%,#1e3a8a,transparent 62%),#08101a', graphite: 'radial-gradient(70% 60% at 30% 20%,#232838,transparent 65%),#0d0f15' };
+  return `${row('Tema', seg('theme', p.theme === 'light' ? 'light' : 'dark', [['dark', 'Oscuro (predeterminado)'], ['light', 'Claro']]), 'El modo oscuro es siempre el predeterminado y nunca cambia solo.')}
+    ${row('Fondo de escritorio', `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px">${WALLPAPERS.map(([k, l]) => `<button class="glass-card" data-ap="wallpaper" data-v="${k}" style="height:64px;border-radius:12px;background:${sw[k]};border:2px solid ${a.wallpaper === k ? 'var(--accent)' : 'transparent'};color:#fff;font-size:12px;font-weight:600;display:flex;align-items:flex-end;padding:6px;cursor:pointer">${l}</button>`).join('')}</div>`)}
+    ${row('Color de acento', `<div class="accents">${ACCENTS.map(([c, n]) => `<button class="accent-opt ${p.accent === c ? 'on' : ''}" data-accent="${c}" title="${n}" aria-label="${n}" aria-pressed="${p.accent === c}"><i style="background:${c};color:${accentText(c)}">${p.accent === c ? icon('check', 13) : ''}</i><span>${n}</span></button>`).join('')}<label class="accent-opt ${ACCENTS.some(([c]) => c === p.accent) ? '' : 'on'}" title="Elige cualquier color"><i style="background:${esc(p.accent)};color:${accentText(p.accent)};position:relative;overflow:hidden">${ACCENTS.some(([c]) => c === p.accent) ? icon('plus', 13) : icon('check', 13)}<input type="color" id="s-accent" value="${esc(p.accent)}" aria-label="Color personalizado" style="position:absolute;inset:0;opacity:0;cursor:pointer"></i><span>Otro</span></label></div>`)}
+    ${row('Efectos visuales', seg('fx', a.fx, Object.entries(FX).map(([k, v]) => [k, v.label])), 'Equilibrado es el predeterminado. Rendimiento extremo quita todos los desenfoques.')}
+    <div class="form-grid">
+      ${row('Nivel de desenfoque', `<input type="range" min="0" max="40" value="${a.blur}" data-range="blur" ${a.fx === 'perf' ? 'disabled' : ''}>`)}
+      ${row('Opacidad de ventanas', `<input type="range" min="0.55" max="0.98" step="0.01" value="${a.winAlpha}" data-range="winAlpha">`)}
+    </div>
+    ${row('Animaciones', seg('motion', a.motion, [['normal', 'Normales'], ['reduced', 'Reducidas'], ['off', 'Ninguna']]), 'También se respeta la preferencia de movimiento reducido del sistema.')}
+    <div class="form-grid">
+      ${row('Tamaño de iconos', seg('iconSize', a.iconSize, [['s', 'Pequeño'], ['m', 'Mediano'], ['l', 'Grande']]))}
+      ${row('Separación de iconos', seg('iconGap', a.iconGap, [['s', 'Compacta'], ['m', 'Normal'], ['l', 'Amplia']]))}
+      ${row('Tamaño del dock', seg('dockSize', a.dockSize, [['s', 'Pequeño'], ['m', 'Mediano'], ['l', 'Grande']]))}
+      ${row('Widgets', seg('widgetsSide', a.widgetsSide, [['right', 'A la derecha'], ['left', 'A la izquierda']]))}
+      ${row('Hora', seg('hour12', a.hour12 ? 1 : 0, [[0, '24 h'], [1, '12 h']]))}
+      ${row('Fecha', seg('dateStyle', a.dateStyle, [['long', 'Larga'], ['short', 'Corta']]))}
+    </div>
+    <label class="check-row"><input type="checkbox" data-apc="showSeconds" ${a.showSeconds ? 'checked' : ''}> Mostrar segundos en el reloj</label>
+    <label class="check-row"><input type="checkbox" data-apc="dockAutohide" ${a.dockAutohide ? 'checked' : ''}> Ocultar el dock automáticamente</label>
+    <label class="check-row"><input type="checkbox" data-apc="widgetsCollapsed" ${a.widgetsCollapsed ? 'checked' : ''}> Panel de widgets plegado</label>
+    <div class="lbl" style="margin-top:8px">Elementos visibles en el escritorio</div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap">${[['clock', 'Reloj'], ['search', 'Barra universal'], ['chats', 'Chats con Claude'], ['week', 'Semana'], ['quick', 'Accesos rápidos'], ['icons', 'Iconos']].map(([k, l]) => `<label class="check-row"><input type="checkbox" data-show="${k}" ${a.show[k] ? 'checked' : ''}> ${l}</label>`).join('')}</div>
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" data-a="reset-look">${icon('restore', 14)}Restablecer apariencia</button><button class="btn btn-ghost" data-a="reset-desk">${icon('grid', 14)}Restablecer distribución del escritorio</button></div>
+    <p class="small dim" style="margin-top:6px">Restablecer no borra ningún dato: solo colores, efectos, tamaños y posiciones.</p>`;
+}
+
+// ---------- Integraciones · Google Calendar ----------
+let permState = '…';
+function integrations() {
+  const g = gcal.meta(), s = gcal.status();
+  const tz = calMeta().tz;
+  if (!g.connected) return `<p class="small muted">Conecta tu Google Calendar con el conector oficial de claude.ai (tu propia cuenta, sin claves). Los eventos se guardan en caché para verse al instante y se actualizan al abrir el calendario, al volver a la app, al pulsar «Sincronizar» y cada pocos minutos mientras la app está abierta. <b>El conector no ofrece avisos push ni sincronización en segundo plano</b>: con la app cerrada no se sincroniza.</p>
+    <div class="cap-box"><div>Estado<br><b>${esc(s.label)}</b></div><div>Permiso del conector<br><b id="perm-st">${esc(permState)}</b></div></div>
+    <button class="btn btn-primary" data-g="connect">${icon('cloud', 14)}Conectar Google Calendar</button> <span class="small dim">claude.ai te pedirá permiso la primera vez.</span>
+    ${g.errors?.length ? `<details style="margin-top:10px"><summary class="small" style="color:var(--warn)">Errores recientes</summary>${g.errors.map((e) => `<div class="small dim">${fmtDateTime(e.t)} · ${esc(e.msg)}</div>`).join('')}</details>` : ''}`;
+  return `<div class="cap-box"><div>Estado<br><b style="color:${s.state === 'error' ? 'var(--danger)' : s.state === 'ok' ? 'var(--ok)' : 'inherit'}">${esc(s.label)}</b></div><div>Última sincronización<br><b>${g.lastSync ? fmtRel(g.lastSync) : 'nunca'}</b></div><div>Permiso del conector<br><b id="perm-st">${esc(permState)}</b></div><div>Eventos en caché<br><b>${store.col('gcal').loaded ? store.col('gcal').all().length : '…'}</b></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button class="btn btn-primary" data-g="sync">${icon('refresh', 14)}Sincronizar ahora</button>${s.state === 'error' ? `<button class="btn" data-g="retry">${icon('refresh', 14)}Reintentar conexión</button>` : ''}<button class="btn" data-g="reload">${icon('calendar', 14)}Actualizar lista de calendarios</button><button class="btn btn-danger" data-g="disconnect">Desconectar</button></div>
+    <div class="lbl">Calendarios (marca los que quieres sincronizar)</div>
+    <div class="list-card" style="margin-bottom:12px">${g.calendars.map((c) => `<div class="row" style="cursor:default"><input type="checkbox" data-gsel="${esc(c.id)}" ${c.selected ? 'checked' : ''} aria-label="Sincronizar ${esc(c.name)}"><div class="grow"><div class="t">${esc(c.name)}</div><div class="s">${c.accessRole ? ({ owner: 'Propietario · lectura y escritura', writer: 'Lectura y escritura', reader: 'Solo lectura', freeBusyReader: 'Solo disponibilidad' }[c.accessRole] || esc(c.accessRole)) : 'Permisos: se comprueban al sincronizar'}${c.id === g.defaultCal ? ' · calendario por defecto' : ''}</div></div><select class="input" data-gcat="${esc(c.id)}" style="width:auto;height:28px" title="Capa en la que se muestra">${cats().map((k) => `<option value="${k.id}" ${k.id === c.cat ? 'selected' : ''}>${esc(k.name)}</option>`).join('')}</select></div>`).join('')}</div>
+    <div class="form-grid">
+      ${row('Calendario por defecto para eventos nuevos', `<select class="input" data-gdef>${gcal.writableCalendars().map((c) => `<option value="${esc(c.id)}" ${c.id === g.defaultCal ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`)}
+      ${row('Frecuencia mientras la app está abierta', `<select class="input" data-gint>${[[60000, 'Cada minuto'], [180000, 'Cada 3 min'], [300000, 'Cada 5 min'], [900000, 'Cada 15 min']].map(([v, l]) => `<option value="${v}" ${v === g.interval ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
+      ${row('Zona horaria', `<input class="input" data-tz value="${esc(tz)}" list="tz-list"><datalist id="tz-list">${['Europe/Madrid', 'Atlantic/Canary', 'Europe/London', 'Europe/Paris', 'America/New_York', 'America/Mexico_City', 'America/Bogota', 'America/Argentina/Buenos_Aires', 'UTC'].map((z) => `<option value="${z}">`).join('')}</datalist>`, 'Se usa al crear y modificar eventos en Google; el cambio de horario verano/invierno es automático.')}
+    </div>
+    <label class="check-row"><input type="checkbox" data-gauto ${g.auto ? 'checked' : ''}> Sincronización automática</label>
+    <p class="small dim">Sin duplicados: cada evento se identifica por su ID de Google. Antes de modificar se comprueba si cambió en Google; mover o borrar eventos con invitados pide confirmación.</p>
+    ${g.errors?.length ? `<details><summary class="small" style="color:var(--warn)">Errores de sincronización (${g.errors.length})</summary>${g.errors.map((e) => `<div class="small dim">${fmtDateTime(e.t)} · ${esc(e.msg)}</div>`).join('')}</details>` : ''}`;
+}
+async function readPerm() {
+  try { const pm = await window.claude?.use?.('permissions'); const v = pm ? await pm.state('mcp:Google Calendar') : null; permState = { granted: 'concedido', prompt: 'se pedirá al usarlo', denied: 'denegado', unavailable: 'no disponible en esta vista' }[v] || (v ? String(v) : 'no disponible en esta vista'); } catch { permState = 'no disponible en esta vista'; }
+  const e = el?.querySelector('#perm-st'); if (e) e.textContent = permState;
+}
+
+// ---------- internal backups ----------
+function backupsHtml() {
+  const list = store.meta('backups', { list: [] }).list || [];
+  if (!list.length) return '';
+  return `<div class="banner" style="display:block"><b>Copias internas automáticas</b> (se crean antes de cada actualización del formato de datos):${list.slice().reverse().map((b) => `<div class="mini-row"><span class="grow">${esc(b.label)} · ${fmtDateTime(b.at)} · ${fmtBytes(b.size)}</span><button class="btn btn-sm" data-bk-dl="${esc(b.id)}">Descargar</button><button class="btn btn-sm btn-ghost" data-bk-rs="${esc(b.id)}">Restaurar</button></div>`).join('')}</div>`;
 }
 
 async function doExport() {
@@ -93,12 +161,41 @@ async function deleteDemo() {
 }
 
 function wire() {
+  on(el, 'click', '[data-ap]', (e, b) => {
+    const k = b.dataset.ap, v = b.dataset.v;
+    if (k === 'theme') setPrefs({ theme: v });
+    else if (k === 'fx') setAppearance({ fx: v, blur: FX[v].blur, motion: FX[v].motion });
+    else setAppearance({ [k]: k === 'hour12' ? v === '1' : v });
+    render();
+  });
+  on(el, 'input', '[data-range]', (e, r) => { const s = document.documentElement.style; if (r.dataset.range === 'blur') s.setProperty('--blur', r.value + 'px'); else s.setProperty('--win-alpha', r.value); });
+  on(el, 'change', '[data-range]', (e, r) => setAppearance({ [r.dataset.range]: Number(r.value) }));
+  on(el, 'change', '[data-apc]', (e, c) => setAppearance({ [c.dataset.apc]: c.checked }));
+  on(el, 'change', '[data-show]', (e, c) => setAppearance({ show: { ...appearance().show, [c.dataset.show]: c.checked } }));
+  on(el, 'click', '[data-g]', async (e, b) => {
+    const a = b.dataset.g;
+    b.disabled = true;
+    try {
+      if (a === 'connect' || a === 'retry' || a === 'reload') { await gcal.connect(); toast('Google Calendar conectado y sincronizado', 'ok'); }
+      if (a === 'sync') await gcal.syncNow();
+      if (a === 'disconnect') { const { value } = await modal({ title: 'Desconectar Google Calendar', body: '<p class="muted">Se deja de sincronizar en esta app. Tu Google Calendar no cambia. Para revocar el acceso del conector, hazlo en claude.ai → Ajustes → Conectores.</p>', actions: [{ label: 'Cancelar', value: null }, { label: 'Desconectar y borrar la caché', kind: 'danger', value: 'purge' }, { label: 'Desconectar', kind: 'primary', value: 'keep' }] }); if (value) { await gcal.disconnect({ purge: value === 'purge' }); toast('Google Calendar desconectado'); } }
+    } catch (err) { toast(err?.msg || (await import('../core/connectors.js')).connectorError(err, 'Google Calendar'), 'error', 7000); }
+    render();
+  });
+  on(el, 'change', '[data-gsel]', (e, c) => { gcal.setCalendar(c.dataset.gsel, { selected: c.checked }); if (c.checked) gcal.syncNow({ quiet: true }); });
+  on(el, 'change', '[data-gcat]', (e, s) => gcal.setCalendar(s.dataset.gcat, { cat: s.value }));
+  on(el, 'change', '[data-gdef]', (e, s) => store.setMeta('gcal', { defaultCal: s.value }));
+  on(el, 'change', '[data-gint]', (e, s) => { store.setMeta('gcal', { interval: Number(s.value) }); gcal.startAuto(); });
+  on(el, 'change', '[data-gauto]', (e, c) => { store.setMeta('gcal', { auto: c.checked }); c.checked ? gcal.startAuto() : gcal.stopAuto(); });
+  on(el, 'change', '[data-tz]', (e, i) => { try { new Intl.DateTimeFormat('es', { timeZone: i.value }); setCalMeta({ tz: i.value }); toast('Zona horaria guardada', 'ok'); } catch { toast('Zona horaria no válida (ej. Europe/Madrid)', 'error'); i.value = calMeta().tz; } });
+  on(el, 'click', '[data-bk-dl]', async (e, b) => { const d = await store.readSnapshot(b.dataset.bkDl); if (d) saveFile(`copia-interna-${b.dataset.bkDl}.json`, JSON.stringify(d), 'application/json'); });
+  on(el, 'click', '[data-bk-rs]', async (e, b) => { if (!(await confirmDialog('Se combinarán los datos de esta copia con los actuales (no se borra nada que no esté en la copia).', { ok: 'Restaurar' }))) return; const d = await store.readSnapshot(b.dataset.bkRs); if (d) { const n = await store.importAll(d, 'merge'); toast(`Restaurados ${n} registros`, 'ok'); setTimeout(() => location.reload(), 700); } });
+  offs2.push(bus.on('gcal:status', () => el?.isConnected && !el.querySelector('input:focus,select:focus') && render()));
   const saveName = debounce((v) => setPrefs({ name: v }), 500);
   on(el, 'input', '#s-name', (e, i) => saveName(i.value.trim()));
   on(el, 'click', '[data-theme-set]', (e, b) => { setPrefs({ theme: b.dataset.themeSet }); render(); });
   on(el, 'click', '[data-accent]', (e, b) => { setPrefs({ accent: b.dataset.accent }); render(); });
   on(el, 'change', '#s-accent', (e, i) => { setPrefs({ accent: i.value }); render(); });
-  on(el, 'change', '#s-collapsed', (e, c) => { setPrefs({ sidebarCollapsed: c.checked }); document.getElementById('app').classList.toggle('collapsed', c.checked); });
   on(el, 'click', '[data-q]', (e, b) => { setPrefs({ aiQuality: b.dataset.q }); render(); });
   on(el, 'click', '[data-subj]', async (e, b) => {
     const s = store.col('subjects').get(b.dataset.subj);
@@ -118,7 +215,7 @@ function wire() {
 }
 
 export default {
-  mount(root, c) { el = root; ctx = c; wire(); render(); offPrefs = bus.on('prefs', () => el.isConnected && !el.contains(document.activeElement?.closest?.('#s-name') || null) && render()); if (c.params?.action === 'export') doExport(); },
-  onParams(p) { if (p.action === 'export') doExport(); },
-  unmount() { offPrefs?.(); offPrefs = null; },
+  async mount(root, c) { el = root; ctx = c; await store.load('gcal').catch(() => {}); wire(); render(); readPerm(); if (c.params?.section) setTimeout(() => el.querySelector('#sec-' + c.params.section)?.scrollIntoView({ block: 'start' }), 60); offPrefs = bus.on('prefs', () => el.isConnected && !el.contains(document.activeElement?.closest?.('#s-name') || null) && render()); if (c.params?.action === 'export') doExport(); },
+  onParams(p) { if (p.action === 'export') doExport(); if (p.section) el.querySelector('#sec-' + p.section)?.scrollIntoView({ block: 'start' }); },
+  unmount() { offPrefs?.(); offPrefs = null; offs2.forEach((f) => f()); offs2.length = 0; },
 };

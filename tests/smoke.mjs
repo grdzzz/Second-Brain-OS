@@ -13,6 +13,11 @@ const base = `http://localhost:${PORT}/`;
 const browser = await chromium.launch();
 const results = [];
 const errors = [];
+const openApp = async (pg, r) => {
+  if (!(await pg.evaluate(() => !!window.__sbos).catch(() => false))) { await pg.goto(base); await pg.waitForSelector('#clk'); }
+  await pg.evaluate(async (r) => { const w = window.__sbos.wm; w.closeAll(); const { registry } = await import('./app/core/registry.js'); const m = registry.byRoute(r === 'home' ? 'panel' : r) || registry.get(r); await w.open(m.id); }, r);
+  await pg.waitForTimeout(250);
+};
 const ok = (name, cond, extra = '') => { results.push(`${cond ? 'PASS' : 'FAIL'} ${name}${extra ? ' — ' + extra : ''}`); };
 const mock = await (await import('node:fs/promises')).readFile(new URL('./mock-claude.js', import.meta.url), 'utf8');
 
@@ -29,10 +34,10 @@ async function newPage(viewport = { width: 1400, height: 900 }) {
 try {
   const { ctx, page } = await newPage();
   const t = Date.now();
-  await page.goto(base + '#home');
-  await page.waitForSelector('.dash-hello h1');
+  await page.goto(base);
+  await page.waitForSelector('#clk');
   ok('boot to dashboard', true, `${Date.now() - t} ms (incl. server)`);
-  const bootMs = await page.evaluate(() => import('./app/main.js').then((m) => m.perf.boot));
+  const bootMs = await page.evaluate(() => window.__sbos.perf.boot);
   ok('boot perf measured', bootMs > 0 && bootMs < 2000, `app boot ${bootMs} ms`);
 
   // Command palette
@@ -47,14 +52,14 @@ try {
   for (const r of ['school', 'chat', 'summaries', 'library', 'planner', 'flashcards', 'exams', 'errors', 'notes', 'assistants', 'focus', 'modules', 'settings', 'home']) {
     const n0 = errors.length;
     const t1 = Date.now();
-    await page.goto(base + '#' + r);
+    await openApp(page, r);
     await page.waitForTimeout(250);
     const failed = await page.locator('.view .empty h3', { hasText: 'No se pudo abrir' }).count();
     ok(`module ${r} mounts`, failed === 0 && errors.length === n0, `${Date.now() - t1} ms${errors.length > n0 ? ' ' + errors.slice(n0).join(' | ') : ''}`);
   }
 
   // Summarizer flow with pasted text
-  await page.goto(base + '#summaries');
+  await openApp(page, 'summaries');
   await page.waitForTimeout(200);
   await page.click('[data-a=new]');
   await page.click('[data-a=paste]');
@@ -98,32 +103,32 @@ try {
   ok('summary persists after reload', (await page.locator('.version-card').count()) >= 2);
 
   // notes + module disable keeps data
-  await page.goto(base + '#notes');
+  await openApp(page, 'notes');
   await page.waitForTimeout(200);
   const newNote = page.locator('[data-a=new]').first();
   if (await newNote.count()) {
     await newNote.click();
     await page.fill('.note-title', 'Nota de prueba');
     await page.waitForTimeout(900);
-    await page.goto(base + '#modules');
+    await openApp(page, 'modules');
     await page.waitForTimeout(200);
     await page.click('[data-toggle=notes]');
-    await page.goto(base + '#notes');
+    await openApp(page, 'notes');
     await page.waitForTimeout(200);
-    ok('disabled module shows disabled state', (await page.locator('[data-act=enable-mod]').count()) === 1);
-    await page.click('[data-act=enable-mod]');
+    ok('disabled module shows disabled state', (await page.locator('[data-enable]').count()) === 1);
+    await page.click('[data-enable]');
     await page.waitForTimeout(300);
     ok('data kept after re-enable', (await page.locator('text=Nota de prueba').count()) >= 1);
   }
 
   // mobile layout
   const m = await newPage({ width: 390, height: 844 });
-  await m.page.goto(base + '#home');
-  await m.page.waitForSelector('.dash-hello h1');
+  await m.page.goto(base);
+  await m.page.waitForSelector('#clk');
   const sw = await m.page.evaluate(() => document.documentElement.scrollWidth);
   ok('mobile: no horizontal scroll', sw <= 390, 'scrollWidth ' + sw);
   for (const r of ['summaries', 'library', 'planner', 'notes', 'flashcards', 'focus']) {
-    await m.page.goto(base + '#' + r);
+    await openApp(m.page, r);
     await m.page.waitForTimeout(250);
     const w = await m.page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.querySelector('.view').scrollWidth));
     ok(`mobile ${r}: fits width`, w <= 392, 'width ' + w);
