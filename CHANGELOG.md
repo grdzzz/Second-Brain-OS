@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.1 — 2026-11-29
+- Widgets panel: when folded it shows a clear «Widgets» button (the whole pill is clickable) that
+  brings it back; before, the expand button was clipped and the panel could not be reopened.
+- Clock, search and the rest of the centre are now centred on the screen with the panel open,
+  folded, on the left or on the right (equal side columns; folded panel floats in the corner).
+
 ## 2.2.0 — 2026-11-29
 - **No more duplicated events.** Diagnosed on real data: homework/exams moved in Google from
   "Tasks" to new "deberes"/"examenes" calendars still had local mirrors (Notas y deberes) and

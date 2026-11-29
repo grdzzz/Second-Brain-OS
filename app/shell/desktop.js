@@ -144,11 +144,20 @@ function renderWidgets() {
   if (!box) return;
   const s = W();
   const a = appearance();
-  box.classList.toggle('collapsed', !!(a.widgetsCollapsed ?? s.collapsed));
-  root.querySelector('#desk').classList.toggle('wl', a.widgetsSide === 'left');
+  const collapsed = !!(a.widgetsCollapsed ?? s.collapsed);
+  box.classList.toggle('collapsed', collapsed);
+  const desk = root.querySelector('#desk');
+  desk.classList.toggle('wl', a.widgetsSide === 'left');
+  desk.classList.toggle('wcol', collapsed);
+  desk.classList.toggle('noicons', !a.show.icons);
+  if (collapsed) { // folded: one clear button to bring the panel back (nothing else to hit)
+    box.querySelector('.wg-head').innerHTML = `<button class="wg-expand" data-wgact="collapse" title="Mostrar widgets" aria-expanded="false">${icon(a.widgetsSide === 'left' ? 'right' : 'left', 15)}Widgets</button>`;
+    box.querySelector('.wg-list').innerHTML = '';
+    return;
+  }
   const order = [...new Set([...(s.order || []), ...OS_WIDGETS.map((w) => w.id).filter((id) => !(s.order || []).includes(id) && DEFAULT_OS_WIDGETS.includes(id))])];
   const list = order.map((id) => OS_WIDGETS.find((w) => w.id === id)).filter((w) => w && usableWidget(w) && (editWidgets || !s.hidden[w.id]));
-  box.querySelector('.wg-head').innerHTML = `<span>Widgets</span>${editWidgets ? `<button class="icon-btn" data-wgact="add" title="Añadir widget">${icon('plus', 15)}</button>` : ''}<button class="icon-btn" data-wgact="edit" title="${editWidgets ? 'Listo' : 'Personalizar widgets'}">${icon(editWidgets ? 'check' : 'sliders', 15)}</button><button class="icon-btn" data-wgact="collapse" title="Plegar panel">${icon(a.widgetsCollapsed ? 'left' : 'right', 15)}</button>`;
+  box.querySelector('.wg-head').innerHTML = `<span>Widgets</span>${editWidgets ? `<button class="icon-btn" data-wgact="add" title="Añadir widget">${icon('plus', 15)}</button>` : ''}<button class="icon-btn" data-wgact="edit" title="${editWidgets ? 'Listo' : 'Personalizar widgets'}">${icon(editWidgets ? 'check' : 'sliders', 15)}</button><button class="icon-btn" data-wgact="collapse" title="Plegar panel" aria-expanded="true">${icon(a.widgetsSide === 'left' ? 'left' : 'right', 15)}</button>`;
   box.querySelector('.wg-list').innerHTML = list.map((w) => `<section class="wg glass-card" data-wg="${w.id}" style="${s.hidden[w.id] ? 'opacity:.45' : ''}">${editWidgets ? `<div class="wg-edit" style="justify-content:flex-end;margin:-4px -4px 4px"><button class="icon-btn" data-wgmv="-1" title="Subir">${icon('up', 14)}</button><button class="icon-btn" data-wgmv="1" title="Bajar">${icon('down', 14)}</button><button class="icon-btn" data-wghide title="${s.hidden[w.id] ? 'Mostrar' : 'Ocultar'}">${icon(s.hidden[w.id] ? 'eye' : 'eyeoff', 14)}</button></div>` : ''}<div class="wg-c"><div class="skel"></div></div></section>`).join('') || '<div class="wg-sub" style="padding:6px">Sin widgets. Pulsa ⚙ para añadir.</div>';
   for (const w of list) renderWidget(w.id);
 }
@@ -313,6 +322,7 @@ function wire() {
   });
   // widgets
   const wbox = root.querySelector('#d-widgets');
+  wbox.addEventListener('click', (e) => { if (wbox.classList.contains('collapsed') && !e.target.closest('[data-wgact]')) setAppearance({ widgetsCollapsed: false }); });
   on(wbox, 'click', '[data-wgact]', (e, b) => {
     const a = b.dataset.wgact;
     if (a === 'edit') { editWidgets = !editWidgets; renderWidgets(); }

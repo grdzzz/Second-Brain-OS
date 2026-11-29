@@ -31,9 +31,17 @@ html[data-sb-theme=light] .os-wall{background:radial-gradient(60% 50% at 18% 12%
 html[data-sb-theme=light] .os-wall::after{display:none}
 
 /* ---------- desktop ---------- */
-.desk{position:absolute;inset:0 0 var(--dock-h) 0;z-index:1;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:20px;padding:22px 22px 10px;overflow:hidden}
-.desk.wl{grid-template-columns:auto auto minmax(0,1fr)}
-.desk.wl .desk-widgets{order:-1}
+.desk{position:absolute;inset:0 0 var(--dock-h) 0;z-index:1;display:grid;--icons-w:calc(2 * (var(--icon) + 40px) + 8px);--side:max(var(--icons-w),340px);grid-template-columns:var(--side) minmax(0,1fr) var(--side);gap:20px;padding:22px 22px 10px;overflow:hidden}
+/* equal side columns keep the clock/search centred on the screen, with the panel open or folded */
+.desk.wcol,.desk.noicons{--side:var(--icons-w)}
+.desk.wcol.noicons{--side:0px}
+@media (min-width:1024px){
+  .desk>.desk-icons{grid-column:1;grid-row:1;justify-self:start}
+  .desk>.desk-center{grid-column:2;grid-row:1}
+  .desk>.desk-widgets{grid-column:3;grid-row:1;justify-self:end}
+  .desk.wl>.desk-widgets{grid-column:1;justify-self:start}
+  .desk.wl>.desk-icons{grid-column:3;justify-self:end}
+}
 .desk-icons{display:grid;grid-template-columns:repeat(2,calc(var(--icon) + 40px));gap:var(--icon-gap) 6px;align-content:start;min-width:0;max-height:100%;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;padding-right:2px}
 .desk-icons::-webkit-scrollbar{display:none}
 .d-ico{display:flex;flex-direction:column;align-items:center;gap:7px;padding:6px 4px;border-radius:14px;background:none;border:0;color:var(--text);cursor:pointer;position:relative;transition:transform var(--t) var(--spring),background var(--t-fast)}
@@ -93,8 +101,14 @@ html[data-sb-theme=light] .wk-day,html[data-sb-theme=light] .quick-btn{backgroun
 
 /* widgets column */
 .desk-widgets{width:340px;display:flex;flex-direction:column;min-height:0;border-radius:var(--r-glass);padding:10px;gap:10px;overflow:hidden;transition:width var(--t) var(--ease),opacity var(--t)}
-.desk-widgets.collapsed{width:46px;padding:6px}
-.desk-widgets.collapsed .wg-list,.desk-widgets.collapsed .wg-head span{display:none}
+.desk-widgets.collapsed{width:auto;padding:5px;cursor:pointer}
+.desk-widgets.collapsed .wg-list{display:none}
+.wg-expand{display:flex;align-items:center;gap:6px;height:34px;padding:0 10px;border-radius:12px;font-size:12px;font-weight:600;color:var(--text2)}
+.wg-expand:hover{background:var(--hover);color:var(--text)}
+@media (min-width:1024px){
+  .desk.wcol .desk-widgets{position:absolute;top:22px;right:22px;z-index:3}
+  .desk.wcol.wl .desk-widgets{right:auto;left:22px}
+}
 .wg-head{display:flex;align-items:center;gap:4px;padding:0 2px}
 .wg-head span{flex:1;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--text3);font-weight:600}
 .wg-list{flex:1;overflow:auto;display:flex;flex-direction:column;gap:10px;scrollbar-width:thin}
