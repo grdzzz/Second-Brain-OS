@@ -53,6 +53,9 @@ class LocalBackend {
 }
 
 // ---------- Cloud backend (artifact db, private per-user subtree) ----------
+// The cloud db hands out read-only (frozen) objects; the app mutates its in-memory copies,
+// so every read is turned into a plain, writable object once, at load time.
+const own = (v) => (v && typeof v === 'object' ? structuredClone(v) : v);
 class CloudBackend {
   name = 'cloud';
   constructor(db, userId) { this.db = db; this.base = 'data/users/' + userId; }
@@ -65,7 +68,7 @@ class CloudBackend {
       let q = this.col(kind).orderBy('id');
       if (last) q = q.where('id', '>', last);
       const snap = await q.limit(PAGE).get();
-      snap.docs.forEach((d) => out.push(d.data()));
+      snap.docs.forEach((d) => out.push(own(d.data())));
       if (snap.size < PAGE) break;
       last = snap.docs[snap.size - 1].data().id;
     }
@@ -73,7 +76,7 @@ class CloudBackend {
   }
   async get(kind, id) {
     const s = await this.col(kind).doc(id).get();
-    return s.exists ? s.data() : null;
+    return s.exists ? own(s.data()) : null;
   }
   put(kind, id, v) { return this.col(kind).doc(id).set(v); }
   del(kind, id) { return this.col(kind).doc(id).delete(); }

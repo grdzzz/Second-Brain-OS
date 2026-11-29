@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.2 — 2026-11-29
+- Fix: the app did not open after 2.1 ("Cannot assign to read only property 'items'"): the cloud
+  db returns frozen objects and migration 3 mutated one. The store now clones every cloud read
+  (no module can hit this again) and the migration builds new objects. The mock db now freezes
+  its reads like the real one, so tests catch this class of bug.
+
 ## 2.1.1 — 2026-11-29
 - Boot never hangs silently: status text while opening data / saving the pre-update backup, a
   15 s watchdog that shows captured errors, and "Abrir en modo seguro" (no window restore, no

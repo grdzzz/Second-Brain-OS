@@ -51,10 +51,12 @@
       if (segs.some((x) => !/^[A-Za-z0-9_\-.~:@+]+$/.test(x) || x === '.' || x === '..')) throw new TypeError('bad segment ' + path);
       if ((segs.length % 2 === 0) !== even) throw new TypeError('parity ' + path);
     };
+    // like the real runtime, data() returns deeply frozen objects
+    const deepFreeze = (o) => { if (o && typeof o === 'object') { Object.values(o).forEach(deepFreeze); Object.freeze(o); } return o; };
     window.__dbStats = { writes: 0, reads: 0, maxInflight: 0, inflight: 0 };
     const docRef = (path) => { check(path, true); return {
       id: path.split('/').pop(), path,
-      async get() { window.__dbStats.reads++; const v = data.get(path); return { id: path.split('/').pop(), exists: !!v, data: () => v && JSON.parse(v), metadata: {} }; },
+      async get() { window.__dbStats.reads++; const v = data.get(path); return { id: path.split('/').pop(), exists: !!v, data: () => v && deepFreeze(JSON.parse(v)), metadata: {} }; },
       async set(v) { const st = window.__dbStats; st.writes++; st.inflight++; st.maxInflight = Math.max(st.maxInflight, st.inflight); await new Promise((r) => setTimeout(r, 2)); st.inflight--; const j = JSON.stringify(v); if (j.length > 262144) throw { code: 'invalid_argument', message: 'too big' }; data.set(path, j); save(); },
       async delete() { data.delete(path); save(); },
       collection: (c) => colRef(path + '/' + c),
@@ -67,7 +69,7 @@
       async get() {
         window.__dbStats.reads++;
         const depth = path.split('/').length + 1;
-        let docs = [...data.entries()].filter(([k]) => k.startsWith(path + '/') && k.split('/').length === depth).map(([k, v]) => ({ id: k.split('/').pop(), exists: true, data: () => JSON.parse(v), metadata: {} }));
+        let docs = [...data.entries()].filter(([k]) => k.startsWith(path + '/') && k.split('/').length === depth).map(([k, v]) => ({ id: k.split('/').pop(), exists: true, data: () => deepFreeze(JSON.parse(v)), metadata: {} }));
         for (const [f, op, v] of filters) docs = docs.filter((d) => (op === '>' ? d.data()[f] > v : op === '==' ? d.data()[f] === v : true));
         docs.sort((a, b) => (order ? (a.data()[order] > b.data()[order] ? 1 : -1) : a.id > b.id ? 1 : -1));
         if (lim) docs = docs.slice(0, lim);

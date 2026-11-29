@@ -39,9 +39,10 @@ store.addMigration(3, async (s) => {
       let items = d.items.filter((x) => !gone.includes(x));
       const present = new Set(items.flatMap((x) => (x.type === 'folder' ? x.items || [] : [x])).filter((x) => x.type === 'app' && !x.params).map((x) => x.app));
       const rescue = [...new Map(gone.flatMap((f) => f.items || []).filter((x) => x.type === 'app' && !present.has(x.app)).map((x) => [x.app, { ...x, name: undefined, params: undefined }])).values()];
-      const personal = items.find((x) => x.id === 'f_personal' && x.type === 'folder');
-      if (personal) personal.items = [...(personal.items || []), ...rescue]; else items = [...items, ...rescue];
-      s.setMeta('desktop', { items });
+      // stored objects can be read-only (cloud db): build new objects, never mutate
+      const hasPersonal = items.some((x) => x.id === 'f_personal' && x.type === 'folder');
+      items = hasPersonal ? items.map((x) => (x.id === 'f_personal' && x.type === 'folder' ? { ...x, items: [...(x.items || []), ...rescue] } : x)) : [...items, ...rescue];
+      s.setMeta('desktop', { items: JSON.parse(JSON.stringify(items)) });
     }
   }
 });
