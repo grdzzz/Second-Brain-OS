@@ -73,12 +73,12 @@ export const OS_WIDGETS = [
     },
   },
   {
-    id: 'finance', title: 'Finanzas', module: 'finance', deps: ['money'],
+    id: 'finance', title: 'Finanzas', module: 'finance', deps: ['money', 'recurring'],
     async render() {
       const { summary } = await import('./modules/finance.js');
-      if (!col('money').length) return `<div class="wg-t"><span>Finanzas</span></div>${none('Sin movimientos registrados. Apunta ingresos y gastos en Finanzas.')}`;
+      if (!col('money').length && !col('recurring').length) return `<div class="wg-t"><span>Finanzas</span></div>${none('Sin movimientos registrados. Apunta ingresos y gastos en Finanzas.')}`;
       const s = summary();
-      return `<div data-open="finance" style="cursor:pointer"><div class="wg-t"><span>Dinero libre</span><span>${esc(s.monthName)}</span></div><div class="wg-big num">${s.fmt(s.free)}</div><div class="wg-sub">Gastado este mes: ${s.fmt(s.spentMonth)}${s.nextPayment ? ` · próximo pago: ${esc(s.nextPayment.concept)}, ${fmtDue(parseDayKey(s.nextPayment.date))}` : ''}</div></div>`;
+      return `<div data-open="finance" style="cursor:pointer"><div class="wg-t"><span>Dinero libre</span><span>${esc(s.monthName)}</span></div><div class="wg-big num">${s.fmt(s.free)}</div><div class="wg-sub">Gastado este mes: ${s.fmt(s.spentMonth)}${s.nextPayment ? ` · próximo pago: ${esc(s.nextPayment.concept)}, ${fmtDue(parseDayKey(s.nextPayment.date))}` : ''}${s.nextIncome ? ` · próximo ingreso: ${esc(s.nextIncome.concept)} ${s.fmt(s.nextIncome.amount)}, ${fmtDue(parseDayKey(s.nextIncome.date))}` : ''}</div></div>`;
     },
   },
   {

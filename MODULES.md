@@ -14,7 +14,7 @@
 | errors | Errores | `#errors` | mistakes | |
 | notes | Notas | `#notes` | notes | |
 | projects | Proyectos | `#projects` | projects | milestones appear in the calendar |
-| finance | Finanzas | `#finance` | money | `summary()` feeds the desktop widget |
+| finance | Finanzas | `#finance` | money, recurring | `summary()` feeds the desktop widget; recurring rules → `occurrences()` / `applyRecurring()` |
 | assistants | Asistentes IA | `#assistants` | assistants, achats | |
 | focus | Concentración | `#focus` | focus | timer service in `core/timer.js`; gamification in `core/xp.js` |
 | modules | Módulos | `#modules` | requests | core |

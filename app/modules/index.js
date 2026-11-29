@@ -86,10 +86,10 @@ export const MANIFESTS = [
     commands: [{ label: 'Nuevo proyecto', icon: 'kanban', params: { action: 'new' } }],
   },
   {
-    id: 'finance', name: 'Finanzas', icon: 'wallet', version: '1.0.0', route: 'finance', category: 'finanzas', color: '#34c77b',
-    description: 'Ingresos, gastos, pagos previstos y dinero libre del mes.',
-    load: () => import('./finance.js'), kinds: ['money'], deps: [], widgets: ['finance'], claudeActions: ['finance_summary', 'add_movement'],
-    commands: [{ label: 'Apuntar gasto o ingreso', icon: 'wallet', params: { action: 'new' } }],
+    id: 'finance', name: 'Finanzas', icon: 'wallet', version: '1.1.0', route: 'finance', category: 'finanzas', color: '#34c77b',
+    description: 'Ingresos, gastos, sueldos y pagos recurrentes, pagos previstos y dinero libre del mes.',
+    load: () => import('./finance.js'), kinds: ['money', 'recurring'], deps: [], widgets: ['finance'], claudeActions: ['finance_summary', 'add_movement'],
+    commands: [{ label: 'Apuntar gasto o ingreso', icon: 'wallet', params: { action: 'new' } }, { label: 'Nuevo sueldo o pago recurrente', icon: 'refresh', params: { action: 'recurring' } }],
   },
   {
     id: 'chat', name: 'Chat con Claude', icon: 'chat', version: '2.0.0', route: 'chat', group: 'tools', category: 'herramientas', color: '#8ea2ff',

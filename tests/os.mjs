@@ -217,6 +217,19 @@ try {
   ok('deliveries widget shows deliverable', /Entrega Redes/.test(await page.locator('[data-wg=due]').textContent()));
   ok('week strip shows exam', /Ofimàtica|Entrega Redes/.test(await page.locator('#d-week').textContent()));
 
+  // ---- 7b. finance: recurring salary / payments (local, deterministic, idempotent)
+  const rec = await ev(async () => {
+    const { store } = await import('./app/core/store.js'); const f = await import('./app/modules/finance.js'); await store.load(['money', 'recurring']);
+    const d = new Date(); d.setMonth(d.getMonth() - 2); d.setDate(1); const start = d.toISOString().slice(0, 10);
+    store.col('recurring').put({ id: 'rsal', amount: 1000, concept: 'Sueldo test', category: 'Sueldo', freq: 'monthly', start, mode: 'auto' });
+    const n1 = f.applyRecurring(), n2 = f.applyRecurring();
+    const m31 = f.occurrences({ start: '2027-01-31', freq: 'monthly' }, '2027-01-01', '2027-04-30').join(',');
+    const s = f.summary();
+    store.col('recurring').remove('rsal'); store.col('money').all().filter((x) => x.recurringId === 'rsal').forEach((x) => store.col('money').remove(x.id));
+    return { n1, n2, m31, inc: !!s.nextIncome };
+  });
+  ok('recurring salary: back-fill once, idempotent, month-end clamp, next income', rec.n1 === 3 && rec.n2 === 0 && rec.m31 === '2027-01-31,2027-02-28,2027-03-31,2027-04-30' && rec.inc, JSON.stringify(rec));
+
   // ---- 8. notifications
   await ev(async () => (await import('./app/core/notify.js')).scan());
   await page.waitForTimeout(300);

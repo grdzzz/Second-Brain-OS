@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.3.0 — 2026-11-29
+- **Finanzas: sueldos y pagos recurrentes** (new kind `recurring`). Monthly, weekly, every 2 weeks,
+  quarterly or yearly; optional end date; pause/resume. Mode "automático" writes the real movement
+  on its date (salary, direct debits); mode "lo confirmo yo" leaves it as planned with
+  «Pagado»/«Cobrado». Due occurrences are written when Finanzas opens, with deterministic ids
+  (never twice); until then, and for the next 30 days, they count virtually in the balance,
+  "dinero libre", the month list and the desktop widget (which now also shows the next income).
+  Day 29–31 rules fall on the last day of shorter months. New rules with a past start ask whether
+  to back-fill. Deleting a rule keeps already-recorded movements.
+
 ## 2.2.1 — 2026-11-29
 - Widgets panel: when folded it shows a clear «Widgets» button (the whole pill is clickable) that
   brings it back; before, the expand button was clipped and the panel could not be reopened.
