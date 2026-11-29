@@ -39,10 +39,8 @@ export function defaultDesktop() {
     app('chat', { name: 'Chats con Claude' }),
     app('calendar'),
     folder('f_estudios', 'Estudios', '#5b8cff', [app('summarizer'), app('library'), app('school'), app('planner'), app('flashcards'), app('exams'), app('errors'), app('notes')]),
-    folder('f_ciber', 'Ciberseguridad', '#e5484d', [chat('ciber'), app('projects', { name: 'Proyectos de ciberseguridad', params: { area: 'ciber' } })]),
-    folder('f_empresa', 'Empresa', '#e8b04b', [app('projects'), chat('empresa'), chat('ideas')]),
     folder('f_finanzas', 'Finanzas', '#34c77b', [app('finance'), chat('finanzas')]),
-    folder('f_personal', 'Personal', '#e879a7', [app('focus'), chat('ingles'), app('assistants')]),
+    folder('f_personal', 'Personal', '#e879a7', [app('focus'), app('projects'), chat('ingles'), chat('ideas'), app('assistants')]),
     folder('f_sistema', 'Sistema', '#7c879f', [app('settings'), app('modules'), app('dashboard', { name: 'Panel clásico' })]),
     { id: 'i_avisos', type: 'action', action: 'notifications', name: 'Avisos', icon: 'bell', color: '#f05d6c' },
   ].filter(Boolean);

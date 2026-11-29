@@ -106,7 +106,8 @@ Append to `WIDGETS` in `app/modules/dashboard.js`:
 ## Calendar sources
 To show another kind of item in the calendar, add its kind to `KINDS` and a mapping block in
 `events()` of `app/core/calendar.js` (return the common event shape), plus routing in `moveEvent`
-/ `deleteEvent` if it is editable. Categories (layers) are data in meta `calendar`, editable in-app.
+/ `deleteEvent` if it is editable. Give it a `type` and a layer via `L(role, preferred)` — layers
+are the user's Google calendars, never hard-coded categories.
 
 ## Connectors (Google Calendar / Sheets / Drive)
 `app/core/connectors.js` wraps the `mcp` capability: `call(server, tool, input, {read})` returns the

@@ -14,7 +14,7 @@ import { perf, errorLog } from '../main.js';
 
 let el, ctx, offPrefs = null;
 const offs2 = [];
-export const APP_VERSION = '2.0.0';
+export const APP_VERSION = '2.1.0';
 
 function section(title, body, sub = '', id = '') { return `<div class="card" style="margin-bottom:14px;scroll-margin-top:12px" ${id ? `id="sec-${id}"` : ''}><div class="card-head"><h3>${title}</h3>${sub ? `<span class="act small muted">${sub}</span>` : ''}</div>${body}</div>`; }
 
@@ -84,8 +84,8 @@ function integrations() {
     ${g.errors?.length ? `<details style="margin-top:10px"><summary class="small" style="color:var(--warn)">Errores recientes</summary>${g.errors.map((e) => `<div class="small dim">${fmtDateTime(e.t)} · ${esc(e.msg)}</div>`).join('')}</details>` : ''}`;
   return `<div class="cap-box"><div>Estado<br><b style="color:${s.state === 'error' ? 'var(--danger)' : s.state === 'ok' ? 'var(--ok)' : 'inherit'}">${esc(s.label)}</b></div><div>Última sincronización<br><b>${g.lastSync ? fmtRel(g.lastSync) : 'nunca'}</b></div><div>Permiso del conector<br><b id="perm-st">${esc(permState)}</b></div><div>Eventos en caché<br><b>${store.col('gcal').loaded ? store.col('gcal').all().length : '…'}</b></div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button class="btn btn-primary" data-g="sync">${icon('refresh', 14)}Sincronizar ahora</button>${s.state === 'error' ? `<button class="btn" data-g="retry">${icon('refresh', 14)}Reintentar conexión</button>` : ''}<button class="btn" data-g="reload">${icon('calendar', 14)}Actualizar lista de calendarios</button><button class="btn btn-danger" data-g="disconnect">Desconectar</button></div>
-    <div class="lbl">Calendarios (marca los que quieres sincronizar)</div>
-    <div class="list-card" style="margin-bottom:12px">${g.calendars.map((c) => `<div class="row" style="cursor:default"><input type="checkbox" data-gsel="${esc(c.id)}" ${c.selected ? 'checked' : ''} aria-label="Sincronizar ${esc(c.name)}"><div class="grow"><div class="t">${esc(c.name)}</div><div class="s">${c.accessRole ? ({ owner: 'Propietario · lectura y escritura', writer: 'Lectura y escritura', reader: 'Solo lectura', freeBusyReader: 'Solo disponibilidad' }[c.accessRole] || esc(c.accessRole)) : 'Permisos: se comprueban al sincronizar'}${c.id === g.defaultCal ? ' · calendario por defecto' : ''}</div></div><select class="input" data-gcat="${esc(c.id)}" style="width:auto;height:28px" title="Capa en la que se muestra">${cats().map((k) => `<option value="${k.id}" ${k.id === c.cat ? 'selected' : ''}>${esc(k.name)}</option>`).join('')}</select></div>`).join('')}</div>
+    <div class="lbl">Calendarios (los marcados se sincronizan y son las capas del Calendario). Los calendarios nuevos de tu Google se añaden solos.</div>
+    <div class="list-card" style="margin-bottom:12px">${g.calendars.map((c) => `<div class="row" style="cursor:default"><input type="checkbox" data-gsel="${esc(c.id)}" ${c.selected ? 'checked' : ''} aria-label="Sincronizar ${esc(c.name)}"><div class="grow"><div class="t">${esc(c.name)}</div><div class="s">${c.accessRole ? ({ owner: 'Propietario · lectura y escritura', writer: 'Lectura y escritura', reader: 'Solo lectura', freeBusyReader: 'Solo disponibilidad' }[c.accessRole] || esc(c.accessRole)) : 'Permisos: se comprueban al sincronizar'}${c.id === g.defaultCal ? ' · calendario por defecto' : ''}</div></div><input type="color" class="input" data-gcolor="${esc(c.id)}" value="${esc(cats().find((k) => k.gcal === c.id)?.color || c.color || '#8ea2ff')}" style="width:40px;height:28px;padding:2px" title="Color en el calendario" ${c.selected ? '' : 'disabled'}></div>`).join('')}</div>
     <div class="form-grid">
       ${row('Calendario por defecto para eventos nuevos', `<select class="input" data-gdef>${gcal.writableCalendars().map((c) => `<option value="${esc(c.id)}" ${c.id === g.defaultCal ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`)}
       ${row('Frecuencia mientras la app está abierta', `<select class="input" data-gint>${[[60000, 'Cada minuto'], [180000, 'Cada 3 min'], [300000, 'Cada 5 min'], [900000, 'Cada 15 min']].map(([v, l]) => `<option value="${v}" ${v === g.interval ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
@@ -176,14 +176,15 @@ function wire() {
     const a = b.dataset.g;
     b.disabled = true;
     try {
-      if (a === 'connect' || a === 'retry' || a === 'reload') { await gcal.connect(); toast('Google Calendar conectado y sincronizado', 'ok'); }
+      if (a === 'reload') { const before = gcal.meta().calendars.length; const list = await gcal.refreshCalendars(); await gcal.syncNow(); toast(list.length > before ? `${list.length - before} calendario(s) nuevo(s) añadido(s)` : `Lista actualizada: ${list.length} calendarios`, 'ok'); }
+      else if (a === 'connect' || a === 'retry') { await gcal.connect(); toast('Google Calendar conectado y sincronizado', 'ok'); }
       if (a === 'sync') await gcal.syncNow();
       if (a === 'disconnect') { const { value } = await modal({ title: 'Desconectar Google Calendar', body: '<p class="muted">Se deja de sincronizar en esta app. Tu Google Calendar no cambia. Para revocar el acceso del conector, hazlo en claude.ai → Ajustes → Conectores.</p>', actions: [{ label: 'Cancelar', value: null }, { label: 'Desconectar y borrar la caché', kind: 'danger', value: 'purge' }, { label: 'Desconectar', kind: 'primary', value: 'keep' }] }); if (value) { await gcal.disconnect({ purge: value === 'purge' }); toast('Google Calendar desconectado'); } }
     } catch (err) { toast(err?.msg || (await import('../core/connectors.js')).connectorError(err, 'Google Calendar'), 'error', 7000); }
     render();
   });
   on(el, 'change', '[data-gsel]', (e, c) => { gcal.setCalendar(c.dataset.gsel, { selected: c.checked }); if (c.checked) gcal.syncNow({ quiet: true }); });
-  on(el, 'change', '[data-gcat]', (e, s) => gcal.setCalendar(s.dataset.gcat, { cat: s.value }));
+  on(el, 'change', '[data-gcolor]', (e, s) => gcal.setCalendar(s.dataset.gcolor, { color: s.value }));
   on(el, 'change', '[data-gdef]', (e, s) => store.setMeta('gcal', { defaultCal: s.value }));
   on(el, 'change', '[data-gint]', (e, s) => { store.setMeta('gcal', { interval: Number(s.value) }); gcal.startAuto(); });
   on(el, 'change', '[data-gauto]', (e, c) => { store.setMeta('gcal', { auto: c.checked }); c.checked ? gcal.startAuto() : gcal.stopAuto(); });

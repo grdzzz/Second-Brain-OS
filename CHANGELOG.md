@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.1.0 — 2026-11-29
+- **Calendar layers = your Google calendars.** The old categories (Clases, Estudios, Ciberseguridad,
+  Empresa…) were removed; the layer bar shows only the Google calendars selected in Ajustes →
+  Integraciones (or a single "Este dispositivo" layer without Google). Local items are shown inside
+  the matching calendar (homework/exams/tasks → the "Tasks"-like calendar, classes → the class
+  calendar, the rest → the default calendar). No event was deleted. Color per calendar is editable.
+- **New Google calendars are picked up automatically** (calendar list re-read on open and every
+  10 min during sync, plus "Actualizar lista de calendarios"); removed ones disappear with their cache.
+- New event editor: choose the calendar; events go to Google when it is writable (option to keep
+  them only on this device).
+- **Month view fixed**: time and title no longer overlap (timed events = dot + time + title with
+  ellipsis; all-day = filled bar); the grid fills the window height.
+- Desktop: removed the "Ciberseguridad" and "Empresa" folders (Proyectos moved to "Personal").
+- Schema 3 migration (automatic snapshot first). Tests: os.mjs 53 checks.
+
 ## 2.0.0 — 2026-11-29 · Liquid Glass OS
 Your data is preserved: on first boot a full snapshot (`pre-v2`) is stored before migrating
 (Ajustes → Copias internas). No module or feature was removed.

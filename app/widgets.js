@@ -53,7 +53,7 @@ export const OS_WIDGETS = [
   {
     id: 'due', title: 'Entregas pendientes', deps: ['calendar:change', ...cal.KINDS],
     render() {
-      const list = cal.events(Date.now() - DAY, Date.now() + 21 * DAY, { includeHidden: true }).filter((e) => e.cat === 'entregas' && !/^✅/.test(e.title) && e.end > Date.now()).slice(0, 5);
+      const list = cal.events(Date.now() - DAY, Date.now() + 21 * DAY, { includeHidden: true }).filter((e) => (e.type === 'entrega' || e.type === 'examen') && !/^✅/.test(e.title) && e.end > Date.now()).slice(0, 5);
       return `<div class="wg-t"><span>Entregas</span><span>${list.length}</span></div>${list.length ? list.map((e) => row(`<span class="grow">${esc(e.title)}</span><span class="s">${fmtDue(e.start)}</span>`, `data-open="calendar" data-date="${e.start}"`)).join('') : none('Sin entregas en las próximas 3 semanas.')}`;
     },
   },
@@ -62,7 +62,7 @@ export const OS_WIDGETS = [
     render() {
       const list = col('projects').filter((p) => p.status !== 'archived' && p.status !== 'done').slice(0, 4);
       if (!list.length) return `<div class="wg-t"><span>Proyectos</span></div>${none('Sin proyectos activos.')}`;
-      return `<div class="wg-t"><span>Proyectos</span><span>${list.length}</span></div>${list.map((p) => { const ms = p.milestones || []; const pc = ms.length ? Math.round((ms.filter((m) => m.done).length / ms.length) * 100) : 0; const next = ms.filter((m) => !m.done).sort((a, b) => (a.date || '9').localeCompare(b.date || '9'))[0]; return `<div style="margin:8px 0;cursor:pointer" data-open="projects" data-id="${p.id}"><div style="display:flex;justify-content:space-between;font-size:13px;font-weight:600"><span>${esc(p.name)}</span><span class="num">${pc} %</span></div>${next ? `<div class="wg-sub">Hito: ${esc(next.title)}${next.date ? ' · ' + fmtDue(parseDayKey(next.date)) : ''}</div>` : ''}<div class="bar" style="margin-top:6px"><i style="width:${pc}%;background:${esc(cal.cat(p.area || 'empresa').color)}"></i></div></div>`; }).join('')}`;
+      return `<div class="wg-t"><span>Proyectos</span><span>${list.length}</span></div>${list.map((p) => { const ms = p.milestones || []; const pc = ms.length ? Math.round((ms.filter((m) => m.done).length / ms.length) * 100) : 0; const next = ms.filter((m) => !m.done).sort((a, b) => (a.date || '9').localeCompare(b.date || '9'))[0]; return `<div style="margin:8px 0;cursor:pointer" data-open="projects" data-id="${p.id}"><div style="display:flex;justify-content:space-between;font-size:13px;font-weight:600"><span>${esc(p.name)}</span><span class="num">${pc} %</span></div>${next ? `<div class="wg-sub">Hito: ${esc(next.title)}${next.date ? ' · ' + fmtDue(parseDayKey(next.date)) : ''}</div>` : ''}<div class="bar" style="margin-top:6px"><i style="width:${pc}%;background:${esc(cal.cat(cal.layerFor(null, p.cal)).color)}"></i></div></div>`; }).join('')}`;
     },
   },
   {

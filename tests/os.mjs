@@ -27,13 +27,15 @@ try {
   // ---- 1. migration from a v1 store: snapshot BEFORE migrating, data preserved, dark forced
   await page.goto(base);
   await page.waitForSelector('#clk');
-  await ev(async () => { const { store } = await import('./app/core/store.js'); store.setMeta('schema', { version: 1 }); store.setMeta('settings', { theme: 'system', name: 'Quim' }); await store.load('notes'); store.col('notes').put({ title: 'Nota antigua v1', body: 'conservar' }); await store.flush(); });
+  await ev(async () => { const { store } = await import('./app/core/store.js'); store.setMeta('schema', { version: 1 }); store.setMeta('settings', { theme: 'system', name: 'Quim' }); await store.load('notes'); store.col('notes').put({ title: 'Nota antigua v1', body: 'conservar' }); const { defaultDesktop } = await import('./app/shell/apps.js'); const items = defaultDesktop(); items.splice(3, 0, { id: 'f_ciber', type: 'folder', name: 'Ciberseguridad', items: [{ id: 'i_chat_ciber', type: 'link', app: 'chat', params: { profile: 'ciber' } }] }, { id: 'f_empresa', type: 'folder', name: 'Empresa', items: [{ id: 'i_projects', type: 'app', app: 'projects' }] }); items.forEach((f) => { if (f.items) f.items = f.items.filter((x) => x.app !== 'projects' || f.id === 'f_empresa'); }); store.setMeta('desktop', { items, known: [] }); store.setMeta('calendar', { cats: [{ id: 'empresa', name: 'Empresa', color: '#fff' }], hidden: { personal: true } }); await store.flush(); });
   await page.reload();
   await page.waitForSelector('#clk');
   await page.waitForTimeout(600);
-  const mig = await ev(async () => { const { store } = await import('./app/core/store.js'); await store.load('notes'); const b = store.meta('backups', { list: [] }).list; const snap = b.length ? await store.readSnapshot(b[0].id) : null; return { schema: store.meta('schema').version, backups: b.length, snapHasNote: !!snap?.kinds?.notes?.some((n) => n.title === 'Nota antigua v1'), note: store.col('notes').all().some((n) => n.title === 'Nota antigua v1'), theme: document.documentElement.dataset.sbTheme }; });
-  ok('migration v1→v2 with automatic snapshot first', mig.schema === 2 && mig.backups >= 1 && mig.snapHasNote && mig.note, JSON.stringify(mig));
+  const mig = await ev(async () => { const { store } = await import('./app/core/store.js'); await store.load('notes'); const b = store.meta('backups', { list: [] }).list; const snap = b.length ? await store.readSnapshot(b[0].id) : null; return { schema: store.meta('schema').version, backups: b.length, snapHasNote: !!snap?.kinds?.notes?.some((n) => n.title === 'Nota antigua v1'), note: store.col('notes').all().some((n) => n.title === 'Nota antigua v1'), theme: document.documentElement.dataset.sbTheme, folders: store.meta('desktop').items.filter((x) => x.type === 'folder').map((x) => x.id), projectsInPersonal: store.meta('desktop').items.find((x) => x.id === 'f_personal').items.some((x) => x.app === 'projects'), oldCats: !!store.meta('calendar').cats, hidden: Object.keys(store.meta('calendar').hidden || {}).length }; });
+  ok('migration v1→v3 with automatic snapshot first', mig.schema === 3 && mig.backups >= 1 && mig.snapHasNote && mig.note, JSON.stringify(mig));
   ok('dark mode forced (old "system" theme)', mig.theme === 'dark');
+  ok('Ciberseguridad/Empresa folders removed, Proyectos kept in Personal', !mig.folders.includes('f_ciber') && !mig.folders.includes('f_empresa') && mig.projectsInPersonal, JSON.stringify(mig.folders));
+  ok('old calendar categories deleted', !mig.oldCats && mig.hidden === 0);
   const boot = await ev(() => window.__sbos.perf.boot);
   ok('desktop boot time', boot < 2000, boot + ' ms');
   const clock = await page.locator('#clk').textContent();
@@ -127,10 +129,11 @@ try {
   await page.waitForTimeout(300);
   const conf = await ev(async () => { const cal = await import('./app/core/calendar.js'); return cal.conflicts(Date.now(), Date.now() + 3 * 864e5).map((e) => e.title); });
   ok('conflict detection', conf.includes('dentista') && conf.includes('Choque'), conf.join(','));
-  await page.click('.win[data-app=calendar] [data-layer=personal]');
+  ok('without Google: single local layer', (await page.locator('.win[data-app=calendar] [data-layer]').count()) === 1);
+  await page.click('.win[data-app=calendar] [data-layer=local]');
   await page.waitForTimeout(200);
-  ok('layer toggle hides category', !(await page.locator('.win[data-app=calendar] .blk:has-text("Choque")').count()));
-  await page.click('.win[data-app=calendar] [data-layer=personal]');
+  ok('layer toggle hides its events', !(await page.locator('.win[data-app=calendar] .blk:has-text("Choque")').count()));
+  await page.click('.win[data-app=calendar] [data-layer=local]');
   await shot('os-calendar');
 
   // ---- 6. Google Calendar two-way sync (mocked connector, real contract shapes)
@@ -141,6 +144,14 @@ try {
   await page.waitForFunction(() => window.__sbos.store.meta('gcal').lastSync > 0, null, { timeout: 8000 });
   const g1 = await ev(async () => { const { store } = await import('./app/core/store.js'); const m = store.meta('gcal'); return { cals: m.calendars.length, cache: store.col('gcal').all().length, roles: m.calendars.map((c) => c.accessRole).join(','), last: !!m.lastSync }; });
   ok('connect + first sync (classes + holidays cached)', g1.cals === 3 && g1.cache > 10 && g1.last && /reader/.test(g1.roles), JSON.stringify(g1));
+  const layers = await ev(async () => (await import('./app/core/calendar.js')).cats().map((c) => c.name));
+  ok('calendar layers = the Google calendars only', layers.join('|') === 'Tasks|SMX1 - Horario|Festivos en España', layers.join('|'));
+  const placed = await ev(async () => { const cal = await import('./app/core/calendar.js'); const L = Object.fromEntries(cal.cats().map((c) => [c.id, c.name])); const e = cal.events(Date.now() - 864e5, Date.now() + 5 * 864e5, { includeHidden: true }); return { dentista: L[e.find((x) => x.title === 'dentista')?.cat], clase: L[e.find((x) => /Hardware/.test(x.title))?.cat] }; });
+  ok('local items shown inside a Google calendar layer', placed.dentista === 'Tasks' && placed.clase === 'SMX1 - Horario', JSON.stringify(placed));
+  await ev(() => localStorage.setItem('__mockcals', JSON.stringify([{ id: 'basket@group.calendar.example.test', summary: 'Bàsquet', timeZone: 'Europe/Madrid' }])));
+  await page.click('[data-g=reload]');
+  await page.waitForFunction(() => window.__sbos.store.meta('gcal').calendars.length === 4, null, { timeout: 5000 });
+  ok('new Google calendar detected and added as layer', await ev(async () => (await import('./app/core/calendar.js')).cats().some((c) => c.name === 'Bàsquet')));
   await shot('os-integrations');
   // app → Google
   const created = await ev(async () => { const g = await import('./app/core/gcal.js'); const t = new Date(); t.setDate(t.getDate() + 3); t.setHours(10, 0, 0, 0); window.__createdAt = t.getTime(); await g.createEvent({ title: 'Prueba sync', start: t.getTime(), end: t.getTime() + 3600000, calendarId: 'tasks@example.test' }); const { store } = await import('./app/core/store.js'); return store.col('gcal').all().filter((x) => x.summary === 'Prueba sync').length; });
@@ -167,7 +178,7 @@ try {
   await ev(async () => { const g = await import('./app/core/gcal.js'); await g.syncNow(); });
   const gone = await ev(async () => { const { store } = await import('./app/core/store.js'); return store.col('gcal').all().filter((x) => /Prueba sync/.test(x.summary)).length + JSON.parse(localStorage.getItem('__mockmcp')).events.filter((x) => /Prueba sync/.test(x.summary)).length; });
   ok('delete removes it on both sides', gone === 0);
-  ok('read-only calendar events not draggable', await ev(async () => { const cal = await import('./app/core/calendar.js'); const h = cal.events(Date.now() - 864e5, Date.now() + 60 * 864e5, { includeHidden: true }).find((e) => e.title === 'Inmaculada Concepción'); return !!h && !h.editable.move && h.cat === 'festivos'; }));
+  ok('read-only calendar events not draggable', await ev(async () => { const cal = await import('./app/core/calendar.js'); const h = cal.events(Date.now() - 864e5, Date.now() + 60 * 864e5, { includeHidden: true }).find((e) => e.title === 'Inmaculada Concepción'); return !!h && !h.editable.move && h.type === 'festivo'; }));
 
   // ---- 7. integration across modules (single source of truth)
   await ev(async () => { const { store } = await import('./app/core/store.js'); await store.load(['exams', 'tasks', 'projects']); const d = Date.now() + 5 * 864e5; store.col('exams').put({ title: 'Ofimàtica', date: d, topics: [] }); store.col('tasks').put({ title: 'Entrega Redes', kind: 'deliverable', due: Date.now() + 864e5, status: 'todo' }); store.col('projects').put({ name: 'Empresa web', area: 'empresa', milestones: [{ id: 'm1', title: 'Primera venta', date: new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10), done: false }] }); });
@@ -212,7 +223,7 @@ try {
   await page.fill('.win[data-app=chat] #ch-ta', 'Añade una sesión de inglés el martes');
   await page.press('.win[data-app=chat] #ch-ta', 'Enter');
   await page.waitForSelector('.win[data-app=chat] .msg.assistant .bubble', { timeout: 8000 });
-  const created2 = await ev(async () => { const { store } = await import('./app/core/store.js'); return store.col('events').all().some((e) => e.title === 'Sesión de inglés' && e.cat === 'ingles'); });
+  const created2 = await ev(async () => { const { store } = await import('./app/core/store.js'); return store.col('events').all().some((e) => e.title === 'Sesión de inglés') || store.col('gcal').all().some((e) => e.summary === 'Sesión de inglés'); });
   ok('Claude tool call created a real event', created2);
   ok('chat profile is the specialist', (await page.inputValue('.win[data-app=chat] #ch-profile')) === 'calendario');
 

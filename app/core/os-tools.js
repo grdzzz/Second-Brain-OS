@@ -13,7 +13,7 @@ const iso = (t) => { const d = new Date(t); return `${dayKey(t)} ${String(d.getH
 const at = (date, time) => { if (!D.test(String(date))) throw new Error('date debe ser YYYY-MM-DD'); const t = parseDayKey(date); if (!time) return t; if (!T.test(String(time))) throw new Error('hora debe ser HH:MM'); const [h, m] = String(time).split(':').map(Number); const d = new Date(t); d.setHours(h, m, 0, 0); return d.getTime(); };
 const need = async (...kinds) => store.load(kinds.filter((k) => store.kinds.has(k)));
 const open = (app, params) => import('../shell/wm.js').then((wm) => wm.open(app, params));
-const evOut = (e) => ({ key: e.key, title: e.title, start: e.allDay ? dayKey(e.start) : iso(e.start), end: e.allDay ? dayKey(e.end - 1) : iso(e.end), all_day: e.allDay, category: cal.cat(e.cat).name, source: e.source, ...(e.location ? { location: e.location } : {}), ...(e.conflict ? { conflict: true } : {}) });
+const evOut = (e) => ({ key: e.key, title: e.title, start: e.allDay ? dayKey(e.start) : iso(e.start), end: e.allDay ? dayKey(e.end - 1) : iso(e.end), all_day: e.allDay, calendar: cal.cat(e.cat).name, type: e.type, source: e.source, ...(e.location ? { location: e.location } : {}), ...(e.conflict ? { conflict: true } : {}) });
 const s = (p) => ({ type: 'object', properties: p });
 
 export const TOOLS = {
@@ -22,15 +22,16 @@ export const TOOLS = {
     exec: async ({ from, to, query }) => { await cal.ensureLoaded(); const a = from ? at(from) : startOfDay(); const b = Math.min(to ? at(to) + DAY : a + 7 * DAY, a + 120 * DAY); const q = String(query || '').toLowerCase(); return cal.events(a, b).filter((e) => !q || e.title.toLowerCase().includes(q)).slice(0, 80).map(evOut); } },
   check_conflicts: { description: 'Devuelve los eventos que se solapan entre dos fechas (YYYY-MM-DD).', schema: s({ from: { type: 'string' }, to: { type: 'string' } }),
     exec: async ({ from, to }) => { await cal.ensureLoaded(); const a = from ? at(from) : startOfDay(); return cal.conflicts(a, Math.min(to ? at(to) + DAY : a + 14 * DAY, a + 120 * DAY)).map(evOut); } },
-  create_event: { description: 'Crea un evento. date YYYY-MM-DD, start_time/end_time HH:MM (omítelas si es de todo el día). category: clases|estudio|examenes|entregas|ciber|empresa|ingles|deporte|personal|rutinas|recordatorios. target "google" lo guarda en Google Calendar si está conectado; si no, en la app. repeat_weekly true para que se repita cada semana.', schema: { type: 'object', properties: { title: { type: 'string' }, date: { type: 'string' }, start_time: { type: 'string' }, end_time: { type: 'string' }, category: { type: 'string' }, location: { type: 'string' }, description: { type: 'string' }, repeat_weekly: { type: 'boolean' }, target: { type: 'string' } }, required: ['title', 'date'] },
+  create_event: { description: 'Crea un evento. date YYYY-MM-DD, start_time/end_time HH:MM (omítelas si es de todo el día). calendar: nombre de uno de los calendarios del estudiante (los devuelve list_events en «calendar»); si se omite, el calendario por defecto. target "google" lo guarda en Google Calendar si está conectado; si no, en la app. repeat_weekly true para que se repita cada semana.', schema: { type: 'object', properties: { title: { type: 'string' }, date: { type: 'string' }, start_time: { type: 'string' }, end_time: { type: 'string' }, calendar: { type: 'string' }, location: { type: 'string' }, description: { type: 'string' }, repeat_weekly: { type: 'boolean' }, target: { type: 'string' } }, required: ['title', 'date'] },
     exec: async (i) => {
       const title = String(i.title || '').trim().slice(0, 120); if (!title) throw new Error('falta title');
       const allDay = !i.start_time; const start = at(i.date, i.start_time || null); const end = allDay ? start + DAY : at(i.date, i.end_time || null) > start ? at(i.date, i.end_time) : start + 3600000;
-      const catId = cal.cats().some((c) => c.id === i.category) ? i.category : 'personal';
+      const name = String(i.calendar || i.category || '').trim().toLowerCase();
+      const layer = cal.cats().find((c) => name && c.name.toLowerCase() === name) || cal.cats().find((c) => name && c.name.toLowerCase().includes(name));
       const rrule = i.repeat_weekly ? { freq: 'weekly', interval: 1, byDay: [new Date(start).getDay()] } : null;
       const g = await import('./gcal.js');
-      if (i.target === 'google' && g.meta().connected && g.writableCalendars().length) { await g.createEvent({ title, start, end, allDay, description: i.description || '', location: i.location || '', rrule: cal.toGoogleRRule(rrule), cat: catId }); return { ok: true, saved_in: 'Google Calendar', title, start: allDay ? i.date : iso(start) }; }
-      const e = await cal.createLocal({ title, start, end, allDay, cat: catId, location: i.location || '', description: i.description || '', rrule });
+      if (i.target === 'google' && g.meta().connected && g.writableCalendars().length) { await g.createEvent({ title, start, end, allDay, description: i.description || '', location: i.location || '', rrule: cal.toGoogleRRule(rrule), calendarId: layer?.gcal && layer.writable ? layer.gcal : undefined }); return { ok: true, saved_in: 'Google Calendar', title, start: allDay ? i.date : iso(start) }; }
+      const e = await cal.createLocal({ title, start, end, allDay, cal: layer?.id || '', location: i.location || '', description: i.description || '', rrule });
       bus.emit('toast', { kind: 'ok', text: `Claude creó «${title}»` });
       return { ok: true, saved_in: 'Segundo Ordenador', key: 'l:' + e.id + ':' + start, title, start: allDay ? i.date : iso(start) };
     } },

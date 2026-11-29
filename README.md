@@ -12,8 +12,9 @@ repaso y herramientas de IA en una sola app que funciona como **Artifact de Clau
   o pregunta a Claude), chats con especialistas, semana, accesos rápidos y widgets con tus datos
   reales. Cada app en su ventana (mover, redimensionar, minimizar, maximizar, encajar, dividir),
   dock, centro de control, centro de notificaciones y tema oscuro con efectos configurables.
-- **Calendario central**: día, semana, mes, año, agenda y próximos; capas por categoría,
-  arrastrar para crear/mover/redimensionar, repeticiones, conflictos y línea de «ahora». Reúne
+- **Calendario central**: día, semana, mes, año, agenda y próximos; capas por calendario,
+  arrastrar para crear/mover/redimensionar, repeticiones, conflictos y línea de «ahora». Las capas
+  son tus calendarios de Google (los nuevos aparecen solos). Reúne
   clases, exámenes, tareas, sesiones de estudio, deberes, hitos de proyectos y **Google Calendar
   sincronizado en ambos sentidos** (Ajustes → Integraciones).
 - **Resúmenes manuscritos (función principal)**: chat con Claude que convierte PDF, Word, fotos de

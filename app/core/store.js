@@ -11,7 +11,7 @@
 
 import { uid, now, bus, sleep } from './util.js';
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 const PAGE = 500;
 const TEXT_CHUNK = 60000; // chars per text chunk (<= ~180 KB even with multibyte chars)
 const MAX_DOC_BYTES = 250000;

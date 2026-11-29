@@ -36,7 +36,7 @@ export async function scan() {
   for (const e of events(now - 60000, now + 25 * 3600000)) {
     const lead = Math.min(1440, Number(e.reminders?.[0] ?? 30)); // per-event reminder (minutes), default 30
     if (e.allDay || e.start < now || e.start - now > lead * 60000) continue;
-    notify({ key: `ev:${e.key}:${e.start}`, cat: e.cat === 'examenes' ? 'examenes' : 'eventos', app: 'calendar', title: `${fmtTime(e.start)} · ${e.title}`, body: (e.start - now) > 3600000 ? `Empieza ${fmtDue(e.start)} a las ${fmtTime(e.start)}` : `Empieza en ${Math.max(1, Math.round((e.start - now) / 60000))} min`, link: { app: 'calendar', params: { date: e.start } } });
+    notify({ key: `ev:${e.key}:${e.start}`, cat: e.type === 'examen' ? 'examenes' : 'eventos', app: 'calendar', title: `${fmtTime(e.start)} · ${e.title}`, body: (e.start - now) > 3600000 ? `Empieza ${fmtDue(e.start)} a las ${fmtTime(e.start)}` : `Empieza en ${Math.max(1, Math.round((e.start - now) / 60000))} min`, link: { app: 'calendar', params: { date: e.start } } });
   }
   if (registry.enabled('planner')) {
     for (const x of store.col('exams').all()) {

@@ -27,6 +27,24 @@ store.addMigration(2, async (s) => {
   if (st.theme === 'system') s.setMeta('settings', { theme: 'dark' }); // dark by default, never automatic
   s.setMeta('osVersion', { from: 1, migratedAt: Date.now() });
 });
+// 2.1: calendar layers become the Google calendars (old categories removed; no event is
+// deleted) and the "Ciberseguridad" / "Empresa" desktop folders are removed. Apps that
+// were only inside them (Proyectos) move to the "Personal" folder.
+store.addMigration(3, async (s) => {
+  s.setMeta('calendar', { cats: null, hidden: {} });
+  const d = s.meta('desktop', { items: null });
+  if (Array.isArray(d.items)) {
+    const gone = d.items.filter((x) => x.type === 'folder' && ['f_ciber', 'f_empresa'].includes(x.id));
+    if (gone.length) {
+      let items = d.items.filter((x) => !gone.includes(x));
+      const present = new Set(items.flatMap((x) => (x.type === 'folder' ? x.items || [] : [x])).filter((x) => x.type === 'app' && !x.params).map((x) => x.app));
+      const rescue = [...new Map(gone.flatMap((f) => f.items || []).filter((x) => x.type === 'app' && !present.has(x.app)).map((x) => [x.app, { ...x, name: undefined, params: undefined }])).values()];
+      const personal = items.find((x) => x.id === 'f_personal' && x.type === 'folder');
+      if (personal) personal.items = [...(personal.items || []), ...rescue]; else items = [...items, ...rescue];
+      s.setMeta('desktop', { items });
+    }
+  }
+});
 
 // ---------- navigation API used by every module ----------
 const appOf = (route) => registry.byRoute(route) || registry.get(route);
@@ -90,9 +108,9 @@ function wire() {
 
 async function systemUpdateNotice() {
   const v = store.meta('osVersion', {});
-  if (v.noticed === '2.0.0') return;
-  store.setMeta('osVersion', { noticed: '2.0.0' });
-  bus.emit('notify', { key: 'sys:2.0.0', cat: 'sistema', app: 'settings', title: 'Second Brain OS 2.0: escritorio Liquid Glass', body: v.migratedAt ? 'Tus datos se han conservado; hay una copia interna previa a la actualización en Ajustes → Datos.' : 'Escritorio con ventanas, dock, calendario central y sincronización con Google Calendar.', link: { app: 'settings', params: { section: 'datos' } } });
+  if (v.noticed === '2.1.0') return;
+  store.setMeta('osVersion', { noticed: '2.1.0' });
+  bus.emit('notify', { key: 'sys:2.1.0', cat: 'sistema', app: 'calendar', title: 'Calendario: ahora las capas son tus calendarios de Google', body: 'Las categorías antiguas se han quitado (ningún evento se ha borrado) y los calendarios nuevos de Google se añaden solos. Hay una copia interna previa en Ajustes → Datos.', link: { app: 'calendar', params: { view: 'month' } } });
 }
 
 async function boot() {

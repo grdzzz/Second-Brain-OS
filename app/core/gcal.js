@@ -12,7 +12,7 @@ import { store } from './store.js';
 import { call, connectorError, getMcp, SERVERS } from './connectors.js';
 import { bus, DAY, startOfDay, parseDayKey, sleep } from './util.js';
 import { confirmDialog } from './ui.js';
-import { calMeta } from './calendar.js';
+import { calMeta, roleOf } from './calendar.js';
 
 const S = SERVERS.cal;
 export const meta = () => store.meta('gcal', { connected: false, calendars: [], defaultCal: '', auto: true, interval: 180000, lastSync: 0, lastError: '', errors: [] });
@@ -37,24 +37,31 @@ export function status() {
   return { state: 'ok', label: 'Sincronizado', lastSync: m.lastSync };
 }
 
-function guessCat(name) {
-  if (/smx|clase|horari|school|institut/i.test(name)) return 'clases';
-  if (/^tasks$|tarea|deberes|entreg/i.test(name)) return 'entregas';
-  if (/festiu|festiv|holiday/i.test(name)) return 'festivos';
-  if (/basket|deport|gym|entren/i.test(name)) return 'deporte';
-  if (/ingl|english/i.test(name)) return 'ingles';
-  return 'personal';
-}
-
-export async function connect() {
+// (Re)read the calendar list: new Google calendars are added (visible), deleted ones removed
+// together with their cached events. Done on connect, on "Recargar calendarios" and
+// automatically every 10 minutes during sync.
+export async function refreshCalendars({ quiet = false } = {}) {
   const p = await call(S, 'list_calendars', {}, { read: true, cache: false });
-  const prev = new Map(meta().calendars.map((c) => [c.id, c]));
+  const m = meta();
+  const prev = new Map(m.calendars.map((c) => [c.id, c]));
   const calendars = (p?.calendars || []).map((c) => {
     const id = String(c.id), name = String(c.summary || id), old = prev.get(id);
-    return { id, key: calKey(id), name, timeZone: c.timeZone || '', selected: old ? old.selected : true, cat: old?.cat || guessCat(name), accessRole: old?.accessRole || '' };
+    return { id, key: calKey(id), name, timeZone: c.timeZone || '', selected: old ? old.selected : true, role: roleOf(name), color: old?.color || '', accessRole: old?.accessRole || '' };
   });
-  const m = meta();
-  setMeta({ connected: true, calendars, defaultCal: m.defaultCal && calendars.some((c) => c.id === m.defaultCal) ? m.defaultCal : (calendars.find((c) => /^tasks$/i.test(c.name)) || calendars[0])?.id || '', lastError: '' });
+  if (!p || !Array.isArray(p.calendars)) return m.calendars; // unknown shape: keep what we have
+  const ids = new Set(calendars.map((c) => c.id));
+  const added = calendars.filter((c) => !prev.has(c.id)), removed = m.calendars.filter((c) => !ids.has(c.id));
+  if (removed.length) { await store.load('gcal'); const keys = new Set(removed.map((c) => c.key)); for (const d of col().all()) if (keys.has(d.calKey)) col().remove(d.id); }
+  const defaultCal = m.defaultCal && ids.has(m.defaultCal) ? m.defaultCal : (calendars.find((c) => /^tasks$/i.test(c.name)) || calendars.find((c) => c.role !== 'festivos') || calendars[0])?.id || '';
+  setMeta({ calendars, defaultCal, calsAt: Date.now() });
+  if (!quiet && prev.size) for (const c of added) bus.emit('notify', { key: 'gcal:new:' + c.id, cat: 'sync', app: 'calendar', title: 'Nuevo calendario de Google', body: `«${c.name}» se ha añadido al calendario.` });
+  bus.emit('calendar:change');
+  return calendars;
+}
+export async function connect() {
+  setMeta({ connected: true, lastError: '' });
+  let calendars;
+  try { calendars = await refreshCalendars({ quiet: true }); } catch (e) { setMeta({ connected: meta().calendars.length > 0 }); throw e; }
   await syncNow();
   startAuto();
   return calendars;
@@ -88,8 +95,9 @@ export async function syncRange(from, to, { quiet = false } = {}) {
   st.available = true;
   st.syncing = true; bus.emit('gcal:status', status());
   await store.load('gcal');
+  if (Date.now() - (m.calsAt || 0) > 600000) { try { await refreshCalendars(); } catch { /* the event sync below reports connector errors */ } }
   let err = '';
-  const cals = m.calendars.filter((c) => c.selected);
+  const cals = meta().calendars.filter((c) => c.selected);
   const roles = {};
   for (const cal of cals) {
     try {
@@ -124,7 +132,7 @@ function apply(cal, from, to, items, complete) {
     seen.add(d.id);
     const old = c.get(d.id);
     if (old && old.updated === d.updated && old.start === d.start && old.end === d.end && old.status === d.status) continue;
-    c.put({ ...d, cat: old?.cat });
+    c.put(d);
   }
   if (complete) for (const old of c.all()) if (old.calKey === cal.key && old.start < to && old.end >= from && !seen.has(old.id)) c.remove(old.id); // deleted in Google
 }
@@ -156,7 +164,7 @@ export function stopAuto() { clearInterval(st.timer); st.timer = null; if (st.vi
 
 // ---------- writes ----------
 const calById = (id) => meta().calendars.find((c) => c.id === id);
-export async function createEvent({ title, start, end, allDay, description, location, rrule, calendarId, cat }) {
+export async function createEvent({ title, start, end, allDay, description, location, rrule, calendarId }) {
   const cal = calById(calendarId || meta().defaultCal);
   if (!cal) throw { msg: 'Elige un calendario de Google para guardar el evento.' };
   const input = { calendarId: cal.id, summary: title, timeZone: tz() };
@@ -166,7 +174,7 @@ export async function createEvent({ title, start, end, allDay, description, loca
   if (location) input.location = location;
   if (rrule) input.recurrenceData = [rrule];
   const ev = await call(S, 'create_event', input);
-  if (ev?.id) { const d = norm(ev, cal); store.col('gcal').put({ ...d, cat }); }
+  if (ev?.id) store.col('gcal').put(norm(ev, cal));
   else setTimeout(() => syncNow({ quiet: true }), 500); // unknown shape: reconcile by re-reading
   bus.emit('calendar:change');
   return ev;
@@ -178,8 +186,6 @@ async function fresh(doc) {
 export async function updateEvent(id, changes) {
   const doc = store.col('gcal').get(id);
   if (!doc) return;
-  const onlyLocal = Object.keys(changes).every((k) => k === 'cat');
-  if (onlyLocal) { store.col('gcal').patch(id, { cat: changes.cat }); bus.emit('calendar:change'); return; }
   if (doc.attendees > 0 && !(await confirmDialog(`Este evento tiene ${doc.attendees} invitado(s). El cambio se aplicará también para ellos en Google Calendar.`, { title: 'Evento con invitados', ok: 'Aplicar cambio' }))) return;
   const remote = await fresh(doc);
   if (remote?.updated && doc.updated && remote.updated !== doc.updated) {
@@ -201,8 +207,7 @@ export async function updateEvent(id, changes) {
   try {
     const ev = await call(S, 'update_event', input);
     const cal = meta().calendars.find((c) => c.key === doc.calKey);
-    if (ev?.id && cal) store.col('gcal').put({ ...norm(ev, cal), cat: changes.cat ?? doc.cat });
-    else if (changes.cat) store.col('gcal').patch(id, { cat: changes.cat });
+    if (ev?.id && cal) store.col('gcal').put(norm(ev, cal));
   } catch (e) {
     store.col('gcal').put(prev);
     throw { msg: connectorError(e, S) };
@@ -222,7 +227,7 @@ export async function deleteEvent(id) {
 // Upload a local event to Google (then the local copy is removed: one source of truth).
 export async function uploadLocal(localEvent, calendarId) {
   const { toGoogleRRule } = await import('./calendar.js');
-  await createEvent({ title: localEvent.title, start: localEvent.start, end: localEvent.end, allDay: localEvent.allDay, description: localEvent.description, location: localEvent.location, rrule: toGoogleRRule(localEvent.rrule), calendarId, cat: localEvent.cat });
+  await createEvent({ title: localEvent.title, start: localEvent.start, end: localEvent.end, allDay: localEvent.allDay, description: localEvent.description, location: localEvent.location, rrule: toGoogleRRule(localEvent.rrule), calendarId });
   store.col('events').remove(localEvent.id);
   bus.emit('calendar:change');
 }

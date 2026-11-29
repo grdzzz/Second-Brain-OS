@@ -108,7 +108,7 @@ function renderWeek() {
   box.innerHTML = Array.from({ length: 7 }, (_, i) => {
     const d = t0 + i * DAY;
     const day = evs.filter((e) => e.start < d + DAY && e.end > d);
-    const pri = day.find((e) => e.cat === 'examenes') || day.find((e) => e.cat === 'entregas') || day.find((e) => !e.allDay && e.end > Date.now()) || day[0];
+    const pri = day.find((e) => e.type === 'examen') || day.find((e) => e.type === 'entrega') || day.find((e) => !e.allDay && e.end > Date.now()) || day[0];
     const colors = [...new Set(day.map((e) => e.color))].slice(0, 4);
     const dt = new Date(d);
     return `<button class="wk-day ${i === 0 ? 'today' : ''}" data-day="${d}" title="${esc(day.map((e) => e.title).join('\n'))}"><span class="wd">${i === 0 ? 'Hoy' : dt.toLocaleDateString(undefined, { weekday: 'short' }).replace('.', '')}</span><span class="dn">${dt.getDate()}</span><span class="dots">${colors.map((c) => `<i style="background:${esc(c)}"></i>`).join('')}</span><span class="ev1">${pri ? esc(pri.title) : ''}</span></button>`;

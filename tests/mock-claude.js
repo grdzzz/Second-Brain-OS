@@ -13,7 +13,7 @@
     if (opts.tools?.length && Array.isArray(input)) {
       const last = input[input.length - 1].content;
       const t = (n) => opts.tools.find((x) => x.name === n);
-      if (/crea|añade/i.test(last) && t('create_event')) { const r = await t('create_event').execute({ title: 'Sesión de inglés', date: new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10), start_time: '17:00', end_time: '18:00', category: 'ingles' }, { signal: opts.signal }); const txt = 'He creado la sesión: ' + JSON.stringify(r); opts.onText?.({ text: txt, delta: txt }); return { text: txt, truncated: false, modelTierApplied: 'default' }; }
+      if (/crea|añade/i.test(last) && t('create_event')) { const r = await t('create_event').execute({ title: 'Sesión de inglés', date: new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10), start_time: '17:00', end_time: '18:00', calendar: 'Tasks' }, { signal: opts.signal }); const txt = 'He creado la sesión: ' + JSON.stringify(r); opts.onText?.({ text: txt, delta: txt }); return { text: txt, truncated: false, modelTierApplied: 'default' }; }
       if (/pendiente|tengo/i.test(last) && t('list_events')) { const r = await t('list_events').execute({}, { signal: opts.signal }); const txt = 'Tienes ' + r.length + ' eventos.'; opts.onText?.({ text: txt, delta: txt }); return { text: txt, truncated: false, modelTierApplied: 'default' }; }
     }
     if (/Transcribe fielmente/.test(text0)) out = '[p.1]\nApuntes transcritos de prueba.';
@@ -113,8 +113,9 @@
   };
   const tools = {
     'Google Calendar': {
-      list_calendars: () => ({ calendars: [{ id: TASKS, summary: 'Tasks', timeZone: 'Europe/Madrid' }, { id: SMX, summary: 'SMX1 - Horario', timeZone: 'Europe/Madrid' }, { id: 'holidays@group.v.calendar.example.test', summary: 'Festivos en España', timeZone: 'Europe/Madrid' }] }),
+      list_calendars: () => ({ calendars: [{ id: TASKS, summary: 'Tasks', timeZone: 'Europe/Madrid' }, { id: SMX, summary: 'SMX1 - Horario', timeZone: 'Europe/Madrid' }, { id: 'holidays@group.v.calendar.example.test', summary: 'Festivos en España', timeZone: 'Europe/Madrid' }, ...JSON.parse(localStorage.getItem('__mockcals') || '[]')] }),
       list_events: (i) => {
+        if (JSON.parse(localStorage.getItem('__mockcals') || '[]').some((c) => c.id === i.calendarId)) return { accessRole: 'owner' };
         if (i.calendarId === SMX) { const ev = []; for (let d = new Date(i.startTime.slice(0, 10) + 'T12:00:00'); d.toISOString().slice(0, 10) < (i.endTime || i.startTime).slice(0, 10); d.setDate(d.getDate() + 1)) ev.push(...classEvents(d.toISOString().slice(0, 10))); return { accessRole: 'owner', summary: 'SMX1 - Horario', ...(ev.length ? { events: ev } : {}) }; }
         if (i.calendarId === 'holidays@group.v.calendar.example.test') return { accessRole: 'reader', summary: 'Festivos', events: [{ id: 'hol1', summary: 'Inmaculada Concepción', start: { date: '2026-12-08' }, end: { date: '2026-12-09' }, updated: '2026-01-01T00:00:00Z' }] };
         const ev = mem.events.filter((e) => e.status !== 'cancelled' && (!i.startTime || e.start.dateTime.slice(0, 19) >= i.startTime.slice(0, 19)) && (!i.endTime || e.start.dateTime.slice(0, 19) < i.endTime.slice(0, 19)) && (!i.fullText || e.summary.toLowerCase().includes(i.fullText.toLowerCase())));

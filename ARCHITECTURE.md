@@ -69,9 +69,14 @@ Module-level state survives closing, so reopening is instant. One window per app
 ## Calendar (2.0)
 `core/calendar.js` merges, for any range: Google events (cache in kind `gcal`), local events
 (`events`, incl. weekly classes and RRULE-like recurrence with exdates), exams, tasks with due
-date, study sessions, homework and project milestones. Each event has `{id, src, title, start, end,
-allDay, cat, color, state(past|now|next), conflict, editable, ref}`. Layers (categories) are in meta
-`calendar` (`cats`, `hidden`, `view`, `tz: 'Europe/Madrid'`). `moveEvent/deleteEvent` route the
+date, study sessions, homework and project milestones. Each event has `{key, source, title, start, end,
+allDay, cat (= layer id), type (examen|entrega|clase|festivo|recordatorio|estudio|hito|evento), color,
+state(past|now|next), conflict, editable, ref}`. **Layers are the selected Google calendars** (`cats()`
+derives them from meta `gcal`; without Google a single `local` layer). Local items are placed with
+`layerFor(role, preferred)`: classes → calendar whose name looks like a class calendar, exams/tasks/
+homework → the "Tasks"-like calendar, everything else → the default calendar (local events and
+projects can pick one: field `cal`). Semantics (widgets, notifications, conflicts) use `type`, never
+the layer. Meta `calendar` keeps `hidden` (per layer), `view`, `tz: 'Europe/Madrid'`. `moveEvent/deleteEvent` route the
 change to the owning source (Google, local series/occurrence, exam, task…). Everything emits
 `calendar:change`; widgets, omnibox, notifications and the Calendar app all read through it.
 
@@ -79,6 +84,8 @@ change to the owning source (Google, local series/occurrence, exam, task…). Ev
 Verified against the real connector (authorized test event created, listed, moved and deleted):
 `list_events` returns `{accessRole, events?, nextPageToken?}` (no `events` key when empty),
 writes return the full event, delete returns `{status:'cancelled'}`.
+- **Calendars**: `refreshCalendars()` re-reads `list_calendars` on connect, on demand and every
+  10 min during sync: new calendars are added (selected), deleted ones removed with their cache.
 - **Read**: `list_events` paged over [−21 d, +120 d] per selected calendar, on connect, on demand,
   on focus/visibility, and every N minutes (default 3) **only while the page is visible**.
   Navigating outside the window triggers a throttled `ensureRange`. Complete pages upsert by
@@ -115,7 +122,8 @@ writes return the full event, delete returns `{status:'cancelled'}`.
 - **Schema**: `SCHEMA_VERSION` (2) + `store.addMigration(to, fn)`; runs on boot and after importing an
   older backup. Before migrating, `store.snapshot('pre-vN')` saves a full JSON export as chunked
   text (last 3 kept, listed in Ajustes → Copias internas, downloadable/restorable). Migration 2
-  (Liquid Glass): theme `system` → `dark`, records `osVersion`; no data is rewritten. Export/import = full JSON (`app: 'second-brain-os'`), merge or replace.
+  (Liquid Glass): theme `system` → `dark`, records `osVersion`; no data is rewritten. Migration 3:
+  drops the old calendar categories and the Ciberseguridad/Empresa desktop folders (apps rescued). Export/import = full JSON (`app: 'second-brain-os'`), merge or replace.
 - Limits respected: 256 KiB per document (refused above 250 KB with a toast), 25 000 docs per
   artifact (chats/messages and versions are aggregated per document and capped).
 

@@ -44,9 +44,11 @@ function syncLine() {
   if (g.state === 'unavailable') return `<span class="cal-status">${icon('cloudoff', 13)}${esc(g.label)}</span>`;
   return `<span class="cal-status" style="${g.state === 'error' ? 'color:var(--danger)' : ''}">${g.state === 'syncing' ? '<span class="spin" style="width:11px;height:11px"></span>' : icon(g.state === 'error' ? 'alert' : 'cloud', 13)}${esc(g.label)}${g.lastSync ? ' · ' + fmtRel(g.lastSync) : ''}</span><button class="icon-btn" data-c="sync" title="Sincronizar ahora">${icon('refresh', 15)}</button>`;
 }
+const layerSig = () => cal.cats().map((c) => c.id + c.name + c.color).join('|') + JSON.stringify(cal.calMeta().hidden);
 function render() {
   if (!el?.isConnected) return;
   const m = cal.calMeta();
+  st.layers = layerSig();
   el.innerHTML = `<div class="cal">
     <div class="cal-top"><h2>${esc(title())}</h2>
       <div class="seg">${VIEWS.map(([k, l]) => `<button class="${st.view === k ? 'on' : ''}" data-view="${k}">${l}</button>`).join('')}</div>
@@ -54,7 +56,7 @@ function render() {
       <input class="input" id="cal-q" placeholder="Buscar eventos…" value="${esc(st.q)}" style="width:170px;height:30px">
       <span id="cal-sync" style="display:flex;align-items:center;gap:4px">${syncLine()}</span>
       <button class="btn btn-sm btn-primary" data-c="new">${icon('plus', 14)}Nuevo</button></div>
-    <div class="cal-layers">${m.cats.map((c) => `<button class="layer ${m.hidden[c.id] ? 'off' : ''}" data-layer="${c.id}" style="--c:${esc(c.color)}" title="Mostrar/ocultar · clic derecho para editar"><i></i>${esc(c.name)}</button>`).join('')}<button class="layer" data-c="newcat" title="Nueva categoría">${icon('plus', 13)}</button></div>
+    <div class="cal-layers">${m.cats.map((c) => `<button class="layer ${m.hidden[c.id] ? 'off' : ''}" data-layer="${c.id}" style="--c:${esc(c.color)}" title="Mostrar/ocultar · clic derecho: color"><i></i>${esc(c.name)}</button>`).join('')}<button class="layer" data-c="calset" title="Elegir calendarios de Google">${icon('settings', 13)}</button></div>
     <div class="cal-body" id="cal-body"></div></div>`;
   renderBody();
 }
@@ -73,7 +75,7 @@ function renderBody() {
   }
 }
 
-const chip = (e) => `<div class="chipev ${e.state === 'past' ? 'past' : ''} ${e.state === 'now' ? 'now' : ''} ${e.conflict ? 'conflict' : ''}" style="--c:${esc(e.color)}" data-ev="${esc(e.key)}" ${e.editable.move ? 'draggable="true"' : ''} title="${esc(e.title)}">${e.allDay ? '' : `<span class="num" style="color:var(--text2)">${fmtTime(e.start)}</span>`} ${esc(e.title)}</div>`;
+const chip = (e) => `<div class="chipev ${e.allDay ? 'ad' : 'tm'} ${e.state === 'past' ? 'past' : ''} ${e.state === 'now' ? 'now' : ''} ${e.conflict ? 'conflict' : ''}" style="--c:${esc(e.color)}" data-ev="${esc(e.key)}" ${e.editable.move ? 'draggable="true"' : ''} title="${esc((e.allDay ? '' : fmtTime(e.start) + ' ') + e.title)}">${e.allDay ? '' : `<span class="ct num">${fmtTime(e.start)}</span>`}<span class="cn">${esc(e.title)}</span></div>`;
 
 // month
 function monthView(a, b) {
@@ -83,7 +85,7 @@ function monthView(a, b) {
   for (let i = 0; i < 42; i++) {
     const d = a + i * DAY + 3 * 3600000; const ds = startOfDay(d);
     const day = evs.filter((e) => e.start < ds + DAY && e.end > ds);
-    const ex = day.some((e) => e.cat === 'examenes'), due = day.some((e) => e.cat === 'entregas');
+    const ex = day.some((e) => e.type === 'examen'), due = day.some((e) => e.type === 'entrega');
     html += `<div class="m-c ${new Date(ds).getMonth() !== month ? 'out' : ''} ${ds === startOfDay() ? 'today' : ''} ${ex ? 'has-exam' : ''} ${due ? 'has-due' : ''}" data-day="${ds}"><span class="m-n" data-dayn="${ds}" title="Ver el día">${new Date(ds).getDate()}</span>${day.slice(0, 3).map(chip).join('')}${day.length > 3 ? `<span class="m-more" data-dayn="${ds}">+${day.length - 3} más</span>` : ''}</div>`;
   }
   return html + '</div>';
@@ -134,7 +136,7 @@ function yearView() {
   const y = new Date(st.anchor).getFullYear();
   const evs = cal.events(new Date(y, 0, 1).getTime(), new Date(y + 1, 0, 1).getTime());
   const count = new Map(); const exam = new Set();
-  for (const e of evs) { const k = dayKey(e.start); count.set(k, (count.get(k) || 0) + 1); if (e.cat === 'examenes' || e.cat === 'entregas') exam.add(k); }
+  for (const e of evs) { const k = dayKey(e.start); count.set(k, (count.get(k) || 0) + 1); if (e.type === 'examen' || e.type === 'entrega') exam.add(k); }
   return `<div class="y-grid">${Array.from({ length: 12 }, (_, m) => {
     const f = new Date(y, m, 1); const pad = (f.getDay() + 6) % 7; const n = new Date(y, m + 1, 0).getDate();
     return `<div class="y-m"><h4 data-month="${f.getTime()}">${cap(f.toLocaleDateString('es-ES', { month: 'long' }))}</h4><div class="y-d">${WD.map((d) => `<span style="color:var(--text3);cursor:default">${d[0]}</span>`).join('')}${'<span></span>'.repeat(pad)}${Array.from({ length: n }, (_, i) => { const t = new Date(y, m, i + 1).getTime(); const k = dayKey(t); const c = count.get(k) || 0; return `<span data-dayn="${t}" class="${t === startOfDay() ? 'today' : c >= 3 ? 'l2' : c ? 'l1' : ''} ${exam.has(k) ? 'ex' : ''}" title="${c} evento(s)">${i + 1}</span>`; }).join('')}</div></div>`;
@@ -174,7 +176,7 @@ async function popover(key, anchor) {
   const when = e.allDay ? `${cap(new Date(e.start).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }))}${e.end - e.start > DAY ? ' → ' + new Date(e.end - 1).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' }) : ''} · todo el día` : `${cap(new Date(e.start).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }))} · ${fmtTime(e.start)}–${fmtTime(e.end)}`;
   wrap.innerHTML = `<div class="osp glass evp" role="dialog" style="--c:${esc(e.color)}"><div class="bar-c"></div><h3>${esc(e.title)}</h3>
     <div class="meta"><div>${icon('clock', 14)}<span>${esc(when)}${e.state === 'now' ? ' · <b style="color:var(--ok)">en curso</b>' : e.state === 'past' ? ' · finalizado' : ' · ' + fmtDue(e.start)}</span></div>
-    <div>${icon('tag', 14)}<span>${esc(cal.cat(e.cat).name)} · ${esc(e.calName ? 'Google · ' + e.calName : SRC[e.source])}</span></div>
+    <div>${icon('calendar', 14)}<span>${esc(cal.cat(e.cat).name)}${e.source === 'google' ? ' · Google Calendar' : ' · ' + esc(SRC[e.source])}</span></div>
     ${e.recurring ? `<div>${icon('refresh', 14)}<span>${esc(cal.rruleText(e.rrule) || 'Evento repetido')}</span></div>` : ''}
     ${e.location ? `<div>${icon('home', 14)}<span>${esc(e.location)}</span></div>` : ''}
     ${e.priority ? `<div>${icon('flame', 14)}<span>Prioridad ${esc({ high: 'alta', med: 'media', low: 'baja' }[e.priority] || e.priority)}</span></div>` : ''}
@@ -187,7 +189,6 @@ async function popover(key, anchor) {
       ${e.source === 'local' && !e.ref.cls ? `<button class="btn btn-sm" data-p="edit">${icon('edit', 13)}Editar</button>` : ''}
       ${e.source === 'google' && e.editable.move ? `<button class="btn btn-sm" data-p="edit">${icon('edit', 13)}Editar</button>` : ''}
       ${e.source === 'google' && e.link ? `<a class="btn btn-sm" href="${esc(e.link)}" target="_blank" rel="noopener noreferrer">${icon('link', 13)}Abrir en Google</a>` : ''}
-      ${e.source === 'google' ? `<button class="btn btn-sm btn-ghost" data-p="cat">${icon('tag', 13)}Capa</button>` : ''}
       ${e.source === 'local' && !e.ref.cls && gcal.meta().connected ? `<button class="btn btn-sm btn-ghost" data-p="upload">${icon('cloud', 13)}Subir a Google</button>` : ''}
       ${['exam', 'task', 'session', 'homework', 'milestone'].includes(e.source) || e.ref.cls ? `<button class="btn btn-sm" data-p="origin">${icon('right', 13)}Abrir origen</button>` : ''}
       ${e.editable.del ? `<button class="btn btn-sm btn-danger" data-p="del">${icon('trash', 13)}Eliminar</button>` : ''}
@@ -214,7 +215,6 @@ async function popover(key, anchor) {
         } else await cal.deleteEvent(e);
       }
       if (a === 'upload') { const cals = gcal.writableCalendars(); if (!cals.length) return toast('No hay calendarios de Google con permiso de escritura.', 'error'); const { value } = await modal({ title: 'Subir a Google Calendar', body: fieldHtml({ id: 'gc', label: 'Calendario', type: 'select', value: gcal.meta().defaultCal, options: cals.map((c) => [c.id, c.name]) }) + '<p class="small dim">El evento pasará a vivir en Google (sin duplicados en la app).</p>', actions: [{ label: 'Cancelar', value: null }, { label: 'Subir', kind: 'primary', value: (w) => w.querySelector('#f-gc').value }] }); if (value) { await gcal.uploadLocal(store.col('events').get(e.ref.id), value); toast('Evento subido a Google Calendar', 'ok'); } }
-      if (a === 'cat') { const { value } = await modal({ title: 'Capa en Segundo Ordenador', body: fieldHtml({ id: 'cat', label: 'Categoría', type: 'select', value: e.cat, options: cal.cats().map((c) => [c.id, c.name]) }) + '<p class="small dim">Solo cambia cómo se ve aquí; no modifica el evento en Google.</p>', actions: [{ label: 'Cancelar', value: null }, { label: 'Guardar', kind: 'primary', value: (w) => w.querySelector('#f-cat').value }] }); if (value) await gcal.updateEvent(e.ref.id, { cat: value }); }
       if (a === 'origin') { const map = { exam: ['planner', { view: 'plan' }], task: ['planner', { task: e.ref.id }], session: ['planner', { view: 'plan' }], homework: ['school', {}], milestone: ['projects', { id: e.ref.id }], local: ['planner', { view: 'schedule' }] }; const [app, params] = map[e.source] || []; if (app) ctx.navigate(app, params); }
     } catch (err) { toast(err?.msg || err?.message || 'No se pudo completar la acción.', 'error', 6000); }
   });
@@ -225,7 +225,7 @@ const dtv = (t) => dayKey(t);
 async function editor(e = null, draft = {}) {
   const isG = e?.source === 'google';
   const local = e?.source === 'local' ? store.col('events').get(e.ref.id) : null;
-  const src = local || (isG ? { title: e.title, start: e.start, end: e.end, allDay: e.allDay, location: e.location, description: e.description, cat: e.cat } : null) || {};
+  const src = local || (isG ? { title: e.title, start: e.start, end: e.end, allDay: e.allDay, location: e.location, description: e.description } : null) || {};
   const start = draft.start ?? src.start ?? (Math.ceil(Date.now() / 3600000) * 3600000);
   const end = draft.end ?? src.end ?? start + 3600000;
   const allDay = draft.allDay ?? src.allDay ?? false;
@@ -236,12 +236,11 @@ async function editor(e = null, draft = {}) {
   const docs = registry.enabled('library') ? store.col('docs').all().slice(0, 200) : [];
   const F = [
     { id: 'title', label: 'Título', value: draft.title ?? src.title ?? '' },
-    { id: 'cat', label: 'Categoría', type: 'select', value: src.cat || draft.cat || 'personal', options: cal.cats().map((c) => [c.id, c.name]) },
+    ...(isG ? [] : [{ id: 'calsel', label: 'Calendario', type: 'select', value: local ? cal.layerFor(null, local.cal) : cal.layerFor(null, draft.cal), options: cal.cats().map((c) => [c.id, c.name + (c.gcal && !c.writable ? ' (solo lectura en Google: se guarda aquí)' : '')]) }]),
     { id: 'sd', label: 'Inicio', type: 'date', value: dtv(start) }, { id: 'st', label: 'Hora inicio', type: 'time', value: hhmm(start) },
     { id: 'ed', label: 'Fin', type: 'date', value: dtv(allDay ? end - 1 : end) }, { id: 'et', label: 'Hora fin', type: 'time', value: hhmm(end) },
   ];
   const repeatOpts = [['', 'No se repite'], ['daily', 'Cada día'], ['weekly', 'Cada semana'], ['monthly', 'Cada mes'], ['yearly', 'Cada año']];
-  const target = isG ? 'google:' + (e.ref.id) : local ? 'local' : (draft.target || (g.connected && g.defaultCal ? 'g:' + g.defaultCal : 'local'));
   const { value } = await modal({
     title: e ? 'Editar evento' : 'Nuevo evento', wide: true,
     body: `<div class="form-grid">${F.map(fieldHtml).join('')}</div>
@@ -253,13 +252,13 @@ async function editor(e = null, draft = {}) {
         ${isG ? '' : fieldHtml({ id: 'link', label: 'Enlace (https)', value: src.link || '' })}
         ${isG ? '' : fieldHtml({ id: 'rem', label: 'Recordatorio', type: 'select', value: String(src.reminders?.[0] ?? ''), options: [['', 'Sin aviso'], ['10', '10 min antes'], ['30', '30 min antes'], ['60', '1 hora antes'], ['1440', '1 día antes']] })}
         ${isG ? '' : fieldHtml({ id: 'pri', label: 'Prioridad', type: 'select', value: src.priority || '', options: [['', '—'], ['low', 'Baja'], ['med', 'Media'], ['high', 'Alta']] })}
-        ${e ? '' : fieldHtml({ id: 'target', label: 'Guardar en', type: 'select', value: target, options: [['local', 'Segundo Ordenador (solo aquí)'], ...writable.map((c) => ['g:' + c.id, 'Google · ' + c.name])] })}
+        ${!e && g.connected && writable.length ? `<label class="check-row" style="align-self:end"><input type="checkbox" id="f-localonly" ${draft.localOnly ? 'checked' : ''}> Solo en este dispositivo (no subir a Google)</label>` : ''}
         ${fieldHtml({ id: 'desc', label: 'Descripción', type: 'textarea', rows: 3, value: (src.description || '').replace(/<[^>]+>/g, ' ') })}
       </div>
       ${!isG && docs.length ? `<details><summary class="small muted">Archivos relacionados (${(src.files || []).length})</summary><div class="rows" style="max-height:160px;overflow:auto">${docs.map((d) => `<label class="row"><input type="checkbox" name="file" value="${d.id}" ${(src.files || []).includes(d.id) ? 'checked' : ''}><span class="grow t">${esc(d.name)}</span></label>`).join('')}</div></details>` : ''}
       <div id="ed-conf" class="small" style="color:var(--danger);margin-top:8px"></div>
       ${isG ? `<p class="small dim">Se guarda en Google Calendar (${esc(e.calName || '')}). ${e.recurring ? 'Es una ocurrencia de un evento repetido: el cambio afecta solo a esta.' : ''}</p>` : ''}`,
-    actions: [{ label: 'Cancelar', value: null }, { label: e ? 'Guardar' : 'Crear', kind: 'primary', value: (w) => ({ ...readFields(w, [...F, { id: 'rep' }, { id: 'until' }, { id: 'loc' }, { id: 'link' }, { id: 'rem' }, { id: 'pri' }, { id: 'target' }, { id: 'desc' }]), allDay: w.querySelector('#f-allday').checked, files: [...w.querySelectorAll('[name=file]:checked')].map((i) => i.value) }) }],
+    actions: [{ label: 'Cancelar', value: null }, { label: e ? 'Guardar' : 'Crear', kind: 'primary', value: (w) => ({ ...readFields(w, [...F, { id: 'rep' }, { id: 'until' }, { id: 'loc' }, { id: 'link' }, { id: 'rem' }, { id: 'pri' }, { id: 'desc' }]), allDay: w.querySelector('#f-allday').checked, localOnly: !!w.querySelector('#f-localonly')?.checked, files: [...w.querySelectorAll('[name=file]:checked')].map((i) => i.value) }) }],
     onMount: (w) => {
       const conf = () => {
         const v = readFields(w, F); const ad = w.querySelector('#f-allday').checked;
@@ -279,22 +278,21 @@ async function editor(e = null, draft = {}) {
   if (!(en > s)) en = s + (value.allDay ? DAY : 3600000);
   const rrule = value.rep ? { freq: value.rep, interval: 1, ...(value.rep === 'weekly' ? { byDay: [new Date(s).getDay()] } : {}), ...(value.until ? { until: parseDayKey(value.until) + DAY - 1 } : {}) } : null;
   const link = /^https:\/\//.test(value.link || '') ? value.link : '';
+  const layer = cal.cats().find((c) => c.id === value.calsel);
   try {
-    if (isG) { await gcal.updateEvent(e.ref.id, { title: value.title.trim(), start: s, end: en, allDay: value.allDay, location: value.loc, description: value.desc, cat: value.cat }); toast('Evento actualizado en Google Calendar', 'ok'); }
-    else if (local) cal.updateLocal(local.id, { title: value.title.trim(), start: s, end: en, allDay: value.allDay, cat: value.cat, location: value.loc, description: value.desc, link, reminders: value.rem ? [Number(value.rem)] : [], priority: value.pri, rrule, files: value.files });
-    else if ((value.target || '').startsWith('g:')) { await gcal.createEvent({ title: value.title.trim(), start: s, end: en, allDay: value.allDay, description: value.desc, location: value.loc, rrule: cal.toGoogleRRule(rrule), calendarId: value.target.slice(2), cat: value.cat }); toast('Evento creado en Google Calendar', 'ok'); }
-    else { await cal.createLocal({ title: value.title.trim(), start: s, end: en, allDay: value.allDay, cat: value.cat, location: value.loc, description: value.desc, link, reminders: value.rem ? [Number(value.rem)] : [], priority: value.pri, rrule, files: value.files }); toast('Evento creado', 'ok'); }
+    if (isG) { await gcal.updateEvent(e.ref.id, { title: value.title.trim(), start: s, end: en, allDay: value.allDay, location: value.loc, description: value.desc }); toast('Evento actualizado en Google Calendar', 'ok'); }
+    else if (local) cal.updateLocal(local.id, { title: value.title.trim(), start: s, end: en, allDay: value.allDay, cal: value.calsel, location: value.loc, description: value.desc, link, reminders: value.rem ? [Number(value.rem)] : [], priority: value.pri, rrule, files: value.files });
+    else if (layer?.gcal && layer.writable && g.connected && !value.localOnly) { await gcal.createEvent({ title: value.title.trim(), start: s, end: en, allDay: value.allDay, description: value.desc, location: value.loc, rrule: cal.toGoogleRRule(rrule), calendarId: layer.gcal }); toast(`Evento creado en Google Calendar · ${layer.name}`, 'ok'); }
+    else { await cal.createLocal({ title: value.title.trim(), start: s, end: en, allDay: value.allDay, cal: layer?.id || '', location: value.loc, description: value.desc, link, reminders: value.rem ? [Number(value.rem)] : [], priority: value.pri, rrule, files: value.files }); toast('Evento creado', 'ok'); }
   } catch (err) { toast(err?.msg || err?.message || 'No se pudo guardar el evento.', 'error', 7000); }
 }
 
-// ---------- categories ----------
-async function catDialog(c = null) {
-  const v = await (await import('../core/ui.js')).formDialog(c ? 'Editar categoría' : 'Nueva categoría', [{ id: 'name', label: 'Nombre', value: c?.name || '', required: true }, { id: 'color', label: 'Color', type: 'color', value: c?.color || '#8ea2ff' }], { ok: c ? 'Guardar' : 'Crear' });
-  if (!v) return;
-  const list = cal.cats();
-  if (c) cal.setCalMeta({ cats: list.map((x) => (x.id === c.id ? { ...x, name: v.name, color: v.color } : x)) });
-  else cal.setCalMeta({ cats: [...list, { id: 'c' + Date.now().toString(36), name: v.name, color: v.color, custom: true }] });
-  render(); bus.emit('calendar:change');
+// ---------- layers (= Google calendars) ----------
+async function colorDialog(c) {
+  const v = await (await import('../core/ui.js')).formDialog(`Color de «${c.name}»`, [{ id: 'color', label: 'Color en Segundo Ordenador', type: 'color', value: c.color }], { ok: 'Guardar' });
+  if (!v || !c.gcal) return;
+  gcal.setCalendar(c.gcal, { color: v.color });
+  render();
 }
 
 // ---------- pointer interactions on the time grid ----------
@@ -360,7 +358,7 @@ function wire() {
       else { const d = new Date(st.anchor); if (st.view === 'year') d.setFullYear(d.getFullYear() + s); else if (st.view === 'month') { d.setDate(1); d.setMonth(d.getMonth() + s); } else d.setDate(d.getDate() + s * 30); st.anchor = d.getTime(); }
     }
     if (c === 'new') return editor();
-    if (c === 'newcat') return catDialog();
+    if (c === 'calset') return ctx.navigate('settings', { section: 'integraciones' });
     if (c === 'sync') { gcal.syncNow().catch(() => {}); return; }
     if (c === 'connect') return ctx.navigate('settings', { section: 'integraciones' });
     render();
@@ -370,8 +368,10 @@ function wire() {
     e.preventDefault();
     const c = cal.cat(b.dataset.layer);
     (await import('../core/ui.js')).popMenu(b, [
-      { icon: 'edit', label: 'Editar nombre y color', run: () => catDialog(c) },
-      ...(c.custom ? [{ icon: 'trash', label: 'Eliminar categoría', danger: true, run: async () => { if (await confirmDialog('Los eventos de esta categoría pasarán a «Personal». No se borra ningún evento.', { ok: 'Eliminar' })) { cal.setCalMeta({ cats: cal.cats().filter((x) => x.id !== c.id) }); for (const ev of store.col('events').all().filter((x) => x.cat === c.id)) store.col('events').patch(ev.id, { cat: 'personal' }); render(); } } }] : []),
+      ...(c.gcal ? [{ icon: 'edit', label: 'Cambiar color', run: () => colorDialog(c) }] : []),
+      { icon: 'eye', label: 'Mostrar solo este calendario', run: () => { cal.setCalMeta({ hidden: Object.fromEntries(cal.cats().map((x) => [x.id, x.id !== c.id])) }); render(); bus.emit('calendar:change'); } },
+      { icon: 'eye', label: 'Mostrar todos', run: () => { cal.setCalMeta({ hidden: {} }); render(); bus.emit('calendar:change'); } },
+      { icon: 'settings', label: 'Elegir calendarios de Google', run: () => ctx.navigate('settings', { section: 'integraciones' }) },
     ]);
   });
   on(el, 'input', '#cal-q', debounce((e) => { st.q = e.target.value; renderBody(); }, 150));
@@ -394,7 +394,7 @@ function wire() {
     try { await cal.moveEvent(ev, ev.start + shift, ev.end + shift); } catch (err) { toast(err?.msg || 'No se pudo mover.', 'error'); }
   });
   wireGrid();
-  const re = debounce(() => { if (el?.isConnected && visible) renderBody(); }, 120);
+  const re = debounce(() => { if (el?.isConnected && visible) (layerSig() !== st.layers ? render() : renderBody()); }, 120);
   offs.push(bus.on('calendar:change', re));
   offs.push(bus.on('store:change', ({ kind }) => { if (cal.KINDS.includes(kind) || kind === 'meta') re(); }));
   offs.push(bus.on('gcal:status', () => { const s = el?.querySelector('#cal-sync'); if (s) s.innerHTML = syncLine(); }));

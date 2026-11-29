@@ -227,9 +227,9 @@ html[data-fx=perf] .modal,html[data-fx=perf] .menu,html[data-fx=perf] .toast,htm
 .cal-body{flex:1;min-height:0;overflow:auto;position:relative;padding:0 16px 16px}
 .cal-status{font-size:12px;color:var(--text3);display:flex;align-items:center;gap:6px}
 /* month */
-.m-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--border);border-radius:14px;overflow:hidden;background:var(--panel)}
+.m-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:auto repeat(6,minmax(100px,1fr));min-height:100%;border:1px solid var(--border);border-radius:14px;overflow:hidden;background:var(--panel)}
 .m-h{font-size:11px;font-weight:600;color:var(--text3);text-align:center;padding:7px 0;border-bottom:1px solid var(--border);letter-spacing:.04em}
-.m-c{min-height:104px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);padding:5px 5px 4px;position:relative;cursor:pointer;display:flex;flex-direction:column;gap:2px;min-width:0;transition:background var(--t-fast)}
+.m-c{min-height:0;overflow:hidden;border-right:1px solid var(--border);border-bottom:1px solid var(--border);padding:5px 5px 4px;position:relative;cursor:pointer;display:flex;flex-direction:column;gap:2px;min-width:0;transition:background var(--t-fast)}
 .m-c:nth-child(7n+7){border-right:0}
 .m-c:hover{background:var(--hover)}
 .m-c.out{background:color-mix(in srgb,var(--panel) 60%,var(--bg));}
@@ -239,7 +239,12 @@ html[data-fx=perf] .modal,html[data-fx=perf] .menu,html[data-fx=perf] .toast,htm
 .m-c.today .m-n{background:var(--accent);color:var(--accent-fg)}
 .m-c.has-exam::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:#f05d6c}
 .m-c.has-due::after{content:"";position:absolute;top:8px;right:7px;width:6px;height:6px;border-radius:50%;background:#f59e0b}
-.chipev{display:flex;align-items:center;gap:5px;font-size:11.5px;line-height:18px;padding:0 6px;border-radius:6px;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;border-left:3px solid var(--c)}
+.chipev{display:flex;align-items:center;gap:5px;font-size:11.5px;line-height:18px;min-height:18px;padding:0 6px;border-radius:6px;background:color-mix(in srgb,var(--c) 22%,transparent);color:var(--text);white-space:nowrap;overflow:hidden;cursor:pointer;border-left:3px solid var(--c);min-width:0;flex:none}
+.chipev .cn{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chipev .ct{flex:none;color:var(--text2);font-size:10.5px;font-variant-numeric:tabular-nums}
+.chipev.tm{background:transparent;border-left:0;padding-left:3px}
+.chipev.tm::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--c)}
+.chipev.tm:hover{background:color-mix(in srgb,var(--c) 14%,transparent)}
 .chipev.past{opacity:.55}
 .chipev.now{box-shadow:0 0 0 1px var(--c)}
 .chipev.conflict{background-image:repeating-linear-gradient(135deg,transparent 0 5px,rgba(240,93,108,.18) 5px 9px)}
@@ -354,7 +359,8 @@ html[data-fx=perf] .modal,html[data-fx=perf] .menu,html[data-fx=perf] .toast,htm
   .kanban{grid-template-columns:repeat(3,minmax(220px,80cqw))}
   .focus-hero{grid-template-columns:minmax(0,1fr)}
   .page{padding:16px 14px 40px}
-  .m-c{min-height:72px}
-  .m-c .chipev{font-size:0;line-height:6px;height:6px;padding:0;border-left:0}
+  .m-grid{grid-template-rows:auto repeat(6,minmax(72px,1fr))}
+  .m-c .chipev{font-size:0;line-height:6px;height:6px;min-height:6px;padding:0;border-left:0;background:var(--c)}
+  .m-c .chipev .ct,.m-c .chipev.tm::before{display:none}
   .ag-day{grid-template-columns:62px minmax(0,1fr)}
 }
