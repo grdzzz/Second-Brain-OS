@@ -43,8 +43,9 @@ export async function scan() {
       const d = Math.round((startOfDay(x.date) - startOfDay()) / DAY);
       if ([7, 3, 1, 0].includes(d)) notify({ key: `exam:${x.id}:${d}`, cat: 'examenes', app: 'planner', title: d === 0 ? `Hoy: examen de ${x.title}` : `Examen de ${x.title} ${fmtDue(x.date)}`, body: x.topics?.length ? `${x.topics.length} temas` : '', link: { app: 'planner', params: { view: 'plan' } } });
     }
+    const hwIds = new Set(store.col('homework').all().map((h) => h.eventId).filter(Boolean)); // mirrored tasks: homework notifies once
     for (const t of store.col('tasks').all()) {
-      if (t.status === 'done' || !t.due) continue;
+      if (t.status === 'done' || !t.due || (t.eventId && hwIds.has(t.eventId))) continue;
       const d = Math.round((startOfDay(t.due) - startOfDay()) / DAY);
       if (d < 0) notify({ key: `overdue:${t.id}:${dayKey()}`, cat: 'tareas', app: 'planner', title: `Tarea vencida: ${t.title}`, body: `Vencía ${fmtDue(t.due)}`, link: { app: 'planner', params: { task: t.id } } });
       else if (d <= 1 && (t.kind === 'deliverable' || t.kind === 'project')) notify({ key: `due:${t.id}:${d}`, cat: 'entregas', app: 'planner', title: `Entrega ${d === 0 ? 'hoy' : 'mañana'}: ${t.title}`, link: { app: 'planner', params: { task: t.id } } });

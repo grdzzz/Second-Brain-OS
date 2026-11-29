@@ -152,6 +152,27 @@ try {
   await page.click('[data-g=reload]');
   await page.waitForFunction(() => window.__sbos.store.meta('gcal').calendars.length === 4, null, { timeout: 5000 });
   ok('new Google calendar detected and added as layer', await ev(async () => (await import('./app/core/calendar.js')).cats().some((c) => c.name === 'Bàsquet')));
+  // real-world case: homework/exams moved from Tasks to new "deberes"/"examenes" calendars in Google,
+  // while the app still has homework mirrors + planner tasks pointing to the old (deleted) events
+  const dup = await ev(async () => {
+    const d = new Date(); d.setDate(d.getDate() + 4); const k = d.toISOString().slice(0, 10);
+    localStorage.setItem('__mockcals', JSON.stringify([{ id: 'basket@group.calendar.example.test', summary: 'Bàsquet', timeZone: 'Europe/Madrid' },
+      { id: 'deberes@group.calendar.example.test', summary: 'deberes', timeZone: 'Europe/Madrid', events: [{ id: 'nd1', summary: 'Xarxes - Actividad Materials', start: { dateTime: k + 'T10:30:00+01:00' }, end: { dateTime: k + 'T11:30:00+01:00' }, updated: '2026-11-01T00:00:00Z' }] },
+      { id: 'examenes@group.calendar.example.test', summary: 'examenes', timeZone: 'Europe/Madrid', events: [{ id: 'ne1', summary: 'S.O. - Examen VirtualBox', start: { dateTime: k + 'T08:00:00+01:00' }, end: { dateTime: k + 'T09:00:00+01:00' }, updated: '2026-11-01T00:00:00Z' }] }]));
+    const { store } = await import('./app/core/store.js'); await store.load(['homework', 'tasks']);
+    const due = new Date(k + 'T12:00:00').getTime();
+    for (const [t, id] of [['Xarxes - Actividad Materials', 'oldA'], ['S.O. - Examen VirtualBox', 'oldB']]) { store.col('homework').put({ eventId: id, calendarId: 'tasks@example.test', summary: t, title: t, date: k, start: '11:30', status: 'pending' }); store.col('tasks').put({ title: t, status: 'todo', due, eventId: id, source: 'calendar' }); }
+    const g = await import('./app/core/gcal.js'); await g.refreshCalendars(); await g.syncNow();
+    const cal = await import('./app/core/calendar.js'); const day = new Date(k + 'T00:00:00').getTime();
+    const evs = cal.events(day, day + 864e5, { includeHidden: true });
+    return { a: evs.filter((e) => /Actividad Materials/.test(e.title)).map((e) => e.source), b: evs.filter((e) => /VirtualBox/.test(e.title)).map((e) => e.source + ':' + e.type) };
+  });
+  ok('moved homework shows ONCE (Google wins over local mirror + task)', dup.a.join() === 'google' && dup.b.join() === 'google:examen', JSON.stringify(dup));
+  // the connector sometimes lists only a subset of calendars: nothing must disappear
+  await ev(() => localStorage.setItem('__mockcalsFlaky', '1'));
+  const flaky = await ev(async () => { const g = await import('./app/core/gcal.js'); await g.refreshCalendars(); await g.refreshCalendars(); await g.syncNow(); const cal = await import('./app/core/calendar.js'); return { n: g.meta().calendars.length, layers: cal.cats().length, cached: (await import('./app/core/store.js')).store.col('gcal').all().some((x) => x.eventId === 'ne1') }; });
+  await ev(() => localStorage.removeItem('__mockcalsFlaky'));
+  ok('flaky calendar list does not drop calendars or their events', flaky.n === 6 && flaky.layers === 6 && flaky.cached, JSON.stringify(flaky));
   await shot('os-integrations');
   // app → Google
   const created = await ev(async () => { const g = await import('./app/core/gcal.js'); const t = new Date(); t.setDate(t.getDate() + 3); t.setHours(10, 0, 0, 0); window.__createdAt = t.getTime(); await g.createEvent({ title: 'Prueba sync', start: t.getTime(), end: t.getTime() + 3600000, calendarId: 'tasks@example.test' }); const { store } = await import('./app/core/store.js'); return store.col('gcal').all().filter((x) => x.summary === 'Prueba sync').length; });

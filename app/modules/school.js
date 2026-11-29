@@ -19,7 +19,21 @@ const COLOR_TODO = '5'; // banana (yellow)
 const COLOR_DONE = '8'; // graphite (gray)
 const hw = () => store.col('homework');
 const grades = () => store.col('grades');
-const cfg = () => store.meta('school', { sheetId: '', sheetName: '', tasksCal: '', tasksName: '', classCal: '', className: '', tabs: [], confirm: true });
+const cfg = () => store.meta('school', { sheetId: '', sheetName: '', tasksCal: '', tasksName: '', examCal: '', examName: '', classCal: '', className: '', tabs: [], confirm: true });
+// Exams/controls go to the exams calendar when one is configured; everything else to the homework one.
+const isExam = (t) => /\bexamen|\bcontrol\b|\bprova\b|\bexam\b/i.test(String(t || ''));
+const calFor = (summary) => { const c = cfg(); return isExam(summary) && c.examCal ? { id: c.examCal, name: c.examName || 'exámenes' } : { id: c.tasksCal, name: c.tasksName || 'Tasks' }; };
+const watchedCals = () => { const c = cfg(); return [...new Set([c.tasksCal, c.examCal].filter(Boolean))]; };
+// Pick the dedicated "deberes" / "exámenes" calendars once if they exist and the user still uses the generic one.
+function autoPick(list) {
+  const c = cfg(); const patch = {};
+  const deb = list.find((x) => /^(deberes|deures|homework)$/i.test(x.name)); const exa = list.find((x) => /^(ex[aà]menes|exàmens|examens|exams?)$/i.test(x.name));
+  if (!c.autoPicked) {
+    if (deb && (!c.tasksCal || /^tasks$/i.test(c.tasksName))) Object.assign(patch, { tasksCal: deb.id, tasksName: deb.name });
+    if (exa && !c.examCal) Object.assign(patch, { examCal: exa.id, examName: exa.name });
+    if (Object.keys(patch).length) { patch.autoPicked = true; setCfg(patch); toast(`Notas y deberes usa ahora ${[patch.tasksName && `«${patch.tasksName}» para los deberes`, patch.examName && `«${patch.examName}» para los exámenes`].filter(Boolean).join(' y ')}. Puedes cambiarlo en Configurar.`, 'info', 8000); }
+  }
+}
 const setCfg = (p) => store.setMeta('school', p);
 
 // Generic subject aliases (Spanish/Catalan/English) → matched against sheet tabs and class titles.
@@ -73,6 +87,7 @@ async function loadCalendars() {
     if (!c.tasksCal) { const t = st.calendars.find((x) => /^tasks$|tareas|deberes/i.test(x.name)); if (t) Object.assign(patch, { tasksCal: t.id, tasksName: t.name }); }
     if (!c.classCal) { const t = st.calendars.find((x) => /smx|horari|horario|clases|classes/i.test(x.name)); if (t) Object.assign(patch, { classCal: t.id, className: t.name }); }
     if (Object.keys(patch).length) setCfg(patch);
+    autoPick(st.calendars);
   } catch (e) { toast(connectorError(e, SERVERS.cal), 'error', 7000); }
   st.busy = false; render();
 }
@@ -156,7 +171,8 @@ async function prepareHomework(a) {
   const classes = await classesOn(a.date, a.subject);
   const summary = `${a.subject} - ${a.title || 'Deberes'}`;
   const next = dayKey(parseDayKey(a.date) + DAY + 3600000);
-  const existing = (await call(SERVERS.cal, 'list_events', { calendarId: c.tasksCal, startTime: `${a.date}T00:00:00`, endTime: `${next}T00:00:00`, pageSize: 50 }, { read: true, cache: false }))?.events || [];
+  const target = calFor(summary);
+  const existing = (await call(SERVERS.cal, 'list_events', { calendarId: target.id, startTime: `${a.date}T00:00:00`, endTime: `${next}T00:00:00`, pageSize: 50 }, { read: true, cache: false }))?.events || [];
   const dup = existing.find((e) => norm(String(e.summary || '').replace(/^✅\s*/, '')) === norm(summary));
   return { ...a, summary, classes, pick: classes.length ? 0 : -1, start: classes[0] ? hhmm(classes[0].start) : '', end: classes[0] ? hhmm(classes[0].end) : '', dup: dup ? String(dup.summary) : '' };
 }
@@ -164,9 +180,12 @@ async function prepareDone(a) {
   const c = cfg();
   if (!c.tasksCal) throw { msg: 'Elige primero el calendario de deberes (Configurar).' };
   const from = dayKey(Date.now() - 30 * DAY), to = dayKey(Date.now() + 60 * DAY);
-  const p = await call(SERVERS.cal, 'list_events', { calendarId: c.tasksCal, startTime: `${from}T00:00:00`, endTime: `${to}T00:00:00`, pageSize: 100, orderBy: 'startTime', ...(a.subject ? {} : { fullText: a.title || a.text }) }, { read: true, cache: false });
-  const evs = (p?.events || []).filter((e) => !/^✅/.test(e.summary || '') && (!a.subject || titleMatches(e.summary || '', a.subject)))
-    .map((e) => ({ id: String(e.id), summary: String(e.summary || ''), date: String(e.start?.dateTime || e.start?.date || '').slice(0, 10), start: e.start?.dateTime ? hhmm(isoLocal(e.start.dateTime)) : '' }));
+  const evs = [];
+  for (const calendarId of watchedCals()) {
+    const p = await call(SERVERS.cal, 'list_events', { calendarId, startTime: `${from}T00:00:00`, endTime: `${to}T00:00:00`, pageSize: 100, orderBy: 'startTime', ...(a.subject ? {} : { fullText: a.title || a.text }) }, { read: true, cache: false });
+    evs.push(...(p?.events || []).filter((e) => !/^✅/.test(e.summary || '') && (!a.subject || titleMatches(e.summary || '', a.subject)))
+      .map((e) => ({ id: String(e.id), calendarId, summary: String(e.summary || ''), date: String(e.start?.dateTime || e.start?.date || '').slice(0, 10), start: e.start?.dateTime ? hhmm(isoLocal(e.start.dateTime)) : '' })));
+  }
   if (!evs.length) throw { msg: a.subject ? `No encuentro deberes pendientes de ${a.subject} en «${c.tasksName || 'Tasks'}». ¿Para qué día eran?` : 'No encuentro esos deberes pendientes en tu calendario.' };
   // closest first: earliest date from today, then past ones
   const t = dayKey();
@@ -194,7 +213,8 @@ async function runGrade(a) {
 async function runHomework(a) {
   const c = cfg();
   if (!a.start || !a.end) throw { msg: 'Indica la hora de inicio y fin.' };
-  const input = { calendarId: c.tasksCal, summary: a.summary, startTime: `${a.date}T${a.start}:00`, endTime: `${a.date}T${a.end}:00`, timeZone: TZ, colorId: COLOR_TODO };
+  const target = calFor(a.summary);
+  const input = { calendarId: target.id, summary: a.summary, startTime: `${a.date}T${a.start}:00`, endTime: `${a.date}T${a.end}:00`, timeZone: TZ, colorId: COLOR_TODO };
   const p = await call(SERVERS.cal, 'create_event', input);
   const eventId = String(p?.id || p?.event?.id || p?.eventId || '');
   let taskId = null;
@@ -202,18 +222,20 @@ async function runHomework(a) {
     await store.load('tasks');
     taskId = store.col('tasks').put({ title: a.summary, status: 'todo', priority: 'med', due: parseDayKey(a.date) + 12 * 3600000, subtasks: [], source: 'calendar', eventId }).id;
   }
-  hw().put({ eventId, calendarId: c.tasksCal, subject: a.subject, title: a.title, summary: a.summary, date: a.date, start: a.start, end: a.end, status: 'pending', taskId });
-  return `Apuntado en ${c.tasksName || 'Tasks'} el ${fmtDay(a.date).toLowerCase()} de ${a.start} a ${a.end}, en amarillo.`;
+  hw().put({ eventId, calendarId: target.id, subject: a.subject, title: a.title, summary: a.summary, date: a.date, start: a.start, end: a.end, status: 'pending', taskId });
+  void c;
+  return `Apuntado en ${target.name} el ${fmtDay(a.date).toLowerCase()} de ${a.start} a ${a.end}, en amarillo.`;
 }
-async function markDone({ id, summary }) {
+async function markDone({ id, summary, calendarId }) {
   const c = cfg();
   const clean = String(summary).replace(/^✅\s*/, '');
-  await call(SERVERS.cal, 'update_event', { calendarId: c.tasksCal, eventId: id, colorId: COLOR_DONE, summary: `✅ ${clean}` });
   const local = hw().all().find((h) => h.eventId === id);
+  const calId = calendarId || local?.calendarId || c.tasksCal;
+  await call(SERVERS.cal, 'update_event', { calendarId: calId, eventId: id, colorId: COLOR_DONE, summary: `✅ ${clean}` });
   if (local) {
     hw().patch(local.id, { status: 'done', doneAt: Date.now(), summary: clean });
     if (local.taskId && registry.enabled('planner')) { await store.load('tasks'); if (store.col('tasks').get(local.taskId)) store.col('tasks').patch(local.taskId, { status: 'done', doneAt: Date.now() }); }
-  } else hw().put({ eventId: id, calendarId: c.tasksCal, summary: clean, title: clean, date: '', status: 'done', doneAt: Date.now() });
+  } else hw().put({ eventId: id, calendarId: calId, summary: clean, title: clean, date: '', status: 'done', doneAt: Date.now() });
   xp.event('task');
   return `Hecho: «${clean}» ahora está en gris con ✅.`;
 }
@@ -256,23 +278,44 @@ async function execute() {
   st.busy = false; render();
 }
 
-// pending homework: local records + calendar (source of truth), read on demand
+// pending homework: local records + calendar (source of truth), read on demand.
+// Records are mirrors of Google events: if an event was deleted or moved to another calendar
+// in Google, its record is marked 'gone' (not deleted) so it no longer shows up twice.
+let picked = false;
 async function sync() {
   const c = cfg();
   if (!c.tasksCal) return;
   st.syncing = true; st.syncErr = ''; renderLists();
   try {
-    const from = dayKey(Date.now() - 14 * DAY), to = dayKey(Date.now() + 45 * DAY);
-    const p = await call(SERVERS.cal, 'list_events', { calendarId: c.tasksCal, startTime: `${from}T00:00:00`, endTime: `${to}T00:00:00`, pageSize: 150, orderBy: 'startTime' }, { read: true, cache: { staleTime: 60000, gcTime: 600000 } });
-    const evs = p?.events || [];
+    if (!picked) { picked = true; const l = await call(SERVERS.cal, 'list_calendars', {}, { read: true }).catch(() => null); if (l?.calendars) autoPick(l.calendars.map((x) => ({ id: String(x.id), name: String(x.summary || x.id) }))); }
+    const cc = cfg();
+    const fromT = Date.now() - 14 * DAY, toT = Date.now() + 45 * DAY;
+    const from = dayKey(fromT), to = dayKey(toT);
+    const watched = [...new Set([cc.tasksCal, cc.examCal].filter(Boolean))];
+    const pendingCals = hw().all().filter((h) => h.status === 'pending' && h.calendarId).map((h) => h.calendarId);
     const byId = new Map(hw().all().map((h) => [h.eventId, h]));
-    for (const e of evs) {
-      const summary = String(e.summary || '');
-      const done = /^✅/.test(summary) || e.colorId === COLOR_DONE;
-      const date = String(e.start?.dateTime || e.start?.date || '').slice(0, 10);
-      const h = byId.get(String(e.id));
-      if (h) { if (done && h.status !== 'done') hw().patch(h.id, { status: 'done', doneAt: Date.now() }); else if (h.date !== date) hw().patch(h.id, { date }); }
-      else if (!done && date >= dayKey()) hw().put({ eventId: String(e.id), calendarId: c.tasksCal, summary, title: summary, subject: subjects().find((s) => titleMatches(summary, s)) || '', date, start: e.start?.dateTime ? hhmm(isoLocal(e.start.dateTime)) : '', status: 'pending', source: 'calendar' });
+    for (const calendarId of [...new Set([...watched, ...pendingCals])]) {
+      let evs = [], token = null, complete = true;
+      try {
+        for (let page = 0; page < 4; page++) {
+          const p = await call(SERVERS.cal, 'list_events', { calendarId, startTime: `${from}T00:00:00`, endTime: `${to}T00:00:00`, pageSize: 250, orderBy: 'startTime', ...(token ? { pageToken: token } : {}) }, { read: true, cache: false });
+          evs.push(...(p?.events || [])); token = p?.nextPageToken; if (!token) break; if (page === 3) complete = false;
+        }
+      } catch (e) { if (watched.includes(calendarId)) throw e; continue; }
+      const seen = new Set();
+      for (const e of evs) {
+        const summary = String(e.summary || '');
+        const done = /^✅/.test(summary) || e.colorId === COLOR_DONE;
+        const date = String(e.start?.dateTime || e.start?.date || '').slice(0, 10);
+        seen.add(String(e.id));
+        const h = byId.get(String(e.id));
+        if (h) { if (done && h.status !== 'done') hw().patch(h.id, { status: 'done', doneAt: Date.now() }); else if (h.date !== date || h.status === 'gone') hw().patch(h.id, { date, ...(h.status === 'gone' && !done ? { status: 'pending' } : {}) }); }
+        else if (watched.includes(calendarId) && !done && date >= dayKey()) hw().put({ eventId: String(e.id), calendarId, summary, title: summary, subject: subjects().find((s) => titleMatches(summary, s)) || '', date, start: e.start?.dateTime ? hhmm(isoLocal(e.start.dateTime)) : '', status: 'pending', source: 'calendar' });
+      }
+      if (complete) for (const h of hw().all()) {
+        if (h.status !== 'pending' || h.calendarId !== calendarId || !h.eventId || seen.has(h.eventId) || !h.date || h.date < from || h.date >= to) continue;
+        hw().patch(h.id, { status: 'gone', goneAt: Date.now() }); // deleted or moved in Google
+      }
     }
     st.lastSync = Date.now();
   } catch (e) { st.syncErr = connectorError(e, SERVERS.cal); }
@@ -294,6 +337,7 @@ function setupHtml() {
         <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn btn-sm" data-s="find-sheet" ${st.busy ? 'disabled' : ''}>${icon('search', 13)}Buscar «Notas»</button><input class="input" id="sc-url" placeholder="…o pega el enlace de la hoja" style="flex:1;min-width:160px;height:28px"><button class="btn btn-sm" data-s="use-url">Usar</button></div>
         ${st.sheets?.length ? `<div class="rows" style="margin-top:6px">${st.sheets.map((s) => `<div class="row" data-sheet="${esc(s.id)}" data-name="${esc(s.name)}">${icon('file', 14)}<span class="grow t">${esc(s.name)}</span>${s.id === c.sheetId ? icon('check', 14) : ''}</div>`).join('')}</div>` : ''}</div>
       <div class="field"><div class="lbl">2. Calendario de deberes</div>${calSelect('tasksCal', c.tasksCal, c.tasksName)}</div>
+      <div class="field"><div class="lbl">2b. Calendario de exámenes (opcional)</div>${calSelect('examCal', c.examCal, c.examName)}<div class="hint">Los exámenes y controles se apuntan aquí; si no eliges ninguno, van al de deberes.</div></div>
       <div class="field"><div class="lbl">3. Calendario con tu horario de clases</div>${calSelect('classCal', c.classCal, c.className)}<div class="hint">Los deberes se ponen a la hora de esa asignatura.</div></div>
     </div>
     <label class="check-row"><input type="checkbox" id="sc-confirm" ${c.confirm ? 'checked' : ''}> Enseñarme una vista previa antes de guardar</label>
@@ -401,7 +445,7 @@ function wire() {
   on(el, 'click', '[data-ex]', (e, b) => { const i = el.querySelector('#sc-in'); i.value = b.dataset.ex; i.focus(); });
   on(el, 'change', '[name=h-cls]', (e, r) => { const a = st.action; const k = a.classes[+r.value]; el.querySelector('#h-start').value = hhmm(k.start); el.querySelector('#h-end').value = hhmm(k.end); });
   on(el, 'change', '[data-re]', () => { const a = readPreview(); if (a.stage === 'preview') { st.action = { ...a, stage: 'needs', msg: '' }; render(); } });
-  on(el, 'change', '[data-cal]', (e, s) => { const c = st.calendars.find((x) => x.id === s.value); setCfg({ [s.dataset.cal]: s.value, [s.dataset.cal === 'tasksCal' ? 'tasksName' : 'className']: c?.name || '' }); if (s.dataset.cal === 'tasksCal') sync(); });
+  on(el, 'change', '[data-cal]', (e, s) => { const c = st.calendars.find((x) => x.id === s.value); setCfg({ [s.dataset.cal]: s.value, [{ tasksCal: 'tasksName', examCal: 'examName', classCal: 'className' }[s.dataset.cal]]: c?.name || '', autoPicked: true }); if (s.dataset.cal !== 'classCal') sync(); });
   on(el, 'change', '#sc-confirm', (e, c) => setCfg({ confirm: c.checked }));
   on(el, 'click', '[data-sheet]', (e, r) => useSheet(r.dataset.sheet, r.dataset.name));
   on(el, 'change', '[data-done]', async (e, c) => {

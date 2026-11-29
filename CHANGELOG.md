@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.2.0 — 2026-11-29
+- **No more duplicated events.** Diagnosed on real data: homework/exams moved in Google from
+  "Tasks" to new "deberes"/"examenes" calendars still had local mirrors (Notas y deberes) and
+  mirrored planner tasks pointing to the deleted events → each item appeared 2–3 times. Now the
+  CalendarProvider shows an item once per day+title (priority Google > local > homework > exam >
+  task > session > milestone) and merges exact copies across Google calendars (prefers the ✅ one).
+  Measured with the real data: 6 duplicated items → 0.
+- **Calendar list is stable.** The connector's `list_calendars` sometimes returns a subset; calendars
+  are no longer dropped on one missing listing (removed only after 3 misses + a failed read).
+  Cache of unknown calendars is purged during sync.
+- **Notas y deberes**: optional exams calendar (exams/controls go there), auto-uses calendars named
+  "deberes"/"examenes" once (changeable in Configurar), marks done in the event's own calendar, and
+  marks local mirrors whose Google event was deleted/moved as `gone` (kept, not shown).
+- Calendars named like "Cosas Completadas" are treated as done items (not counted as pending).
+- Notifications: a homework and its mirrored planner task notify once.
+
 ## 2.1.2 — 2026-11-29
 - Fix: the app did not open after 2.1 ("Cannot assign to read only property 'items'"): the cloud
   db returns frozen objects and migration 3 mutated one. The store now clones every cloud read

@@ -17,8 +17,28 @@ export const LOCAL_LAYER = { id: 'local', name: 'Este dispositivo', color: '#94a
 export function roleOf(name) {
   if (/smx|clase|classe|horari|school|institut|insti\b/i.test(name)) return 'clases';
   if (/festiu|festiv|holiday|vacances/i.test(name)) return 'festivos';
-  if (/^tasks$|tarea|tasca|deberes|deures|entreg|examen|exàmen/i.test(name)) return 'entregas';
+  if (/complet|hechas?\b|fetes?\b|done/i.test(name)) return 'completadas';
+  if (/exam|exàm|prova|control/i.test(name)) return 'examenes';
+  if (/^tasks$|tarea|tasca|deberes|deures|entreg/i.test(name)) return 'entregas';
   return 'personal';
+}
+// Same item coming from several sources (Google + homework mirror + planner task…) is shown once.
+export const normTitle = (t) => String(t || '').replace(/^[\s✅✔☑️✓]+/u, '').replace(/^examen:\s*/i, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const RANK = { google: 0, local: 1, homework: 2, exam: 3, task: 4, session: 5, milestone: 6 };
+export function dedupe(list) {
+  const best = new Map();
+  for (const e of list) { const k = dayKey(e.start) + '|' + normTitle(e.title); const b = best.get(k); if (!b || RANK[e.source] < RANK[b.source]) best.set(k, e); }
+  const seenG = new Map();
+  return list.filter((e) => {
+    const k = dayKey(e.start) + '|' + normTitle(e.title);
+    if (e.source !== 'google') return RANK[best.get(k).source] >= RANK[e.source]; // a better source has it
+    // exact copy of a Google event in another calendar (same title, start, end): keep one (prefer the ✅ one)
+    const gk = k + '|' + e.start + '|' + e.end;
+    const prev = seenG.get(gk);
+    if (!prev) { seenG.set(gk, e); return true; }
+    if (/^[✅✔]/u.test(e.title) && !/^[✅✔]/u.test(prev.title)) { prev._drop = true; seenG.set(gk, e); return true; }
+    return false;
+  }).filter((e) => !e._drop);
 }
 export const calMeta = () => { const m = store.meta('calendar', { hidden: {}, view: 'week', tz: 'Europe/Madrid' }); return { ...m, hidden: m.hidden || {}, cats: cats() }; };
 export const setCalMeta = (p) => store.setMeta('calendar', p);
@@ -97,7 +117,7 @@ export function toGoogleRRule(r) {
 // ---------- normalization ----------
 let LAY = null; // layers resolved once per events() call
 const mk = (o) => ({ allDay: false, type: 'evento', editable: { move: false, resize: false, del: false }, ...o, color: o.color || (LAY?.get(o.cat) || cat(o.cat)).color });
-const TYPE_OF_ROLE = { clases: 'clase', entregas: 'entrega', festivos: 'festivo' };
+const TYPE_OF_ROLE = { clases: 'clase', entregas: 'entrega', festivos: 'festivo', examenes: 'examen', completadas: 'hecho' };
 const atTime = (k, hhmm) => { const [h, m] = String(hhmm || '00:00').split(':').map(Number); const d = new Date(parseDayKey(k)); d.setHours(h || 0, m || 0, 0, 0); return d.getTime(); };
 const col = (k) => (store.kinds.has(k) && store.col(k).loaded ? store.col(k).all() : []);
 
@@ -116,7 +136,7 @@ export function events(from, to, { includeHidden = false } = {}) {
     googleIds.add(g.eventId);
     if (g.end < from || g.start >= to) continue;
     const writable = ['owner', 'writer'].includes(c.accessRole);
-    out.push(mk({ key: 'g:' + g.id, source: 'google', title: g.summary || '(sin título)', start: g.start, end: g.end, allDay: !!g.allDay, cat: c.key, type: /\bexamen|\bexam\b|prova\b/i.test(g.summary || '') ? 'examen' : TYPE_OF_ROLE[c.role || roleOf(c.name)] || 'evento', location: g.location, description: g.description, link: g.htmlLink, ref: { id: g.id }, calName: c.name, recurring: !!g.recurringEventId, attendees: g.attendees || 0, editable: { move: writable, resize: writable && !g.allDay, del: writable } }));
+    out.push(mk({ key: 'g:' + g.id, source: 'google', title: g.summary || '(sin título)', start: g.start, end: g.end, allDay: !!g.allDay, cat: c.key, type: /^[✅✔]/u.test(g.summary || '') ? 'hecho' : /\bexamen|\bexam\b|prova\b/i.test(g.summary || '') ? 'examen' : TYPE_OF_ROLE[c.role || roleOf(c.name)] || 'evento', location: g.location, description: g.description, link: g.htmlLink, ref: { id: g.id }, calName: c.name, recurring: !!g.recurringEventId, attendees: g.attendees || 0, editable: { move: writable, resize: writable && !g.allDay, del: writable } }));
   }
   // local events + weekly classes
   for (const e of col('events')) {
@@ -134,10 +154,12 @@ export function events(from, to, { includeHidden = false } = {}) {
       out.push(mk({ key: `l:${e.id}:${t}`, source: 'local', title: e.title, start: t, end: t + Math.max(0, (e.end || e.start + 3600000) - e.start), allDay: !!e.allDay, cat: L(null, e.cal), location: e.location, description: e.description, link: e.link, priority: e.priority, reminders: e.reminders, files: e.files, ref: { id: e.id, occ: t }, recurring: !!e.rrule, rrule: e.rrule, editable: { move: true, resize: !e.allDay, del: true } }));
     }
   }
+  // planner tasks mirrored from homework whose Google event was deleted/moved are not shown again
+  const goneHw = new Set(col('homework').filter((h) => h.status === 'gone' && h.eventId).map((h) => h.eventId));
   if (registry.enabled('planner')) {
-    for (const x of col('exams')) if (x.date >= from - DAY && x.date < to) out.push(mk({ key: 'x:' + x.id, source: 'exam', title: 'Examen: ' + x.title, start: startOfDay(x.date), end: startOfDay(x.date) + DAY, allDay: true, cat: L('entregas'), type: 'examen', ref: { id: x.id }, editable: { move: true, resize: false, del: false } }));
+    for (const x of col('exams')) if (x.date >= from - DAY && x.date < to) out.push(mk({ key: 'x:' + x.id, source: 'exam', title: 'Examen: ' + x.title, start: startOfDay(x.date), end: startOfDay(x.date) + DAY, allDay: true, cat: L('examenes'), type: 'examen', ref: { id: x.id }, editable: { move: true, resize: false, del: false } }));
     for (const t of col('tasks')) {
-      if (!t.due || t.status === 'done' || (t.eventId && googleIds.has(t.eventId))) continue;
+      if (!t.due || t.status === 'done' || (t.eventId && (googleIds.has(t.eventId) || goneHw.has(t.eventId)))) continue;
       if (t.due < from - DAY || t.due >= to) continue;
       out.push(mk({ key: 't:' + t.id, source: 'task', title: t.title, start: startOfDay(t.due), end: startOfDay(t.due) + DAY, allDay: true, cat: L('entregas'), type: t.kind === 'deliverable' || t.kind === 'project' ? 'entrega' : 'recordatorio', priority: t.priority, ref: { id: t.id }, editable: { move: true, resize: false, del: false } }));
     }
@@ -149,10 +171,10 @@ export function events(from, to, { includeHidden = false } = {}) {
     }
   }
   if (registry.enabled('school')) for (const h of col('homework')) {
-    if (h.status === 'done' || !h.date || (h.eventId && googleIds.has(h.eventId))) continue;
+    if (h.status !== 'pending' || !h.date || (h.eventId && googleIds.has(h.eventId))) continue;
     const st = h.start ? atTime(h.date, h.start) : parseDayKey(h.date);
     if (st < from - DAY || st >= to) continue;
-    out.push(mk({ key: 'h:' + h.id, source: 'homework', title: h.summary || h.title, start: st, end: h.start && h.end ? atTime(h.date, h.end) : st + DAY, allDay: !h.start, cat: L('entregas'), type: 'entrega', ref: { id: h.id } }));
+    out.push(mk({ key: 'h:' + h.id, source: 'homework', title: h.summary || h.title, start: st, end: h.start && h.end ? atTime(h.date, h.end) : st + DAY, allDay: !h.start, cat: L(/\bexamen|\bcontrol\b|\bprova\b/i.test(h.summary || h.title || '') ? 'examenes' : 'entregas'), type: /\bexamen|\bcontrol\b|\bprova\b/i.test(h.summary || h.title || '') ? 'examen' : 'entrega', ref: { id: h.id } }));
   }
   if (registry.enabled('projects')) for (const p of col('projects')) {
     if (p.status === 'archived') continue;
@@ -164,7 +186,7 @@ export function events(from, to, { includeHidden = false } = {}) {
     }
   }
   const now = Date.now();
-  const list = out.filter((e) => includeHidden || !isHidden(e.cat)).map((e) => ({ ...e, state: e.end <= now ? 'past' : e.start <= now ? 'now' : 'next' }));
+  const list = dedupe(out).filter((e) => includeHidden || !isHidden(e.cat)).map((e) => ({ ...e, state: e.end <= now ? 'past' : e.start <= now ? 'now' : 'next' }));
   list.sort((a, b) => a.start - b.start || (b.allDay ? 1 : 0) - (a.allDay ? 1 : 0));
   markConflicts(list);
   return list;

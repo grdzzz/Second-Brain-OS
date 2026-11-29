@@ -37,21 +37,34 @@ export function status() {
   return { state: 'ok', label: 'Sincronizado', lastSync: m.lastSync };
 }
 
-// (Re)read the calendar list: new Google calendars are added (visible), deleted ones removed
-// together with their cached events. Done on connect, on "Recargar calendarios" and
-// automatically every 10 minutes during sync.
+// (Re)read the calendar list. The connector's list_calendars is NOT stable (it sometimes
+// returns only a subset), so a calendar is never dropped just because one listing omits it:
+// new calendars are added (visible) at once; a missing one is kept and synced by id, and is
+// only removed (with its cache) after 3 consecutive listings without it AND a failed read.
 export async function refreshCalendars({ quiet = false } = {}) {
   const p = await call(S, 'list_calendars', {}, { read: true, cache: false });
   const m = meta();
-  const prev = new Map(m.calendars.map((c) => [c.id, c]));
-  const calendars = (p?.calendars || []).map((c) => {
-    const id = String(c.id), name = String(c.summary || id), old = prev.get(id);
-    return { id, key: calKey(id), name, timeZone: c.timeZone || '', selected: old ? old.selected : true, role: roleOf(name), color: old?.color || '', accessRole: old?.accessRole || '' };
-  });
   if (!p || !Array.isArray(p.calendars)) return m.calendars; // unknown shape: keep what we have
-  const ids = new Set(calendars.map((c) => c.id));
-  const added = calendars.filter((c) => !prev.has(c.id)), removed = m.calendars.filter((c) => !ids.has(c.id));
+  const prev = new Map(m.calendars.map((c) => [c.id, c]));
+  const listed = new Set();
+  const calendars = p.calendars.map((c) => {
+    const id = String(c.id), name = String(c.summary || id), old = prev.get(id);
+    listed.add(id);
+    return { id, key: calKey(id), name, timeZone: c.timeZone || '', selected: old ? old.selected : true, role: roleOf(name), color: old?.color || '', accessRole: old?.accessRole || '', missing: 0 };
+  });
+  const removed = [];
+  for (const old of m.calendars) {
+    if (listed.has(old.id)) continue;
+    const missing = (old.missing || 0) + 1;
+    if (missing >= 3) {
+      const alive = await call(S, 'list_events', { calendarId: old.id, startTime: wall(Date.now()), endTime: wall(Date.now() + DAY), pageSize: 1 }, { read: true, cache: false }).then(() => true, (e) => !/not.?found|404|tool_error/i.test(`${e?.code} ${e?.message}`));
+      if (!alive) { removed.push(old); continue; }
+    }
+    calendars.push({ ...old, missing });
+  }
   if (removed.length) { await store.load('gcal'); const keys = new Set(removed.map((c) => c.key)); for (const d of col().all()) if (keys.has(d.calKey)) col().remove(d.id); }
+  const ids = new Set(calendars.map((c) => c.id));
+  const added = calendars.filter((c) => !prev.has(c.id));
   const defaultCal = m.defaultCal && ids.has(m.defaultCal) ? m.defaultCal : (calendars.find((c) => /^tasks$/i.test(c.name)) || calendars.find((c) => c.role !== 'festivos') || calendars[0])?.id || '';
   setMeta({ calendars, defaultCal, calsAt: Date.now() });
   if (!quiet && prev.size) for (const c of added) bus.emit('notify', { key: 'gcal:new:' + c.id, cat: 'sync', app: 'calendar', title: 'Nuevo calendario de Google', body: `«${c.name}» se ha añadido al calendario.` });
@@ -98,6 +111,8 @@ export async function syncRange(from, to, { quiet = false } = {}) {
   if (Date.now() - (m.calsAt || 0) > 600000) { try { await refreshCalendars(); } catch { /* the event sync below reports connector errors */ } }
   let err = '';
   const cals = meta().calendars.filter((c) => c.selected);
+  const known = new Set(meta().calendars.map((c) => c.key));
+  for (const d of col().all()) if (!known.has(d.calKey)) col().remove(d.id); // cache of calendars that no longer exist
   const roles = {};
   for (const cal of cals) {
     try {

@@ -76,7 +76,9 @@ derives them from meta `gcal`; without Google a single `local` layer). Local ite
 `layerFor(role, preferred)`: classes → calendar whose name looks like a class calendar, exams/tasks/
 homework → the "Tasks"-like calendar, everything else → the default calendar (local events and
 projects can pick one: field `cal`). Semantics (widgets, notifications, conflicts) use `type`, never
-the layer. Meta `calendar` keeps `hidden` (per layer), `view`, `tz: 'Europe/Madrid'`. `moveEvent/deleteEvent` route the
+the layer. Meta `calendar` keeps `hidden` (per layer), `view`, `tz: 'Europe/Madrid'`.
+`dedupe()` runs on every read: one entry per day + normalized title across sources (Google wins),
+and exact copies of a Google event in two calendars are merged. `moveEvent/deleteEvent` route the
 change to the owning source (Google, local series/occurrence, exam, task…). Everything emits
 `calendar:change`; widgets, omnibox, notifications and the Calendar app all read through it.
 
@@ -85,7 +87,8 @@ Verified against the real connector (authorized test event created, listed, move
 `list_events` returns `{accessRole, events?, nextPageToken?}` (no `events` key when empty),
 writes return the full event, delete returns `{status:'cancelled'}`.
 - **Calendars**: `refreshCalendars()` re-reads `list_calendars` on connect, on demand and every
-  10 min during sync: new calendars are added (selected), deleted ones removed with their cache.
+  10 min during sync. The listing is NOT stable (sometimes a subset), so it is add-only: a calendar
+  is removed only after 3 consecutive missing listings and a failed `list_events` on it.
 - **Read**: `list_events` paged over [−21 d, +120 d] per selected calendar, on connect, on demand,
   on focus/visibility, and every N minutes (default 3) **only while the page is visible**.
   Navigating outside the window triggers a throttled `ensureRange`. Complete pages upsert by

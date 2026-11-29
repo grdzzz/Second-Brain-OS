@@ -100,6 +100,16 @@ try {
   await page.waitForSelector('text=No es una nota');
   ok('non-matching message explained, nothing written', (await calls('create_event')).length === 2);
 
+  // homework deleted/moved in Google → its local mirror is marked gone (not shown twice), no data deleted
+  const goneRes = await page.evaluate(async () => {
+    const { store } = await import('./app/core/store.js');
+    const d = new Date(); d.setDate(d.getDate() + 2); const k = d.toISOString().slice(0, 10);
+    const h = store.col('homework').put({ eventId: 'deleted-in-google', calendarId: 'tasks@example.test', summary: 'IPO - Borrado en Google', title: 'x', date: k, start: '09:00', status: 'pending' });
+    window.__sbos.wm.close('school'); await new Promise((r) => setTimeout(r, 200)); await window.__sbos.wm.open('school'); await new Promise((r) => setTimeout(r, 1200));
+    return store.col('homework').get(h.id)?.status;
+  });
+  ok('homework whose Google event disappeared is marked gone (kept, not shown)', goneRes === 'gone', goneRes);
+
   // chat with model + effort
   await openApp(page, 'chat');
   await page.waitForSelector('#ch-model');
