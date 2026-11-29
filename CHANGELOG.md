@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.1 — 2026-11-29
+- Boot never hangs silently: status text while opening data / saving the pre-update backup, a
+  15 s watchdog that shows captured errors, and "Abrir en modo seguro" (no window restore, no
+  background Google sync for that start). Errors while drawing the desktop are shown, not swallowed.
+
 ## 2.1.0 — 2026-11-29
 - **Calendar layers = your Google calendars.** The old categories (Clases, Estudios, Ciberseguridad,
   Empresa…) were removed; the layer bar shows only the Google calendars selected in Ajustes →

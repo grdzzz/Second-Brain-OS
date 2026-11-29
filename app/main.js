@@ -113,17 +113,28 @@ async function systemUpdateNotice() {
   bus.emit('notify', { key: 'sys:2.1.0', cat: 'sistema', app: 'calendar', title: 'Calendario: ahora las capas son tus calendarios de Google', body: 'Las categorías antiguas se han quitado (ningún evento se ha borrado) y los calendarios nuevos de Google se añaden solos. Hay una copia interna previa en Ajustes → Datos.', link: { app: 'calendar', params: { view: 'month' } } });
 }
 
+const SAFE = (() => { try { return localStorage.getItem('sb-safe') === '1'; } catch { return false; } })();
+const bootMsg = (t) => { const m = document.getElementById('boot-msg'); if (m) m.textContent = t; };
+function bootFail(e, stage) {
+  console.error(e);
+  const b = document.getElementById('boot');
+  if (!b) return;
+  b.innerHTML = `<div style="text-align:center;max-width:460px;padding:20px;line-height:1.5">No se pudo ${esc(stage)}.<br><small style="color:#ff9aa5">${esc(e?.message || e?.code || String(e))}</small><br><br><button onclick="location.reload()" class="btn btn-primary">Reintentar</button> <button onclick="try{localStorage.setItem('sb-safe','1')}catch(e){};location.reload()" class="btn">Abrir en modo seguro</button></div>`;
+}
 async function boot() {
   try {
+    bootMsg('Abriendo tus datos…');
+    store.onStatus = bootMsg;
     await store.init();
   } catch (e) {
-    console.error(e);
-    document.getElementById('boot').innerHTML = `<div style="text-align:center;max-width:420px;padding:20px">No se pudo abrir el almacenamiento.<br><small>${esc(e.message || e.code || e)}</small><br><br><button onclick="location.reload()" class="btn">Reintentar</button></div>`;
-    return;
+    return bootFail(e, 'abrir el almacenamiento');
   }
-  applyTheme();
-  shell();
-  wire();
+  try {
+    applyTheme();
+    shell();
+    wire();
+  } catch (e) { return bootFail(e, 'dibujar el escritorio'); }
+  try { localStorage.removeItem('sb-safe'); } catch {}
   document.getElementById('boot').remove();
   document.getElementById('app').hidden = false;
   perf.boot = Math.round(performance.now() - t0);
@@ -131,17 +142,18 @@ async function boot() {
   // Deep link opens only that app; otherwise restore the last session's windows (desktop only).
   const r = location.hash.slice(1);
   const linked = r && r !== 'home' ? appOf(r) : null;
-  (wm.getMode() === 'desktop' ? wm.restoreSession() : Promise.resolve()).catch(() => {}).then(() => { if (linked) wm.open(linked.id); });
+  (wm.getMode() === 'desktop' && !SAFE ? wm.restoreSession() : Promise.resolve()).catch(() => {}).then(() => { if (linked) wm.open(linked.id); });
   initAI().catch(() => {});
   const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1200));
   idle(() => {
     import('./shell/panels.js');
     notify.startNotifier();
     systemUpdateNotice().catch(() => {});
-    if (gcal.meta().connected) { gcal.syncNow({ quiet: true }).catch(() => {}); gcal.startAuto(); }
+    if (gcal.meta().connected && !SAFE) { gcal.syncNow({ quiet: true }).catch(() => {}); gcal.startAuto(); }
     // warm only the pinned apps' code (not their data)
     (store.meta('dock', { pinned: [] }).pinned || []).slice(0, 6).forEach((id, i) => setTimeout(() => registry.get(id) && registry.load(id).catch(() => {}), 400 + i * 150));
   }, { timeout: 3000 });
+  if (SAFE) toast('Modo seguro: no se han reabierto las ventanas ni sincronizado Google en este arranque.', 'info', 8000);
   window.__sbos = { wm, store, perf }; // test/debug hook (no secrets)
 }
 void prefs; void setPrefs;

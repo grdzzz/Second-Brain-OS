@@ -25,6 +25,18 @@ try { var d = document.documentElement, t = localStorage.getItem('sb-theme'), a 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Kalam:wght@400;700&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="app/styles.css">
 <link rel="stylesheet" href="app/os.css">
-<div id="boot"><div><b></b>Iniciando…</div></div>
+<div id="boot"><div style="text-align:center"><b></b><span id="boot-msg">Iniciando…</span></div></div>
 <div id="app" hidden></div>
+<script>
+// Boot watchdog: if the app has not started after 15 s, show WHY (captured errors) instead of an
+// endless "Iniciando…", with Retry and Safe mode (no window restore / no background sync).
+window.__bootErr = [];
+addEventListener('error', function (e) { var t = e.target; if (t && t.src) __bootErr.push('No se pudo cargar ' + t.src.split('/').slice(-2).join('/')); else if (e.message) __bootErr.push(e.message + (e.filename ? ' (' + e.filename.split('/').slice(-2).join('/') + ':' + e.lineno + ')' : '')); }, true);
+addEventListener('unhandledrejection', function (e) { var r = e.reason; __bootErr.push('Error: ' + ((r && (r.message || r.code)) || r)); });
+setTimeout(function () {
+  var b = document.getElementById('boot'); if (!b || !b.isConnected) return;
+  var msg = (document.getElementById('boot-msg') || {}).textContent || '';
+  b.innerHTML = '<div style="max-width:480px;padding:20px;text-align:center;line-height:1.5">La app está tardando más de lo normal en arrancar.<br><small>' + msg.replace(/</g, '&lt;') + '</small><pre style="white-space:pre-wrap;text-align:left;font-size:11px;color:#ff9aa5;max-height:200px;overflow:auto">' + __bootErr.join('\n').replace(/</g, '&lt;') + '</pre><button onclick="location.reload()" style="margin:4px;padding:8px 14px;border-radius:10px;border:0;background:#8ea2ff;color:#0b0e17;font-weight:600">Reintentar</button><button onclick="try{localStorage.setItem(\'sb-safe\',\'1\')}catch(e){};location.reload()" style="margin:4px;padding:8px 14px;border-radius:10px;border:1px solid #3a4160;background:transparent;color:#f1f4ff">Abrir en modo seguro</button></div>';
+}, 15000);
+</script>
 <script type="module" src="app/main.js"></script>

@@ -262,7 +262,11 @@ class Store {
   async _migrate() {
     const cur = this.meta('schema', { version: 0 }).version;
     if (cur === 0) { this.setMeta('schema', { version: SCHEMA_VERSION }); return; }
-    if (cur < SCHEMA_VERSION) await this.snapshot('pre-v' + SCHEMA_VERSION).catch((e) => console.warn('snapshot failed', e)); // safety copy BEFORE migrating
+    if (cur < SCHEMA_VERSION) { // safety copy BEFORE migrating
+      this.onStatus?.('Guardando una copia de seguridad antes de actualizar…');
+      await this.snapshot('pre-v' + SCHEMA_VERSION).catch((e) => console.warn('snapshot failed', e));
+      this.onStatus?.('Actualizando…');
+    }
     for (const m of this.migrations) {
       if (m.to > cur && m.to <= SCHEMA_VERSION) {
         await m.run(this);
