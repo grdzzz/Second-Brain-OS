@@ -24,15 +24,23 @@ export const OS_WIDGETS = [
     },
   },
   {
-    id: 'exam', title: 'Próximo examen', module: 'planner', deps: ['exams'],
+    // Exams from EVERY source through the CalendarProvider: Google calendars (e.g. "examenes"),
+    // exams written in Notas y deberes, and planner exams. Before, only planner exams were read.
+    id: 'exam', title: 'Próximo examen', deps: ['calendar:change', ...cal.KINDS],
     render() {
-      const x = col('exams').filter((e) => e.date >= startOfDay()).sort((a, b) => a.date - b.date)[0];
-      if (!x) return `<div class="wg-t"><span>Próximo examen</span></div>${none('Sin exámenes próximos.')}`;
-      const d = Math.round((startOfDay(x.date) - startOfDay()) / DAY);
+      const t0 = startOfDay();
+      const list = cal.events(t0, t0 + 120 * DAY, { includeHidden: true }).filter((e) => e.type === 'examen' && !/^[✅✔]/u.test(e.title) && e.end > Date.now());
+      const x = list[0];
+      if (!x) return `<div class="wg-t"><span>Próximo examen</span></div>${none('Sin exámenes en los próximos 4 meses.')}`;
+      const d = Math.round((startOfDay(x.start) - t0) / DAY);
       const p = Math.max(0.04, Math.min(1, 1 - d / 30));
       const C = 2 * Math.PI * 26;
-      return `<div style="display:flex;gap:12px;align-items:center;cursor:pointer" data-open="planner" data-view="plan"><div class="ring-s"><svg viewBox="0 0 62 62"><circle cx="31" cy="31" r="26" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="5"/><circle cx="31" cy="31" r="26" fill="none" stroke="var(--violet)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - p)}"/></svg><b>${d}<small>${d === 1 ? 'día' : 'días'}</small></b></div>
-        <div style="min-width:0"><div class="wg-t"><span>Próximo examen</span></div><div class="wg-big">${esc(x.title)}</div><div class="wg-sub">${esc(new Date(x.date).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }))}${x.topics?.length ? ` · ${x.topics.length} temas` : ''}</div></div></div>`;
+      const planner = x.source === 'exam' ? col('exams').find((e) => e.id === x.ref?.id) : null;
+      const when = new Date(x.start).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }) + (x.allDay ? '' : ' · ' + fmtTime(x.start));
+      const more = list.slice(1, 3);
+      return `<div style="display:flex;gap:12px;align-items:center;cursor:pointer" data-open="calendar" data-date="${x.start}"><div class="ring-s"><svg viewBox="0 0 62 62"><circle cx="31" cy="31" r="26" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="5"/><circle cx="31" cy="31" r="26" fill="none" stroke="var(--violet)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - p)}"/></svg><b>${d === 0 ? 'HOY' : d}<small>${d === 0 ? '' : d === 1 ? 'día' : 'días'}</small></b></div>
+        <div style="min-width:0"><div class="wg-t"><span>Próximo examen</span></div><div class="wg-big">${esc(x.title.replace(/^examen:\s*/i, ''))}</div><div class="wg-sub">${esc(when)}${planner?.topics?.length ? ` · ${planner.topics.length} temas` : ''}</div></div></div>
+        ${more.length ? `<div style="margin-top:8px">${more.map((e) => row(`<span class="grow">${esc(e.title.replace(/^examen:\s*/i, ''))}</span><span class="s">${fmtDue(e.start)}</span>`, `data-open="calendar" data-date="${e.start}"`)).join('')}</div>` : ''}`;
     },
   },
   {

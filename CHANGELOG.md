@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.3.1 — 2026-11-30
+- Fix: "Próximo examen" widget only read Planner exams, so exams in Google calendars (e.g.
+  "examenes") or written in Notas y deberes never appeared. It now reads every source through the
+  CalendarProvider (type `examen`, ✅ excluded), shows the countdown ring (HOY on the day) plus the
+  next two exams, and opens the calendar on that day.
+
 ## 2.3.0 — 2026-11-29
 - **Finanzas: sueldos y pagos recurrentes** (new kind `recurring`). Monthly, weekly, every 2 weeks,
   quarterly or yearly; optional end date; pause/resume. Mode "automático" writes the real movement
