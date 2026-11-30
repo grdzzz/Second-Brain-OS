@@ -32,7 +32,7 @@ try {
   await page.waitForSelector('#clk');
   await page.waitForTimeout(600);
   const mig = await ev(async () => { const { store } = await import('./app/core/store.js'); await store.load('notes'); const b = store.meta('backups', { list: [] }).list; const snap = b.length ? await store.readSnapshot(b[0].id) : null; return { schema: store.meta('schema').version, backups: b.length, snapHasNote: !!snap?.kinds?.notes?.some((n) => n.title === 'Nota antigua v1'), note: store.col('notes').all().some((n) => n.title === 'Nota antigua v1'), theme: document.documentElement.dataset.sbTheme, folders: store.meta('desktop').items.filter((x) => x.type === 'folder').map((x) => x.id), projectsInPersonal: store.meta('desktop').items.find((x) => x.id === 'f_personal').items.some((x) => x.app === 'projects'), oldCats: !!store.meta('calendar').cats, hidden: Object.keys(store.meta('calendar').hidden || {}).length }; });
-  ok('migration v1→v3 with automatic snapshot first', mig.schema === 3 && mig.backups >= 1 && mig.snapHasNote && mig.note, JSON.stringify(mig));
+  ok('migration v1→v4 with automatic snapshot first', mig.schema === 4 && mig.backups >= 1 && mig.snapHasNote && mig.note, JSON.stringify(mig));
   ok('dark mode forced (old "system" theme)', mig.theme === 'dark');
   ok('Ciberseguridad/Empresa folders removed, Proyectos kept in Personal', !mig.folders.includes('f_ciber') && !mig.folders.includes('f_empresa') && mig.projectsInPersonal, JSON.stringify(mig.folders));
   ok('old calendar categories deleted', !mig.oldCats && mig.hidden === 0);
@@ -230,6 +230,22 @@ try {
   });
   ok('recurring salary: back-fill once, idempotent, month-end clamp, next income', rec.n1 === 3 && rec.n2 === 0 && rec.m31 === '2027-01-31,2027-02-28,2027-03-31,2027-04-30' && rec.inc, JSON.stringify(rec));
 
+  // ---- 7c. subjects from the grade book, grade maths (real sheet layout), weekly backup
+  const sb = await ev(async () => { const { store } = await import('./app/core/store.js'); const su = await import('./app/core/subjects.js'); store.setMeta('school', { tabs: ['Hardware', 'S.O.', 'Xarxes', 'Programació', 'Inglés'] }); const n1 = su.seedFromSchool(), n2 = su.seedFromSchool(); return { n1, n2, names: su.subjects().map((x) => x.name).join('|') }; });
+  ok('subjects created from the grade book once (no duplicates)', sb.n1 === 5 && sb.n2 === 0 && /Programació/.test(sb.names), JSON.stringify(sb));
+  const gm = await ev(async () => {
+    const g = await import('./app/modules/grades.js');
+    // rows A4:… of the real "Programació" tab
+    const rows = [['RA1', '', '', '', 'RA2', '', '', '', 'RA3'], ['Nota del RA', '9,00', '', '', 'Nota del RA', '8,37', '', '', 'Nota del RA'], ['Peso de este RA', '20,0%', '', '', 'Peso de este RA', '20,0%', '', '', 'Peso de este RA', '60,0%'], ['✔'], ['Actividad', 'Nota (0-10)', 'Peso (%)', '', 'Actividad', 'Nota (0-10)', 'Peso (%)', '', 'Actividad', 'Nota (0-10)', 'Peso (%)'],
+      ['Lliurament Pt1.1', '9,5', '20,%', '', 'Lliurament Pt2.1', '8,0', '13,3%', '', 'Actividad 1', '', '10,%'], ['Examen HTML', '9,5', '30,%', '', 'Lliurament Pt2.2', '2,0', '13,3%', '', 'Actividad 2', '', '10,%']];
+    const ras = g.parseTab(rows);
+    const n = g.needed(ras.map((r) => ({ name: r.name, grade: r.grade, weight: r.weight })), 5);
+    return { ras: ras.map((r) => `${r.name}:${r.grade}:${r.weight}:${r.acts.length}`).join(','), need: Math.round(n.value * 100) / 100, safe: g.needed([{ grade: 9, weight: 50 }, { grade: null, weight: 50 }], 5).value };
+  });
+  ok('grade book parsed + "needed to pass" maths', gm.ras === 'RA1:9:20:2,RA2:8.37:20:2,RA3:null:60:0' && gm.need === 2.54 && gm.safe === 1, JSON.stringify(gm));
+  const wb = await ev(async () => { const { store } = await import('./app/core/store.js'); const a = await store.weeklyBackup(); const b = await store.weeklyBackup(); return { a: !!a, b, last: store.lastWeekly()?.label || '' }; });
+  ok('weekly backup: one per week, kept apart from pre-update copies', wb.a && wb.b === null && /^semanal-/.test(wb.last), JSON.stringify(wb));
+
   // ---- 8. notifications
   await ev(async () => (await import('./app/core/notify.js')).scan());
   await page.waitForTimeout(300);
@@ -240,6 +256,26 @@ try {
   await page.click('[data-nc=readall]');
   ok('mark all read clears badge', (await page.locator('.tray [data-sys=notifs] .badge-n').count()) === 0);
   await page.keyboard.press('Escape');
+
+  // ---- 8b. focus mode: Pomodoro → DND + widgets hidden + today's calendar beside; session logged
+  await ev(() => window.__sbos.wm.closeAll());
+  const fm = await ev(async () => {
+    const { timer } = await import('./app/core/timer.js'); const notify = await import('./app/core/notify.js'); const { store } = await import('./app/core/store.js');
+    const su = await import('./app/core/subjects.js'); const prog = su.subjects().find((x) => x.name === 'Programació');
+    notify.setPrefs({ dnd: false });
+    timer.start({ mode: 'pomodoro', phase: 'work', label: 'Ejercicios', subjectId: prog.id });
+    await new Promise((r) => setTimeout(r, 1500));
+    const during = { focus: document.documentElement.dataset.focus, dnd: notify.prefs().dnd, widgets: getComputedStyle(document.querySelector('.desk-widgets')).display, cal: window.__sbos.wm.isOpen('calendar'), focusWin: window.__sbos.wm.isOpen('focus') };
+    store.setMeta('timer', { elapsedBefore: 25 * 60000 }); // pretend 25 minutes went by
+    timer.stop(true);
+    await new Promise((r) => setTimeout(r, 600));
+    await store.load('sessions');
+    const sess = store.col('sessions').all().find((x) => x.source === 'focus');
+    return { during, after: { focus: document.documentElement.dataset.focus || '', dnd: notify.prefs().dnd }, sess: sess ? `${sess.title}|${sess.minutes}|${sess.status}` : '' };
+  });
+  ok('focus mode on Pomodoro: DND, widgets hidden, calendar beside', fm.during.focus === '1' && fm.during.dnd && fm.during.widgets === 'none' && fm.during.cal && fm.during.focusWin, JSON.stringify(fm.during));
+  ok('focus mode off after: DND restored, Pomodoro logged as study session', !fm.after.focus && fm.after.dnd === false && /^🍅 Programació · Ejercicios\|25\|done$/.test(fm.sess), JSON.stringify(fm));
+  await ev(() => window.__sbos.wm.closeAll());
 
   // ---- 9. control center: theme, effects profile, transparency
   await page.click('.tray [data-sys=cc]');

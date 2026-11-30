@@ -378,3 +378,9 @@ html[data-fx=perf] .modal,html[data-fx=perf] .menu,html[data-fx=perf] .toast,htm
   .m-c .chipev .ct,.m-c .chipev.tm::before{display:none}
   .ag-day{grid-template-columns:62px minmax(0,1fr)}
 }
+
+/* focus mode (shell/focusmode.js): quiet desktop while a Pomodoro work phase runs */
+html[data-focus="1"] .desk-widgets{display:none!important}
+html[data-focus="1"] .desk{--side:var(--icons-w)}
+html[data-focus="1"] .badge-n{display:none}
+html[data-focus="1"] .tray [data-sys=focus]{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--text)}

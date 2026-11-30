@@ -11,7 +11,7 @@
 
 import { uid, now, bus, sleep } from './util.js';
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 const PAGE = 500;
 const TEXT_CHUNK = 60000; // chars per text chunk (<= ~180 KB even with multibyte chars)
 const MAX_DOC_BYTES = 250000;
@@ -297,11 +297,22 @@ class Store {
     const id = 'bk_' + label.replace(/[^A-Za-z0-9_-]/g, '') + '_' + Date.now().toString(36);
     const json = JSON.stringify(data);
     await this.setText(id, json);
-    const list = [...(this.meta('backups', { list: [] }).list || []), { id, label, at: Date.now(), size: json.length, schema: data.schema }];
-    for (const old of list.slice(0, -3)) await this.delText(old.id).catch(() => {});
-    this.setMeta('backups', { list: list.slice(-3) });
+    const all = [...(this.meta('backups', { list: [] }).list || []), { id, label, at: Date.now(), size: json.length, schema: data.schema }];
+    // retention: last 4 weekly copies + last 3 pre-update copies (separately, so one never evicts the other)
+    const weekly = all.filter((b) => /^semanal/.test(b.label)), other = all.filter((b) => !/^semanal/.test(b.label));
+    const keep = [...weekly.slice(-4), ...other.slice(-3)];
+    for (const old of all.filter((b) => !keep.includes(b))) await this.delText(old.id).catch(() => {});
+    this.setMeta('backups', { list: keep.sort((a, b) => a.at - b.at) });
     await this.flush();
     return id;
+  }
+  // weekly automatic copy (called at idle after boot): at most one every 7 days
+  lastWeekly() { return (this.meta('backups', { list: [] }).list || []).filter((b) => /^semanal/.test(b.label)).pop() || null; }
+  async weeklyBackup({ force = false } = {}) {
+    const last = this.lastWeekly();
+    if (!force && last && Date.now() - last.at < 7 * 86400000) return null;
+    const d = new Date();
+    return this.snapshot(`semanal-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`);
   }
   async readSnapshot(id) { const t = await this.getText(id); return t ? JSON.parse(t) : null; }
   validateBackup(data) {

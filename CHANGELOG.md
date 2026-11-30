@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.4.0 — 2026-11-30
+- **Calificaciones** (new app + "Mis notas" widget): reads the real grade book configured in Notas y
+  deberes (Google Sheets, read-only, no AI): Resumen + one read per subject tab, on open (if the copy
+  is > 6 h old) or «Actualizar». Per subject: final grade, RA bars with weights, and locally computed
+  "para el 5 te basta un X de media en lo que queda" (weighted, same rule as the sheet); per RA the
+  activities and what is needed in the named pending ones (template rows «Actividad N» without a
+  grade are ignored). The exam widget adds "llevas un X en <asignatura>".
+- **Subjects created automatically** from the grade book tabs (migration 4, never duplicated); the
+  Pomodoro shows them as one-tap chips and preselects the subject of the next exam (≤ 10 days).
+- **Focus mode**: starting a Pomodoro silences notifications (DND, restored after), hides the widget
+  panel and badges, and opens Concentración + today's calendar side by side (desktop). Each Pomodoro
+  is logged as a study session ("🍅 Asignatura · tarea") that appears in the calendar. All three
+  behaviours can be switched off in Concentración → Ajustes.
+- **Weekly automatic backup** inside the artifact (≤ 1 per 7 days, last 4 kept, separate from the
+  pre-update copies), with «Hacer copia ahora», download and restore in Ajustes → Datos.
+
 ## 2.3.1 — 2026-11-30
 - Fix: "Próximo examen" widget only read Planner exams, so exams in Google calendars (e.g.
   "examenes") or written in Notas y deberes never appeared. It now reads every source through the

@@ -25,6 +25,7 @@ app/shell/         the desktop OS (owns the page)
   wm.js            window manager: open/close/min/max/snap/split, z-order, geometry in meta 'windows'
   dock.js          dock (pinned + open apps, launcher) and tray (timer, Claude, Google, bell, clock)
   panels.js        launcher, control center, notification center, Ctrl+K palette
+  focusmode.js     Pomodoro work phase → DND, hidden widgets, Concentración + today's calendar split
   omnibox.js       universal search: local intents (open, agenda, create event, exams, conflicts) → Claude fallback
   apps.js          app categories/colors, Claude specialists (profiles + allowed tools), default desktop
 app/widgets.js     desktop widgets (real data; each refreshes on its own deps)
@@ -124,7 +125,8 @@ writes return the full event, delete returns `{status:'cancelled'}`.
   are not synced); their extracted text is synced. Documented limitation.
 - **Schema**: `SCHEMA_VERSION` (2) + `store.addMigration(to, fn)`; runs on boot and after importing an
   older backup. Before migrating, `store.snapshot('pre-vN')` saves a full JSON export as chunked
-  text (last 3 kept, listed in Ajustes → Copias internas, downloadable/restorable). Migration 2
+  text (last 3 kept, listed in Ajustes → Copias internas, downloadable/restorable). A weekly copy
+  (`store.weeklyBackup()`, at idle, ≤ 1 per 7 days, last 4 kept separately) uses the same mechanism. Migration 2
   (Liquid Glass): theme `system` → `dark`, records `osVersion`; no data is rewritten. Migration 3:
   drops the old calendar categories and the Ciberseguridad/Empresa desktop folders (apps rescued). Export/import = full JSON (`app: 'second-brain-os'`), merge or replace.
 - Limits respected: 256 KiB per document (refused above 250 KB with a toast), 25 000 docs per

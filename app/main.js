@@ -47,6 +47,10 @@ store.addMigration(3, async (s) => {
   }
 });
 
+// 2.4: create the subjects from the grade book tabs (Hardware, S.O., Xarxes…) so the Pomodoro,
+// flashcards, exams… offer them without typing. Existing subjects are never duplicated.
+store.addMigration(4, async (s) => { (await import('./core/subjects.js')).seedFromSchool(s); });
+
 // ---------- navigation API used by every module ----------
 const appOf = (route) => registry.byRoute(route) || registry.get(route);
 export function navigate(route, params = null) { const m = appOf(route); if (m) wm.open(m.id, params); }
@@ -144,12 +148,14 @@ async function boot() {
   const r = location.hash.slice(1);
   const linked = r && r !== 'home' ? appOf(r) : null;
   (wm.getMode() === 'desktop' && !SAFE ? wm.restoreSession() : Promise.resolve()).catch(() => {}).then(() => { if (linked) wm.open(linked.id); });
+  import('./shell/focusmode.js').then((f) => f.initFocusMode()).catch(() => {});
   initAI().catch(() => {});
   const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1200));
   idle(() => {
     import('./shell/panels.js');
     notify.startNotifier();
     systemUpdateNotice().catch(() => {});
+    setTimeout(() => store.weeklyBackup().catch((e) => console.warn('weekly backup', e)), 15000); // local, no AI, ≤ 1 per week
     if (gcal.meta().connected && !SAFE) { gcal.syncNow({ quiet: true }).catch(() => {}); gcal.startAuto(); }
     // warm only the pinned apps' code (not their data)
     (store.meta('dock', { pinned: [] }).pinned || []).slice(0, 6).forEach((id, i) => setTimeout(() => registry.get(id) && registry.load(id).catch(() => {}), 400 + i * 150));

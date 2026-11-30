@@ -65,7 +65,7 @@ export function toggleLauncher() {
 export function toggleControl() {
   const html = () => {
     const p = prefs(), a = appearance(), ai = aiStatus(), g = gcal.status(), np = notify.prefs(), tm = timer.get();
-    const focusOn = !!np.dnd && tm.running;
+    const focusOn = tm.running && document.documentElement.dataset.focus === '1';
     return `<h3>Centro de control</h3><div class="cc-grid">
       <button class="cc-tile glass-card ${p.theme !== 'light' ? 'on' : ''}" data-cc="theme">${icon(p.theme === 'light' ? 'sun' : 'moon')}<b>${p.theme === 'light' ? 'Modo claro' : 'Modo oscuro'}</b><span class="muted small">Toca para cambiar</span></button>
       <button class="cc-tile glass-card ${focusOn ? 'on' : ''}" data-cc="focus">${icon('timer')}<b>Concentración</b><span class="muted small">${focusOn ? 'Pomodoro + silencio' : 'Pomodoro y silencia avisos'}</span></button>
@@ -93,9 +93,9 @@ export function toggleControl() {
       if (c === 'dnd') notify.setPrefs({ dnd: !notify.prefs().dnd });
       if (c === 'perf') setAppearance(appearance().fx === 'perf' ? { fx: 'balanced', blur: FX.balanced.blur, motion: 'normal' } : { fx: 'perf', motion: 'reduced' });
       if (c === 'focus') {
-        const on_ = !!notify.prefs().dnd && timer.get().running;
-        if (on_) { timer.stop(true); notify.setPrefs({ dnd: false }); toast('Modo concentración desactivado'); }
-        else { notify.setPrefs({ dnd: true }); if (registry.enabled('focus') && !timer.get().running) timer.start({ mode: 'pomodoro', phase: 'work' }); toast('Modo concentración: avisos silenciados', 'ok'); }
+        // focus mode itself (DND, hidden widgets, calendar beside) is driven by the timer: shell/focusmode.js
+        if (timer.get().running) { timer.stop(true); toast('Modo concentración desactivado'); }
+        else if (registry.enabled('focus')) { timer.start({ mode: 'pomodoro', phase: 'work' }); toast('Modo concentración: avisos silenciados', 'ok'); }
       }
       if (c === 'settings') { close(); wm.open('settings'); return; }
       redraw();

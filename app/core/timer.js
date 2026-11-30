@@ -2,7 +2,7 @@
 // running while you navigate; state is timestamp-based so it survives reloads.
 import { store } from './store.js';
 import { registry } from './registry.js';
-import { bus, uid } from './util.js';
+import { bus, uid, dayKey } from './util.js';
 import * as xp from './xp.js';
 
 const T = () => store.meta('timer', { running: false });
@@ -12,7 +12,7 @@ export const timer = {
   start({ mode = 'pomodoro', phase = 'work', minutes, label = '', subjectId = null } = {}) {
     const s = registry.settings('focus');
     const mins = minutes ?? (phase === 'work' ? s.work : phase === 'short' ? s.short : s.long);
-    store.setMeta('timer', { running: true, paused: false, mode, phase, label, subjectId, startedAt: Date.now(), durationMs: mode === 'stopwatch' ? 0 : mins * 60000, elapsedBefore: 0, cycle: T().cycle || 0 });
+    store.setMeta('timer', { running: true, paused: false, mode, phase, label, subjectId, startedAt: Date.now(), firstStart: Date.now(), durationMs: mode === 'stopwatch' ? 0 : mins * 60000, elapsedBefore: 0, cycle: T().cycle || 0 });
     bus.emit('timer');
   },
   elapsed(t = T()) { return (t.elapsedBefore || 0) + (t.running && !t.paused ? Date.now() - t.startedAt : 0); },
@@ -30,6 +30,12 @@ export const timer = {
   log(t, ms) {
     const minutes = Math.round(ms / 60000);
     store.col('focus').put({ id: uid('f'), at: Date.now(), minutes, mode: t.mode, label: t.label || '', subjectId: t.subjectId || null });
+    // the session also appears in the calendar (Planificador → sesión de estudio hecha)
+    if (registry.enabled('planner') && registry.settings('focus').logSessions !== false && store.kinds.has('sessions')) {
+      const st = new Date(t.firstStart || t.startedAt || Date.now() - minutes * 60000);
+      const subj = t.subjectId ? store.col('subjects').get(t.subjectId)?.name : '';
+      store.load('sessions').then(() => store.col('sessions').put({ id: uid('sf'), date: dayKey(st.getTime()), start: `${String(st.getHours()).padStart(2, '0')}:${String(st.getMinutes()).padStart(2, '0')}`, minutes, title: `🍅 ${subj || t.label || 'Concentración'}${subj && t.label ? ' · ' + t.label : ''}`, subjectId: t.subjectId || null, kind: 'focus', status: 'done', source: 'focus' })).catch(() => {});
+    }
     xp.event('focusMin', minutes);
   },
   tick() {

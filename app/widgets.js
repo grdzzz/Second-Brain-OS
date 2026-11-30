@@ -12,6 +12,9 @@ import * as xp from './core/xp.js';
 const none = (t) => `<div class="wg-sub">${esc(t)}</div>`;
 const row = (inner, attrs = '') => `<div class="mini-row" ${attrs}>${inner}</div>`;
 const col = (k) => (store.kinds.has(k) && store.col(k).loaded ? store.col(k).all() : []);
+const nk = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+// "llevas 8,69" for the exam's subject when the grade book has been read (Calificaciones)
+const gradeOf = (title) => { const g = store.meta('gradesCache', { subjects: [] }); const t = nk(title); const s = (g.subjects || []).find((x) => x.final != null && t.includes(nk(x.name))); return s ? ` · llevas un ${s.final.toLocaleString('es-ES', { maximumFractionDigits: 2 })} en ${esc(s.name)}` : ''; };
 const until = (t) => { const m = Math.round((t - Date.now()) / 60000); return m < 60 ? `en ${Math.max(0, m)} min` : m < 1440 ? `en ${Math.floor(m / 60)} h ${m % 60 ? (m % 60) + ' min' : ''}` : fmtDue(t); };
 
 export const OS_WIDGETS = [
@@ -26,7 +29,7 @@ export const OS_WIDGETS = [
   {
     // Exams from EVERY source through the CalendarProvider: Google calendars (e.g. "examenes"),
     // exams written in Notas y deberes, and planner exams. Before, only planner exams were read.
-    id: 'exam', title: 'Próximo examen', deps: ['calendar:change', ...cal.KINDS],
+    id: 'exam', title: 'Próximo examen', deps: ['calendar:change', 'grades:change', ...cal.KINDS],
     render() {
       const t0 = startOfDay();
       const list = cal.events(t0, t0 + 120 * DAY, { includeHidden: true }).filter((e) => e.type === 'examen' && !/^[✅✔]/u.test(e.title) && e.end > Date.now());
@@ -39,8 +42,19 @@ export const OS_WIDGETS = [
       const when = new Date(x.start).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }) + (x.allDay ? '' : ' · ' + fmtTime(x.start));
       const more = list.slice(1, 3);
       return `<div style="display:flex;gap:12px;align-items:center;cursor:pointer" data-open="calendar" data-date="${x.start}"><div class="ring-s"><svg viewBox="0 0 62 62"><circle cx="31" cy="31" r="26" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="5"/><circle cx="31" cy="31" r="26" fill="none" stroke="var(--violet)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - p)}"/></svg><b>${d === 0 ? 'HOY' : d}<small>${d === 0 ? '' : d === 1 ? 'día' : 'días'}</small></b></div>
-        <div style="min-width:0"><div class="wg-t"><span>Próximo examen</span></div><div class="wg-big">${esc(x.title.replace(/^examen:\s*/i, ''))}</div><div class="wg-sub">${esc(when)}${planner?.topics?.length ? ` · ${planner.topics.length} temas` : ''}</div></div></div>
+        <div style="min-width:0"><div class="wg-t"><span>Próximo examen</span></div><div class="wg-big">${esc(x.title.replace(/^examen:\s*/i, ''))}</div><div class="wg-sub">${esc(when)}${planner?.topics?.length ? ` · ${planner.topics.length} temas` : ''}${gradeOf(x.title)}</div></div></div>
         ${more.length ? `<div style="margin-top:8px">${more.map((e) => row(`<span class="grow">${esc(e.title.replace(/^examen:\s*/i, ''))}</span><span class="s">${fmtDue(e.start)}</span>`, `data-open="calendar" data-date="${e.start}"`)).join('')}</div>` : ''}`;
+    },
+  },
+  {
+    id: 'grades', title: 'Mis notas', module: 'grades', deps: ['grades:change', 'subjects'],
+    render() {
+      const g = store.meta('gradesCache', { at: 0, subjects: [], min: 5 });
+      const list = (g.subjects || []).filter((x) => x.final != null);
+      if (!list.length) return `<div data-open="grades" style="cursor:pointer"><div class="wg-t"><span>Mis notas</span></div>${none(g.at ? 'Tu hoja aún no tiene notas.' : 'Abre Calificaciones para leer tu hoja de notas.')}</div>`;
+      const f = (n) => n.toLocaleString('es-ES', { maximumFractionDigits: 2 });
+      const low = list.slice().sort((a, b) => a.final - b.final).slice(0, 3);
+      return `<div data-open="grades" style="cursor:pointer"><div class="wg-t"><span>Mis notas</span><span>${list.filter((x) => x.final >= g.min).length}/${list.length} aprobando</span></div><div class="wg-big num">${g.avg != null ? f(g.avg) : '—'} <small class="dim" style="font-size:12px;font-weight:500">media</small></div>${low.map((x) => row(`<span class="grow">${esc(x.name)}</span><b class="num" style="color:${x.final >= g.min ? 'var(--ok)' : 'var(--danger)'}">${f(x.final)}</b>`)).join('')}</div>`;
     },
   },
   {
@@ -114,7 +128,7 @@ export const OS_WIDGETS = [
     },
   },
 ];
-export const DEFAULT_OS_WIDGETS = ['next', 'exam', 'today', 'due', 'urgent', 'notifs', 'projects', 'finance', 'quicknote', 'recent'];
+export const DEFAULT_OS_WIDGETS = ['next', 'exam', 'grades', 'today', 'due', 'urgent', 'notifs', 'projects', 'finance', 'quicknote', 'recent'];
 export const usableWidget = (w) => !w.module || registry.enabled(w.module);
 export const widgetKinds = () => [...new Set(OS_WIDGETS.flatMap((w) => w.deps).filter((d) => store.kinds.has(d)))];
 void dayKey;

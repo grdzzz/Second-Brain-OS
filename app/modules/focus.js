@@ -37,6 +37,7 @@ function timerCard() {
     ${running ? '' : `<div class="seg"><button class="${st.mode === 'pomodoro' && st.phase === 'work' ? 'on' : ''}" data-ph="work">Pomodoro</button><button class="${st.mode === 'pomodoro' && st.phase === 'short' ? 'on' : ''}" data-ph="short">Descanso</button><button class="${st.mode === 'pomodoro' && st.phase === 'long' ? 'on' : ''}" data-ph="long">Largo</button><button class="${st.mode === 'stopwatch' ? 'on' : ''}" data-ph="stopwatch">Cronómetro</button></div>`}
     <div id="f-ring" style="width:100%">${ring()}</div>
     ${running ? `<div class="small muted">${esc(t.label || '')} ${t.subjectId ? subjectChip(t.subjectId) : ''}</div>` : `<div style="display:flex;gap:8px;width:100%;max-width:420px"><input class="input" id="f-label" placeholder="¿En qué vas a trabajar?" value="${esc(st.label)}"><select class="input" id="f-subj" style="max-width:160px">${subjectPairs('Asignatura').map(([v, l]) => `<option value="${esc(v)}" ${st.subjectId === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`}
+    ${running ? '' : subjects().length ? `<div class="subj-chips" style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:520px">${subjects().map((x) => `<button class="chip ${st.subjectId === x.id ? 'accent' : ''}" data-subj="${x.id}" style="cursor:pointer;padding:5px 10px"><i class="swatch" style="background:${esc(x.color)}"></i>${esc(x.name)}</button>`).join('')}</div>` : `<button class="btn btn-sm" data-a="seed">${icon('graduation', 13)}Crear mis asignaturas desde mi hoja de notas</button>`}
     <div style="display:flex;gap:8px">${running ? `${t.paused ? `<button class="btn btn-primary btn-lg" data-a="resume">${icon('play', 15)}Reanudar</button>` : `<button class="btn btn-lg" data-a="pause">${icon('pause', 15)}Pausa</button>`}<button class="btn btn-lg" data-a="stop">${icon('stop', 15)}Terminar</button>` : `<button class="btn btn-primary btn-lg" data-a="start">${icon('play', 15)}Empezar</button>`}</div>
     ${!running && t.cycle ? `<div class="small dim">Pomodoros completados en esta tanda: ${t.cycle}</div>` : ''}
   </div>`;
@@ -100,6 +101,14 @@ function tickUpdate() {
   if (r) r.innerHTML = ring();
 }
 
+// preselect the subject of the next exam (≤ 10 days) — one tap less before a Pomodoro
+async function nextExamSubject() {
+  const cal = await import('../core/calendar.js'); await cal.ensureLoaded();
+  const k = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const ex = cal.events(startOfDay(), startOfDay() + 10 * DAY, { includeHidden: true }).find((e) => e.type === 'examen' && !/^[✅✔]/u.test(e.title));
+  return ex ? subjects().find((x) => k(ex.title).includes(k(x.name)))?.id || '' : '';
+}
+
 function wire() {
   offs.push(bus.on('timer:tick', tickUpdate), bus.on('timer', () => el.isConnected && render()), bus.on('timer:done', ({ phase, cycle }) => {
     if (!el.isConnected) return;
@@ -110,10 +119,12 @@ function wire() {
   on(el, 'click', '[data-ph]', (e, b) => { const p = b.dataset.ph; if (p === 'stopwatch') st.mode = 'stopwatch'; else { st.mode = 'pomodoro'; st.phase = p; } render(); });
   on(el, 'input', '#f-label', (e, i) => { st.label = i.value; });
   on(el, 'change', '#f-subj', (e, s) => { st.subjectId = s.value; });
+  on(el, 'click', '[data-subj]', (e, b) => { st.subjectId = st.subjectId === b.dataset.subj ? '' : b.dataset.subj; render(); });
   on(el, 'change', '[data-goal]', (e, c) => { const g = store.meta('focusGoals', { list: [] }).list; store.setMeta('focusGoals', { list: g.map((x) => (x.id === c.dataset.goal ? { ...x, done: c.checked } : x)) }); render(); });
   on(el, 'click', '[data-del-goal]', (e, b) => { const g = store.meta('focusGoals', { list: [] }).list; store.setMeta('focusGoals', { list: g.filter((x) => x.id !== b.dataset.delGoal) }); render(); });
   on(el, 'click', '[data-a]', async (e, b) => {
     const a = b.dataset.a;
+    if (a === 'seed') { const { seedFromSchool } = await import('../core/subjects.js'); const n = seedFromSchool(); toast(n ? `${n} asignaturas creadas` : 'Configura antes tu hoja de notas en «Notas y deberes».', n ? 'ok' : 'info'); render(); return; }
     if (a === 'start') timer.start({ mode: st.mode, phase: st.phase, label: st.label, subjectId: st.subjectId || null });
     if (a === 'pause') timer.pause();
     if (a === 'resume') timer.resume();
@@ -131,6 +142,7 @@ export default {
   async mount(root, c) {
     el = root; ctx = c;
     await store.load(['cards', 'quizzes'].filter((k) => store.kinds.has(k) && registry.enabled(k === 'cards' ? 'flashcards' : 'exams'))).catch(() => {});
+    if (!st.subjectId && !st.pre) { st.pre = true; st.subjectId = await nextExamSubject().catch(() => '') || ''; }
     wire(); this.onParams(c.params || {});
   },
   onParams(p) {

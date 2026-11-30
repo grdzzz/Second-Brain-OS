@@ -62,7 +62,7 @@ Artifact URL: https://claude.ai/artifact/VaKWpbFTzkMfSsPKURhw1F (republish to th
 
 ## Map
 - `app/main.js` boot, migrations, navigate→window, shortcuts · `app/styles.css` tokens + components · `app/os.css` glass/desktop/windows/dock/calendar
-- `app/shell/*` desktop (icons, folders, clock, week, widgets), wm (window manager), dock (+tray), panels (launcher, control center, notifications, palette), omnibox (universal search), apps (categories, Claude specialists, default desktop)
+- `app/shell/*` desktop (icons, folders, clock, week, widgets), wm (window manager), dock (+tray), panels (launcher, control center, notifications, palette), omnibox (universal search), apps (categories, Claude specialists, default desktop), focusmode (Pomodoro focus mode)
 - `app/widgets.js` desktop widgets (real data only)
 - `app/core/*` shared services (store, ai, connectors, docs, registry, ui, icons, budget, srs, plan, markdown, search, timer, xp, prefs, subjects, mistakes, calendar, gcal, notify, os-tools, when)
 - `app/modules/*` feature modules; `summarizer.js` + `sum-engine.js` + `sum-calibrate.js` + `sum-export.js` = core feature

@@ -14,7 +14,7 @@ import { perf, errorLog } from '../main.js';
 
 let el, ctx, offPrefs = null;
 const offs2 = [];
-export const APP_VERSION = '2.3.1';
+export const APP_VERSION = '2.4.0';
 
 function section(title, body, sub = '', id = '') { return `<div class="card" style="margin-bottom:14px;scroll-margin-top:12px" ${id ? `id="sec-${id}"` : ''}><div class="card-head"><h3>${title}</h3>${sub ? `<span class="act small muted">${sub}</span>` : ''}</div>${body}</div>`; }
 
@@ -103,8 +103,8 @@ async function readPerm() {
 // ---------- internal backups ----------
 function backupsHtml() {
   const list = store.meta('backups', { list: [] }).list || [];
-  if (!list.length) return '';
-  return `<div class="banner" style="display:block"><b>Copias internas automáticas</b> (se crean antes de cada actualización del formato de datos):${list.slice().reverse().map((b) => `<div class="mini-row"><span class="grow">${esc(b.label)} · ${fmtDateTime(b.at)} · ${fmtBytes(b.size)}</span><button class="btn btn-sm" data-bk-dl="${esc(b.id)}">Descargar</button><button class="btn btn-sm btn-ghost" data-bk-rs="${esc(b.id)}">Restaurar</button></div>`).join('')}</div>`;
+  const w = store.lastWeekly();
+  return `<div class="banner" style="display:block"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b class="grow">Copias internas automáticas</b><button class="btn btn-sm" data-bk-now>${icon('download', 13)}Hacer copia ahora</button></div><div class="small muted" style="margin:4px 0 6px">Una copia semanal (se guardan las 4 últimas) y otra antes de cada actualización del formato de datos. Incluyen todos tus datos menos el texto extraído de PDFs/Word, que se vuelve a sacar del archivo. ${w ? 'Última semanal: ' + fmtDateTime(w.at) + '.' : 'La primera semanal se hará en unos segundos con la app abierta.'}</div>${list.slice().reverse().map((b) => `<div class="mini-row"><span class="grow">${esc(b.label)} · ${fmtDateTime(b.at)} · ${fmtBytes(b.size)}</span><button class="btn btn-sm" data-bk-dl="${esc(b.id)}">Descargar</button><button class="btn btn-sm btn-ghost" data-bk-rs="${esc(b.id)}">Restaurar</button></div>`).join('')}</div>`;
 }
 
 async function doExport() {
@@ -189,6 +189,7 @@ function wire() {
   on(el, 'change', '[data-gint]', (e, s) => { store.setMeta('gcal', { interval: Number(s.value) }); gcal.startAuto(); });
   on(el, 'change', '[data-gauto]', (e, c) => { store.setMeta('gcal', { auto: c.checked }); c.checked ? gcal.startAuto() : gcal.stopAuto(); });
   on(el, 'change', '[data-tz]', (e, i) => { try { new Intl.DateTimeFormat('es', { timeZone: i.value }); setCalMeta({ tz: i.value }); toast('Zona horaria guardada', 'ok'); } catch { toast('Zona horaria no válida (ej. Europe/Madrid)', 'error'); i.value = calMeta().tz; } });
+  on(el, 'click', '[data-bk-now]', async (e, b) => { b.disabled = true; try { await store.weeklyBackup({ force: true }); toast('Copia guardada', 'ok'); render(); } catch (err) { toast('No se pudo guardar la copia: ' + (err?.message || err), 'error'); b.disabled = false; } });
   on(el, 'click', '[data-bk-dl]', async (e, b) => { const d = await store.readSnapshot(b.dataset.bkDl); if (d) saveFile(`copia-interna-${b.dataset.bkDl}.json`, JSON.stringify(d), 'application/json'); });
   on(el, 'click', '[data-bk-rs]', async (e, b) => { if (!(await confirmDialog('Se combinarán los datos de esta copia con los actuales (no se borra nada que no esté en la copia).', { ok: 'Restaurar' }))) return; const d = await store.readSnapshot(b.dataset.bkRs); if (d) { const n = await store.importAll(d, 'merge'); toast(`Restaurados ${n} registros`, 'ok'); setTimeout(() => location.reload(), 700); } });
   offs2.push(bus.on('gcal:status', () => el?.isConnected && !el.querySelector('input:focus,select:focus') && render()));

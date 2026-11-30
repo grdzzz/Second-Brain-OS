@@ -8,6 +8,7 @@
 | library | Biblioteca | `#library` | docs, folders | + chunked `texts` |
 | planner | Planificador | `#planner` | tasks, events, exams, sessions | local study-plan algorithm |
 | school | Notas y deberes | `#school` | homework, grades (+ meta `school` config) | Google Calendar/Sheets/Drive via `mcp`; see below |
+| grades | Calificaciones | `#grades` | — (meta `gradesCache`) | read-only Google Sheets grade book; `parseTab()`, `needed()` pure |
 | chat | Chat con Claude | `#chat` | chats | model + effort per message |
 | flashcards | Flashcards | `#flashcards` | cards, decks | local SM-2 |
 | exams | Simulador | `#exams` | quizzes | requires library |
@@ -16,7 +17,7 @@
 | projects | Proyectos | `#projects` | projects | milestones appear in the calendar |
 | finance | Finanzas | `#finance` | money, recurring | `summary()` feeds the desktop widget; recurring rules → `occurrences()` / `applyRecurring()` |
 | assistants | Asistentes IA | `#assistants` | assistants, achats | |
-| focus | Concentración | `#focus` | focus | timer service in `core/timer.js`; gamification in `core/xp.js` |
+| focus | Concentración | `#focus` | focus | timer service in `core/timer.js`; focus mode in `shell/focusmode.js`; Pomodoros logged as `sessions` (source `focus`) |
 | modules | Módulos | `#modules` | requests | core |
 | settings | Ajustes | `#settings` | notifs | core; Personalización, Integraciones · Google Calendar, copias internas |
 

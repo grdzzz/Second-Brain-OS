@@ -56,6 +56,12 @@ export const MANIFESTS = [
     commands: [{ label: 'Apuntar nota o deberes', icon: 'graduation', params: {} }],
   },
   {
+    id: 'grades', name: 'Calificaciones', icon: 'chart', version: '1.0.0', route: 'grades', group: 'study', category: 'estudios', color: '#f59e0b',
+    description: 'Tus notas por asignatura y RA desde tu hoja de Google Sheets (solo lectura) y qué te falta para aprobar.',
+    load: () => import('./grades.js'), kinds: [], deps: ['school'], permissions: ['Google Sheets'], widgets: ['grades'],
+    commands: [{ label: 'Ver mis notas', icon: 'chart', params: {} }, { label: 'Actualizar notas desde Sheets', icon: 'refresh', params: { refresh: true } }],
+  },
+  {
     id: 'flashcards', name: 'Flashcards', icon: 'cards', version: '1.0.0', route: 'flashcards', group: 'study', category: 'estudios', color: '#e879a7',
     description: 'Tarjetas con repetición espaciada local y estadísticas.',
     load: () => import('./flashcards.js'), kinds: ['cards', 'decks'], deps: [],
@@ -110,6 +116,9 @@ export const MANIFESTS = [
       { id: 'work', label: 'Pomodoro: trabajo (min)', type: 'number', default: 25, min: 5, max: 120 },
       { id: 'short', label: 'Descanso corto (min)', type: 'number', default: 5, min: 1, max: 30 },
       { id: 'long', label: 'Descanso largo (min)', type: 'number', default: 15, min: 5, max: 60 },
+      { id: 'focusMode', label: 'Modo concentración al empezar un Pomodoro (silencia avisos y oculta los widgets)', type: 'checkbox', default: true },
+      { id: 'focusCalendar', label: 'Abrir el calendario de hoy al lado al empezar', type: 'checkbox', default: true },
+      { id: 'logSessions', label: 'Apuntar cada Pomodoro como sesión de estudio en el calendario', type: 'checkbox', default: true },
       { id: 'gamification', label: 'Niveles, experiencia y logros', type: 'checkbox', default: true },
       { id: 'streaks', label: 'Mostrar rachas', type: 'checkbox', default: false },
       { id: 'weeklyGoal', label: 'Objetivo semanal de estudio (min)', type: 'number', default: 600, min: 0, max: 6000, step: 30 },
