@@ -49,7 +49,7 @@ try {
   await page.keyboard.press('Escape');
 
   // Every module mounts without error
-  for (const r of ['school', 'grades', 'chat', 'summaries', 'library', 'planner', 'flashcards', 'exams', 'errors', 'notes', 'assistants', 'focus', 'modules', 'settings', 'home']) {
+  for (const r of ['school', 'grades', 'entreno', 'chat', 'summaries', 'library', 'planner', 'flashcards', 'exams', 'errors', 'notes', 'assistants', 'focus', 'modules', 'settings', 'home']) {
     const n0 = errors.length;
     const t1 = Date.now();
     await openApp(page, r);
@@ -127,7 +127,7 @@ try {
   await m.page.waitForSelector('#clk');
   const sw = await m.page.evaluate(() => document.documentElement.scrollWidth);
   ok('mobile: no horizontal scroll', sw <= 390, 'scrollWidth ' + sw);
-  for (const r of ['summaries', 'library', 'planner', 'notes', 'flashcards', 'focus']) {
+  for (const r of ['summaries', 'library', 'planner', 'notes', 'flashcards', 'focus', 'entreno']) {
     await openApp(m.page, r);
     await m.page.waitForTimeout(250);
     const w = await m.page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.querySelector('.view').scrollWidth));

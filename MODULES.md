@@ -17,6 +17,7 @@
 | projects | Proyectos | `#projects` | projects | milestones appear in the calendar |
 | finance | Finanzas | `#finance` | money, recurring | `summary()` feeds the desktop widget; recurring rules → `occurrences()` / `applyRecurring()` |
 | assistants | Asistentes IA | `#assistants` | assistants, achats | |
+| workout | Entreno | `#entreno` | workouts (+ meta `workoutRest`) | routines are data in `workout.js` (`ROUTINES`); doc `cur_<routine>` = session in progress |
 | focus | Concentración | `#focus` | focus | timer service in `core/timer.js`; focus mode in `shell/focusmode.js`; Pomodoros logged as `sessions` (source `focus`) |
 | modules | Módulos | `#modules` | requests | core |
 | settings | Ajustes | `#settings` | notifs | core; Personalización, Integraciones · Google Calendar, copias internas |

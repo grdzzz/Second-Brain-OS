@@ -109,6 +109,12 @@ export const MANIFESTS = [
     load: () => import('./assistants.js'), kinds: ['assistants', 'achats'], deps: [],
   },
   {
+    id: 'workout', name: 'Entreno', icon: 'dumbbell', version: '1.0.0', route: 'entreno', group: 'tools', category: 'personal', color: '#34c77b',
+    description: 'Tus rutinas de PUSH y PIERNA en casa: series, kg y reps guardados, descanso con temporizador, técnica y progresión.',
+    load: () => import('./workout.js'), kinds: ['workouts'], deps: [],
+    commands: [{ label: 'Entreno PUSH', icon: 'dumbbell', params: { tab: 'push' } }, { label: 'Entreno PIERNA', icon: 'dumbbell', params: { tab: 'legs' } }],
+  },
+  {
     id: 'focus', name: 'Concentración', icon: 'timer', version: '1.0.0', route: 'focus', group: 'tools', category: 'personal', color: '#f05d6c',
     description: 'Pomodoro, cronómetro, objetivos y gamificación discreta (opcional).',
     load: () => import('./focus.js'), kinds: ['focus'], deps: [], widgets: ['focus'],

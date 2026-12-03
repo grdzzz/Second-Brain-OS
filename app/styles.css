@@ -473,3 +473,54 @@ a.btn{text-decoration:none}
   .dash-hello h1{font-size:23px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---------- Entreno (app/modules/workout.js) — mobile first ---------- */
+.wk{max-width:760px;margin:0 auto;padding-bottom:110px}
+.wk-tabs{position:sticky;top:0;z-index:5;display:flex;width:100%;margin-bottom:12px;background:var(--panel)}
+.wk-tabs button{flex:1;min-height:44px;font-weight:700;letter-spacing:.04em}
+.wk-top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:12px}
+.wk-top h1{font-size:26px;margin:0}
+.wk-prog{min-width:96px;text-align:right}.wk-prog .bar{margin-top:4px}
+.wk-warn{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--text);font-size:13px;margin-bottom:12px}
+.wk-ex,.wk-warm{margin-bottom:12px}
+.wk-ex.wk-done{border-color:color-mix(in srgb,var(--ok) 45%,var(--border))}
+.wk-ex-head{display:flex;gap:10px;align-items:flex-start}
+.wk-ex-head h3{font-size:16px;margin:0;line-height:1.25}
+.wk-en{font-size:12.5px;color:var(--text3);font-style:italic}
+.wk-n{flex:none;width:28px;height:28px;border-radius:9px;display:grid;place-items:center;font-weight:700;background:var(--panel2);color:var(--text2)}
+.wk-meta{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 8px;font-size:13px;color:var(--text2)}
+.wk-meta span{display:inline-flex;align-items:center;gap:4px}
+.wk-hint{font-size:12.5px;padding:7px 10px;border-radius:10px;background:color-mix(in srgb,var(--ok) 13%,transparent);margin-bottom:8px}
+.wk-sets{display:flex;flex-direction:column;gap:6px}
+.wk-set{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:center}
+.wk-check{width:44px;height:44px;border-radius:12px;border:1.5px solid var(--border);background:var(--panel2);color:var(--text2);font-weight:700;display:grid;place-items:center;cursor:pointer}
+.wk-set.on .wk-check{background:var(--ok);border-color:var(--ok);color:#0b0e17}
+.wk-in{display:flex;align-items:center;gap:4px;min-width:0}
+.wk-in input{width:100%;min-width:0;height:44px;border-radius:10px;border:1px solid var(--border);background:var(--bg2);color:var(--text);font-size:16px;text-align:center;padding:0 4px}
+.wk-in span{font-size:11.5px;color:var(--text3)}
+.wk-bw{font-size:12px;color:var(--text3);text-align:center}
+.wk-prev{font-size:11px;color:var(--text3);white-space:nowrap;min-width:54px;text-align:right}
+.wk-ex-foot{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.wk-more{display:grid;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);font-size:13.5px}
+.wk-more .lbl{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);margin-bottom:1px}
+.wk-more .btn{justify-self:start}
+.wk-warm-row{min-height:36px}
+.wk-actions{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px}
+.wk-actions .btn{flex:1;min-height:46px}
+.wk-table-wrap{overflow-x:auto}
+.wk-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.wk-table th,.wk-table td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--border);vertical-align:top}
+.wk-table th{color:var(--text3);font-weight:600;white-space:nowrap}
+.wk-rest{position:sticky;bottom:10px;z-index:6;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:16px;overflow:hidden;margin-top:10px}
+.wk-rest>span{position:relative;display:flex;align-items:center;gap:8px;min-width:0}
+.wk-rest b{font-size:22px}.wk-rest small{color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wk-rest-bar{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,var(--accent) 22%,transparent);transition:width .25s linear}
+.wk-rest.done .wk-rest-bar{background:color-mix(in srgb,var(--ok) 30%,transparent)}
+.wk-rest-act{flex:none;gap:6px!important}
+@container win (max-width:520px){
+  .wk-set{grid-template-columns:44px minmax(0,1fr) minmax(0,1fr)}
+  .wk-prev{grid-column:2/-1;text-align:left;margin-top:-4px}
+  .wk-rest{flex-wrap:wrap}.wk-rest small{display:none}
+}
+.wk .card-head h3{display:flex;align-items:center;gap:6px}
+.wk-tabs.seg{background:var(--panel);box-shadow:0 6px 14px rgba(0,0,0,.25)}

@@ -126,6 +126,7 @@ try {
   const colSel = `.tg-col[data-col="${tomorrow}"]`;
   if (await page.locator(colSel).count()) {
     const blk = page.locator(`${colSel} .blk:has-text("dentista")`);
+    await blk.scrollIntoViewIfNeeded(); await page.waitForTimeout(100); // the grid auto-scrolls to "now"
     const bb = await blk.boundingBox();
     await page.mouse.move(bb.x + 20, bb.y + 8); await page.mouse.down(); await page.mouse.move(bb.x + 20, bb.y + 8 + 48, { steps: 8 }); await page.mouse.up();
     await page.waitForTimeout(300);
@@ -256,6 +257,28 @@ try {
   await page.click('[data-nc=readall]');
   ok('mark all read clears badge', (await page.locator('.tray [data-sys=notifs] .badge-n').count()) === 0);
   await page.keyboard.press('Escape');
+
+  // ---- 8a. Entreno: sets saved, rest timer, finish → history + progression hint, reset
+  await ev(() => window.__sbos.wm.closeAll());
+  await ev(() => window.__sbos.wm.open('workout', { tab: 'push' }));
+  await page.waitForSelector('.win[data-app=workout] .wk-ex');
+  const wk1 = { push: await page.locator('.win[data-app=workout] .wk-ex').count() };
+  await page.fill('.win[data-app=workout] [data-k="4:0"][data-f=kg]', '4');
+  await page.fill('.win[data-app=workout] [data-k="4:0"][data-f=reps]', '20');
+  await page.click('.win[data-app=workout] [data-set="4:0"]');
+  wk1.rest = /Elevaciones laterales/.test(await page.locator('.win[data-app=workout] #wk-rest').textContent());
+  wk1.video = await ev(async () => (await import('./app/modules/workout.js')).videoUrl('Dumbbell lateral raise'));
+  for (const j of [1, 2]) { await page.fill(`.win[data-app=workout] [data-k="4:${j}"][data-f=reps]`, '20'); await page.click(`.win[data-app=workout] [data-set="4:${j}"]`); }
+  await page.click('.win[data-app=workout] [data-rest-stop]');
+  await page.click('.win[data-app=workout] [data-a=finish]'); await confirm();
+  await page.waitForTimeout(300);
+  wk1.saved = await ev(async () => { const { store } = await import('./app/core/store.js'); const h = store.col('workouts').all().filter((x) => !x.current && x.routine === 'push'); return h.length === 1 && h[0].sets[4][0].kg === '4' && h[0].sets[4][0].reps === '20'; });
+  wk1.hint = await page.locator('.win[data-app=workout] .wk-ex[data-ex="4"] .wk-hint').count();
+  wk1.warn48 = await page.locator('.win[data-app=workout] .wk-warn').first().textContent();
+  await page.click('.win[data-app=workout] [data-tab=legs]');
+  wk1.legs = await page.locator('.win[data-app=workout] .wk-ex').count();
+  ok('Entreno: sets saved, rest timer, history, progression, 48 h warning', wk1.push === 6 && wk1.legs === 5 && wk1.rest && wk1.saved && wk1.hint === 1 && /48 h/.test(wk1.warn48) && wk1.video === 'https://www.youtube.com/results?search_query=Dumbbell+lateral+raise+form', JSON.stringify(wk1));
+  await ev(() => window.__sbos.wm.closeAll());
 
   // ---- 8b. focus mode: Pomodoro → DND + widgets hidden + today's calendar beside; session logged
   await ev(() => window.__sbos.wm.closeAll());

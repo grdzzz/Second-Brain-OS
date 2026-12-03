@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.5.0 — 2026-12-03
+- **Entreno** (new app, mobile first): the user's home routines PUSH and PIERNA as tabs, with the
+  exact data they wrote. Per exercise: ES/EN name, sets×reps, RIR, rest, starting weight; one row per
+  set with a big tick box and kg / reps fields (saved as you type, kind `workouts`) and "antes X×Y"
+  from the last session. Ticking a set starts the rest timer with that exercise's time (timestamp
+  based: survives minimising and reloading; beep + vibration; +30 s / skip). Collapsible muscles,
+  technique, mistakes, alternative and a YouTube "<English name> form" search link. Warm-up
+  checklist, summary table, weekly volume, progression rule (hint "sube el peso mínimo" when every
+  set reached the top of the range last time), recovery and safety notes, 48 h warning, finish
+  (history) and reset (confirm). No AI, no new libraries.
+
 ## 2.4.0 — 2026-11-30
 - **Calificaciones** (new app + "Mis notas" widget): reads the real grade book configured in Notas y
   deberes (Google Sheets, read-only, no AI): Resumen + one read per subject tab, on open (if the copy
