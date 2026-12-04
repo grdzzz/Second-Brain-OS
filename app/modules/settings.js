@@ -14,7 +14,7 @@ import { perf, errorLog } from '../main.js';
 
 let el, ctx, offPrefs = null;
 const offs2 = [];
-export const APP_VERSION = '2.7.1';
+export const APP_VERSION = '2.8.0';
 
 function section(title, body, sub = '', id = '') { return `<div class="card" style="margin-bottom:14px;scroll-margin-top:12px" ${id ? `id="sec-${id}"` : ''}><div class="card-head"><h3>${title}</h3>${sub ? `<span class="act small muted">${sub}</span>` : ''}</div>${body}</div>`; }
 
@@ -47,9 +47,8 @@ const seg = (key, val, opts) => `<div class="seg">${opts.map(([v, l]) => `<butto
 const row = (label, ctl, hint = '') => `<div class="field"><div class="lbl">${label}</div>${ctl}${hint ? `<div class="hint">${hint}</div>` : ''}</div>`;
 function personalization(p) {
   const a = appearance();
-  const sw = { aurora: 'radial-gradient(60% 50% at 18% 12%,#25307a,transparent 60%),radial-gradient(50% 45% at 85% 20%,#3b1f6e,transparent 62%),#0b0e17', nebula: 'radial-gradient(55% 45% at 75% 15%,#4a2a86,transparent 60%),radial-gradient(60% 50% at 10% 80%,#163a6b,transparent 62%),#0a0c16', abyss: 'radial-gradient(80% 60% at 50% 110%,#123e52,transparent 60%),#080a12', dusk: 'radial-gradient(60% 50% at 80% 90%,#5a2346,transparent 60%),radial-gradient(60% 50% at 15% 10%,#272f6e,transparent 62%),#0c0d18', ocean: 'radial-gradient(70% 55% at 25% 85%,#0f5566,transparent 60%),radial-gradient(55% 45% at 85% 10%,#1e3a8a,transparent 62%),#08101a', graphite: 'radial-gradient(70% 60% at 30% 20%,#232838,transparent 65%),#0d0f15' };
   return `${row('Tema', seg('theme', p.theme === 'light' ? 'light' : 'dark', [['dark', 'Oscuro (predeterminado)'], ['light', 'Claro']]), 'El modo oscuro es siempre el predeterminado y nunca cambia solo.')}
-    ${row('Fondo de escritorio', `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px">${WALLPAPERS.map(([k, l]) => `<button class="glass-card" data-ap="wallpaper" data-v="${k}" style="height:64px;border-radius:12px;background:${sw[k]};border:2px solid ${a.wallpaper === k ? 'var(--accent)' : 'transparent'};color:#fff;font-size:12px;font-weight:600;display:flex;align-items:flex-end;padding:6px;cursor:pointer">${l}</button>`).join('')}</div>`)}
+    ${row('Fondo de escritorio', `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px">${WALLPAPERS.map(([k, l]) => `<button class="wp-${k}" data-ap="wallpaper" data-v="${k}" style="height:64px;border-radius:12px;border:2px solid ${a.wallpaper === k ? 'var(--accent)' : 'transparent'};color:#fff;font-size:12px;font-weight:600;display:flex;align-items:flex-end;padding:6px;cursor:pointer">${l}</button>`).join('')}</div>`)}
     ${row('Color de acento', `<div class="accents">${ACCENTS.map(([c, n]) => `<button class="accent-opt ${p.accent === c ? 'on' : ''}" data-accent="${c}" title="${n}" aria-label="${n}" aria-pressed="${p.accent === c}"><i style="background:${c};color:${accentText(c)}">${p.accent === c ? icon('check', 13) : ''}</i><span>${n}</span></button>`).join('')}<label class="accent-opt ${ACCENTS.some(([c]) => c === p.accent) ? '' : 'on'}" title="Elige cualquier color"><i style="background:${esc(p.accent)};color:${accentText(p.accent)};position:relative;overflow:hidden">${ACCENTS.some(([c]) => c === p.accent) ? icon('plus', 13) : icon('check', 13)}<input type="color" id="s-accent" value="${esc(p.accent)}" aria-label="Color personalizado" style="position:absolute;inset:0;opacity:0;cursor:pointer"></i><span>Otro</span></label></div>`)}
     ${row('Efectos visuales', seg('fx', a.fx, Object.entries(FX).map(([k, v]) => [k, v.label])), 'Equilibrado es el predeterminado. Rendimiento extremo quita todos los desenfoques.')}
     <div class="form-grid">

@@ -23,6 +23,8 @@ export const FX = {
 };
 export const WALLPAPERS = [
   ['aurora', 'Aurora'], ['nebula', 'Nebulosa'], ['abyss', 'Abismo'], ['dusk', 'Crepúsculo'], ['ocean', 'Océano'], ['graphite', 'Grafito'],
+  ['lavanda', 'Lavanda'], ['amatista', 'Amatista'], ['galaxia', 'Galaxia'], ['synthwave', 'Synthwave'], ['iris', 'Iris'], ['sakura', 'Sakura'],
+  ['boreal', 'Boreal'], ['medianoche', 'Medianoche'], ['ascuas', 'Ascuas'], ['bosque', 'Bosque'],
 ];
 export const DEFAULT_APPEARANCE = {
   fx: 'balanced', blur: 14, winAlpha: 0.86, motion: 'normal', wallpaper: 'aurora',

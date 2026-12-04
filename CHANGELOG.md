@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.8.0 — 2026-12-04
+- 10 new wallpapers (pure CSS, no images): Lavanda, Amatista, Galaxia (with stars), Synthwave, Iris,
+  Sakura, Boreal, Medianoche, Ascuas, Bosque. Each wallpaper is defined once (`html[data-wall=x] .os-wall,
+  .wp-x`), so the Settings previews are exactly the real wallpaper.
+
 ## 2.7.1 — 2026-12-04
 - More inner spacing in «Chats con Claude» (block padding, taller chips, wider gaps).
 - Phone: the sticky top status bar has a background, so content no longer shows through it.
