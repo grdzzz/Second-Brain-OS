@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.7.1 — 2026-12-04
+- More inner spacing in «Chats con Claude» (block padding, taller chips, wider gaps).
+- Phone: the sticky top status bar has a background, so content no longer shows through it.
+
 ## 2.7.0 — 2026-12-04
 - Phone layout (≤ 1023 px): the desktop and app windows end above the dock (+ iPhone home-indicator
   safe area), so nothing scrolls or hides under it. Order: clock → search → widgets → week →

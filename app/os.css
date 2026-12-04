@@ -386,8 +386,10 @@ html[data-focus="1"] .badge-n{display:none}
 html[data-focus="1"] .tray [data-sys=focus]{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--text)}
 
 /* compact "Chats con Claude" (2.7): smaller block, one line of chips */
-#d-chats{padding:9px 10px;margin-top:14px}
-#d-chats h4{margin:0 0 7px}
+#d-chats{padding:14px 16px 16px;margin-top:16px}
+#d-chats h4{margin:0 0 11px}
+#d-chats .chat-chips{gap:8px}
+#d-chats .chat-chip{height:38px;padding:0 13px;gap:8px}
 #d-chats h4 span:last-child{display:none}
 .chat-chip svg{flex:none;width:14px;height:14px}
 
@@ -414,7 +416,11 @@ html[data-focus="1"] .tray [data-sys=focus]{background:color-mix(in srgb,var(--a
   .desk-widgets .wg-list::-webkit-scrollbar{display:none}
   .desk-widgets .wg{flex:0 0 min(84%,360px);scroll-snap-align:start;margin:0!important;max-height:240px;overflow:auto}
   .desk-widgets.collapsed{align-self:flex-start}
-  .chat-chips{display:flex!important;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity;margin:0 -10px;padding:0 10px}
+  .chat-chips{display:flex!important;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity;margin:0 -16px;padding:0 16px;scroll-padding-inline:16px}
   .chat-chips::-webkit-scrollbar{display:none}
   .chat-chip{flex:none;scroll-snap-align:start}
+}
+@media (max-width:640px){
+  .mob-status{z-index:30!important;background:var(--bg);margin:0 -12px;padding-left:16px!important;padding-right:16px!important}
+  .desk{padding-top:0!important}
 }
