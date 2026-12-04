@@ -7,7 +7,7 @@ import { registry } from './registry.js';
 import { bus, DAY, startOfDay, dayKey, debounce, fmtTime, fmtDue, parseDayKey, uid } from './util.js';
 import { toast } from './ui.js';
 
-export const NCATS = { eventos: 'Próximos eventos', examenes: 'Exámenes', entregas: 'Entregas', recordatorios: 'Recordatorios', tareas: 'Tareas pendientes', resumenes: 'Resúmenes generados', sync: 'Errores de sincronización', sistema: 'Sistema' };
+export const NCATS = { eventos: 'Próximos eventos', examenes: 'Exámenes', entregas: 'Entregas', recordatorios: 'Recordatorios', tareas: 'Tareas pendientes', rutina: 'Rutina diaria', resumenes: 'Resúmenes generados', sync: 'Errores de sincronización', sistema: 'Sistema' };
 const col = () => store.col('notifs');
 export const prefs = () => store.meta('notifPrefs', { muted: {}, dnd: false, toasts: true });
 export const setPrefs = (p) => { store.setMeta('notifPrefs', p); bus.emit('notifs'); };
@@ -56,6 +56,12 @@ export async function scan() {
     if (h.status !== 'pending' || !h.date) continue;
     const d = Math.round((parseDayKey(h.date) - startOfDay()) / DAY);
     if (d === 0 || d === 1) notify({ key: `hw:${h.id}:${d}`, cat: 'entregas', app: 'school', title: `${d === 0 ? 'Para hoy' : 'Para mañana'}: ${h.summary}`, link: { app: 'school' } });
+  }
+  // daily routine: reminders at varied times inside each habit's window, only while unticked
+  if (registry.enabled('routine') && store.kinds.has('habits')) {
+    await store.load(['habits', 'habitlog']).catch(() => {});
+    const R = await import('./routine.js');
+    for (const r of R.dueReminders(now)) notify({ key: r.key, cat: 'rutina', app: 'routine', title: r.title, body: r.body, link: { app: 'routine' } });
   }
   // prune: keep 30 days / 200 items
   const all = col().map ? [...col().map.values()] : [];

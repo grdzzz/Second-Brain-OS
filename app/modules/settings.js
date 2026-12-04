@@ -14,7 +14,7 @@ import { perf, errorLog } from '../main.js';
 
 let el, ctx, offPrefs = null;
 const offs2 = [];
-export const APP_VERSION = '2.10.0';
+export const APP_VERSION = '2.11.0';
 
 function section(title, body, sub = '', id = '') { return `<div class="card" style="margin-bottom:14px;scroll-margin-top:12px" ${id ? `id="sec-${id}"` : ''}><div class="card-head"><h3>${title}</h3>${sub ? `<span class="act small muted">${sub}</span>` : ''}</div>${body}</div>`; }
 

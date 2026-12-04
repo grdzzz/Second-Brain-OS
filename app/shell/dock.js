@@ -13,7 +13,7 @@ import { appColor } from './apps.js';
 import { clockText } from './desktop.js';
 import * as wm from './wm.js';
 
-const DEFAULT_PINNED = ['chat', 'calendar', 'summarizer', 'library', 'school', 'notes', 'planner'];
+const DEFAULT_PINNED = ['chat', 'calendar', 'routine', 'summarizer', 'library', 'school', 'notes', 'planner'];
 const meta = () => store.meta('dock', { pinned: DEFAULT_PINNED });
 const pinned = () => (meta().pinned || DEFAULT_PINNED).filter((id) => registry.get(id)?.enabled);
 export function togglePin(id) { const p = meta().pinned || DEFAULT_PINNED; store.setMeta('dock', { pinned: p.includes(id) ? p.filter((x) => x !== id) : [...p, id] }); render(); }
@@ -65,6 +65,9 @@ function showTip(el) {
 const hideTip = () => { tipEl?.remove(); tipEl = null; };
 
 export function mount(container) {
+  // one-time: pin the Rutina app for people who already had a dock (easy daily access)
+  const m0 = meta();
+  if (m0.pinned && !m0.routinePinned && !m0.pinned.includes('routine')) { const p = [...m0.pinned]; p.splice(Math.min(2, p.length), 0, 'routine'); store.setMeta('dock', { pinned: p, routinePinned: true }); }
   root = container;
   root.innerHTML = `<div class="dock-hot"></div><div class="dock-wrap"><nav class="dock glass" aria-label="Dock"></nav></div><div class="tray glass" role="toolbar" aria-label="Sistema"></div>`;
   render();

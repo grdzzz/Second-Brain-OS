@@ -109,6 +109,12 @@ export const MANIFESTS = [
     load: () => import('./assistants.js'), kinds: ['assistants', 'achats'], deps: [],
   },
   {
+    id: 'routine', name: 'Rutina', icon: 'sun', version: '1.0.0', route: 'rutina', group: 'tools', category: 'personal', color: '#f59e0b',
+    description: 'Tu rutina diaria: levantarte a tu hora, lavarte la cara y los dientes… con recordatorios a horas variadas solo si aún no lo has hecho.',
+    load: () => import('./routine.js'), kinds: ['habits', 'habitlog'], deps: [], widgets: ['routine'],
+    commands: [{ label: 'Rutina de hoy', icon: 'sun', params: {} }, { label: 'Añadir hábito a la rutina', icon: 'plus', params: { action: 'new' } }],
+  },
+  {
     id: 'workout', name: 'Entreno', icon: 'dumbbell', version: '1.0.0', route: 'entreno', group: 'tools', category: 'personal', color: '#34c77b',
     description: 'Tus rutinas de PUSH y PIERNA en casa: series, kg y reps guardados, descanso con temporizador, técnica y progresión.',
     load: () => import('./workout.js'), kinds: ['workouts'], deps: [],

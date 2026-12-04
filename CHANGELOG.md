@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.11.0 — 2026-12-04
+- **Rutina** (new app, mobile first; kinds `habits` + `habitlog`): daily checklist grouped Mañana /
+  Tarde / Noche with big tap targets, progress ring, «hecho a las…» (and «¡a tu hora!» for habits with a
+  target time), 7-day history with streaks 🔥, «Añadir hábito» (name, emoji, colour, target time, days,
+  several times per day each with its own window), edit / delete (history kept). Defaults: levantarse
+  a tu hora (07:00), lavarse la cara ×2 (mañana, noche), lavarse los dientes ×2 (después de comer,
+  antes de dormir).
+- Reminders (`core/routine.js`): 1–3 per slot at pseudo-random times inside its window that change
+  every day (seeded by date+habit+slot), only while the slot is unticked; shown by the notifier
+  (category «Rutina diaria»).
+- Easy access: «Rutina de hoy» widget first in the widget panel/phone row, with tick boxes that work
+  right there; pinned to the dock (one time); desktop icon; Ctrl+K «Rutina de hoy».
+- Phone dock icons slightly smaller so 9 apps fit.
+
 ## 2.10.0 — 2026-12-04
 - Notas y deberes → «hecho» (checkbox or sentence) now MOVES the event to the completed calendar
   (new setting «2c. Calendario de cosas hechas», auto-picked once if a calendar like «Cosas

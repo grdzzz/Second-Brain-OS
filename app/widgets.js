@@ -58,6 +58,31 @@ export const OS_WIDGETS = [
     },
   },
   {
+    // tick habits straight from the desktop (no need to open the app)
+    id: 'routine', title: 'Rutina de hoy', module: 'routine', deps: ['habits', 'habitlog', 'routine:change'],
+    async render() {
+      const R = await import('./core/routine.js');
+      const l = R.slotsFor(); const { done, total } = R.progress();
+      if (!total) return `<div data-open="routine" style="cursor:pointer"><div class="wg-t"><span>Rutina de hoy</span></div>${none('Abre Rutina para empezar tu checklist diario.')}</div>`;
+      const nowM = new Date().getHours() * 60 + new Date().getMinutes();
+      const show = l.filter((x) => !x.done).sort((a, b) => (a.from <= nowM ? -1 : 0) - (b.from <= nowM ? -1 : 0) || a.from - b.from).slice(0, 4);
+      return `<div class="wg-t"><span>Rutina de hoy</span><span>${done}/${total}</span></div><div class="bar" style="margin:6px 0 8px"><i style="width:${(done / total) * 100}%;background:${done === total ? 'var(--ok)' : 'var(--accent)'}"></i></div>
+        ${show.length ? show.map((x) => `<button class="rt-wg-item" data-rtchk="${esc(x.h.id)}:${esc(x.s.id)}"><span class="rt-wg-box"></span><span class="grow">${esc(x.h.emoji || '')} ${esc(x.h.name)}${(x.h.slots || []).length > 1 ? ` <small class="dim">· ${esc(x.s.label.toLowerCase())}</small>` : ''}</span></button>`).join('') : `<div class="wg-sub" style="color:var(--ok)">¡Todo hecho hoy! 🎉</div>`}
+        <button class="btn btn-sm btn-ghost" data-open="routine" style="margin-top:4px">Abrir Rutina</button>`;
+    },
+    wire(el) {
+      if (el.__rtWired) return; // the section survives re-renders: attach the listener once
+      el.__rtWired = true;
+      el.addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-rtchk]'); if (!b) return;
+        e.stopPropagation();
+        const R = await import('./core/routine.js');
+        const [hid, sid] = b.dataset.rtchk.split(':'); const h = R.habits().find((x) => x.id === hid); const s = h?.slots.find((x) => x.id === sid);
+        if (h && s) { b.classList.add('ticked'); R.toggle(h, s); try { navigator.vibrate?.(15); } catch {} }
+      });
+    },
+  },
+  {
     id: 'today', title: 'Agenda de hoy', deps: ['calendar:change', ...cal.KINDS],
     render() {
       const list = cal.dayEvents(Date.now());
@@ -128,7 +153,7 @@ export const OS_WIDGETS = [
     },
   },
 ];
-export const DEFAULT_OS_WIDGETS = ['next', 'exam', 'grades', 'today', 'due', 'urgent', 'notifs', 'projects', 'finance', 'quicknote', 'recent'];
+export const DEFAULT_OS_WIDGETS = ['routine', 'next', 'exam', 'grades', 'today', 'due', 'urgent', 'notifs', 'projects', 'finance', 'quicknote', 'recent'];
 export const usableWidget = (w) => !w.module || registry.enabled(w.module);
 export const widgetKinds = () => [...new Set(OS_WIDGETS.flatMap((w) => w.deps).filter((d) => store.kinds.has(d)))];
 void dayKey;

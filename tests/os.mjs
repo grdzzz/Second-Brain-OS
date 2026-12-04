@@ -321,6 +321,29 @@ try {
   ok('badge clears on opening the app and returns only for new items', bd.before >= 1 && bd.after === 0 && bd.fresh === 1, JSON.stringify(bd));
   await ev(() => window.__sbos.wm.closeAll());
 
+  // ---- 8d. Rutina: defaults, tick, progress, random reminders only while unticked, widget tick
+  await ev(() => window.__sbos.wm.closeAll());
+  await ev(() => window.__sbos.wm.open('routine'));
+  await page.waitForSelector('.win[data-app=routine] .rt-item');
+  const rt1 = { items: await page.locator('.win[data-app=routine] .rt-item').count() };
+  await page.click('.win[data-app=routine] [data-chk="h_face:m"]');
+  rt1.done = await page.locator('.win[data-app=routine] .rt-item.done').count();
+  rt1.rem = await ev(async () => {
+    const R = await import('./app/core/routine.js'); const d = new Date(); const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const h = R.habits().find((x) => x.id === 'h_teeth'), s = h.slots[1];
+    const t = R.reminderTimes(k, h, s); const t2 = R.reminderTimes(k, h, s);
+    const tomorrow = R.reminderTimes(`${d.getFullYear()}-12-31`, h, s);
+    const late = t[0] + 60000; const pending = R.dueReminders(late).filter((r) => r.key.includes('h_teeth:n')).length;
+    R.toggle(h, s); const after = R.dueReminders(late).filter((r) => r.key.includes('h_teeth:n')).length; R.toggle(h, s);
+    const F = R.mins(s.from) * 60000, T = R.mins(s.to) * 60000, base = new Date(k + 'T00:00:00').getTime();
+    return { n: t.length, stable: t.join() === t2.join(), varies: t.join() !== tomorrow.join(), inside: t.every((x) => x > base + F && x < base + T), pending, after };
+  });
+  await ev(() => window.__sbos.wm.closeAll()); await page.waitForTimeout(400);
+  const wgBtn = page.locator('[data-wg=routine] [data-rtchk]').first();
+  rt1.widget = await wgBtn.count();
+  if (rt1.widget) { await wgBtn.click(); await page.waitForTimeout(400); rt1.afterWidget = await ev(async () => (await import('./app/core/routine.js')).progress().done); }
+  ok('Rutina: checklist, reminders vary daily and stop once ticked, widget tick', rt1.items === 5 && rt1.done === 1 && rt1.rem.stable && rt1.rem.varies && rt1.rem.inside && rt1.rem.pending === 1 && rt1.rem.after === 0 && rt1.afterWidget === 2, JSON.stringify(rt1));
+
   // ---- 8b. focus mode: Pomodoro → DND + widgets hidden + today's calendar beside; session logged
   await ev(() => window.__sbos.wm.closeAll());
   const fm = await ev(async () => {
