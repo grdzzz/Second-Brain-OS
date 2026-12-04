@@ -110,6 +110,26 @@ try {
   });
   ok('homework whose Google event disappeared is marked gone (kept, not shown)', goneRes === 'gone', goneRes);
 
+  // "hecho" with a completed calendar configured: copy with ✅ there, then delete the original
+  const mv = await page.evaluate(async () => {
+    const { store } = await import('./app/core/store.js');
+    const m = await window.claude.use('mcp');
+    const d = new Date(); d.setDate(d.getDate() + 3); const k = d.toISOString().slice(0, 10);
+    const r = await m.callTool('Google Calendar', 'create_event', { calendarId: 'tasks@example.test', summary: 'Xarxes - Mover a hechas', startTime: `${k}T10:30:00`, endTime: `${k}T11:30:00`, timeZone: 'Europe/Madrid' });
+    const ev = r.payload || r; const evId = ev.id || JSON.parse(r.content?.[0]?.text || '{}').id;
+    store.setMeta('school', { doneCal: 'done@group.calendar.example.test', doneName: 'Cosas Completadas', doneSet: true });
+    const h = store.col('homework').put({ eventId: evId, calendarId: 'tasks@example.test', summary: 'Xarxes - Mover a hechas', title: 'x', date: k, start: '10:30', status: 'pending' });
+    window.__mcpCalls.length = 0;
+    window.__sbos.wm.close('school'); await new Promise((r2) => setTimeout(r2, 200)); await window.__sbos.wm.open('school'); await new Promise((r2) => setTimeout(r2, 900));
+    return { hid: h.id, evId };
+  });
+  await page.click(`.win[data-app=school] [data-done="${mv.hid}"]`);
+  await page.waitForTimeout(900);
+  const created = (await calls('create_event')).pop() || {};
+  const deleted = (await calls('delete_event')).map((x) => x.eventId);
+  const hwAfter = await page.evaluate(async (id) => (await import('./app/core/store.js')).store.col('homework').get(id), mv.hid);
+  ok('done → copied with ✅ to «Cosas Completadas» and original deleted', created.calendarId === 'done@group.calendar.example.test' && created.summary === '✅ Xarxes - Mover a hechas' && /T10:30:00$/.test(created.startTime) && deleted.includes(mv.evId) && hwAfter.status === 'done' && hwAfter.calendarId === 'done@group.calendar.example.test' && hwAfter.eventId !== mv.evId, JSON.stringify({ created, deleted, hw: hwAfter && { s: hwAfter.status, c: hwAfter.calendarId } }));
+
   // chat with model + effort
   await openApp(page, 'chat');
   await page.waitForSelector('#ch-model');

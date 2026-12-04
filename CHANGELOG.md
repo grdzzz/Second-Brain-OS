@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.10.0 — 2026-12-04
+- Notas y deberes → «hecho» (checkbox or sentence) now MOVES the event to the completed calendar
+  (new setting «2c. Calendario de cosas hechas», auto-picked once if a calendar like «Cosas
+  Completadas» exists): get_event → create a ✅ graphite copy there (same times, description,
+  location) → delete the original. Safe order; if the delete fails the copy is removed and it falls
+  back to graying the original with ✅. Events with guests or recurring ones are only grayed. The
+  local record follows the moved event; the calendar cache drops the original at once.
+
 ## 2.9.0 — 2026-12-04
 - Exam widget ring: number and «días» stacked and centred (were split into two grid rows); ring colour
   by urgency (≤ 2 days red, ≤ 7 amber, else violet).

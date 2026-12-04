@@ -122,7 +122,8 @@ runtime and store them in `meta`.
 `school.js` flow: Claude (quick tier, one JSON call) classifies the sentence → deterministic reads
 locate the target (RA block on row 4 + first free/placeholder row 9-48 of the subject tab; class
 time from the class calendar; duplicate check on the homework calendar) → preview → write → read
-back. Colors: created `colorId '5'` (yellow), done `'8'` (graphite) + `✅ ` title prefix.
+back. Colors: created `colorId '5'` (yellow), done `'8'` (graphite) + `✅ ` title prefix. With a
+«cosas hechas» calendar configured (`doneCal`), done = copy there + delete original (`moveToDone`).
 
 ## Cross-module conventions
 - Navigate with `ctx.navigate(route, params)` (opens/focuses that app's window); modules read

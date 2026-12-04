@@ -19,7 +19,7 @@ const COLOR_TODO = '5'; // banana (yellow)
 const COLOR_DONE = '8'; // graphite (gray)
 const hw = () => store.col('homework');
 const grades = () => store.col('grades');
-const cfg = () => store.meta('school', { sheetId: '', sheetName: '', tasksCal: '', tasksName: '', examCal: '', examName: '', classCal: '', className: '', tabs: [], confirm: true });
+const cfg = () => store.meta('school', { sheetId: '', sheetName: '', tasksCal: '', tasksName: '', examCal: '', examName: '', doneCal: '', doneName: '', classCal: '', className: '', tabs: [], confirm: true });
 // Exams/controls go to the exams calendar when one is configured; everything else to the homework one.
 const isExam = (t) => /\bexamen|\bcontrol\b|\bprova\b|\bexam\b/i.test(String(t || ''));
 const calFor = (summary) => { const c = cfg(); return isExam(summary) && c.examCal ? { id: c.examCal, name: c.examName || 'exámenes' } : { id: c.tasksCal, name: c.tasksName || 'Tasks' }; };
@@ -27,6 +27,8 @@ const watchedCals = () => { const c = cfg(); return [...new Set([c.tasksCal, c.e
 // Pick the dedicated "deberes" / "exámenes" calendars once if they exist and the user still uses the generic one.
 function autoPick(list) {
   const c = cfg(); const patch = {};
+  const done = list.find((x) => /complet|hechas?\b|fetes?\b|done/i.test(x.name));
+  if (done && !c.doneSet) { setCfg({ doneCal: done.id, doneName: done.name, doneSet: true }); toast(`Al marcar algo como hecho se moverá a «${done.name}». Puedes cambiarlo en Configurar.`, 'info', 7000); }
   const deb = list.find((x) => /^(deberes|deures|homework)$/i.test(x.name)); const exa = list.find((x) => /^(ex[aà]menes|exàmens|examens|exams?)$/i.test(x.name));
   if (!c.autoPicked) {
     if (deb && (!c.tasksCal || /^tasks$/i.test(c.tasksName))) Object.assign(patch, { tasksCal: deb.id, tasksName: deb.name });
@@ -230,18 +232,46 @@ async function runHomework(a) {
   void c;
   return `Apuntado en ${target.name} el ${fmtDay(a.date).toLowerCase()} de ${a.start} a ${a.end}, en amarillo.`;
 }
+// "Done" = move the event to the completed calendar (copy with ✅ there, then delete the original),
+// so hiding that calendar hides finished things. Safe order: create first, delete second; if the
+// delete fails the copy is removed again and we fall back to graying the original with ✅.
+// Events with guests or recurring ones are never moved (only grayed).
+async function moveToDone(calId, id, clean) {
+  const c = cfg();
+  if (!c.doneCal || c.doneCal === calId) return null;
+  const ev = await call(SERVERS.cal, 'get_event', { calendarId: calId, eventId: id }, { read: true, cache: false });
+  if (!ev || ev.recurringEventId || (Array.isArray(ev.attendees) && ev.attendees.some((a) => !a.self))) return null;
+  const allDay = !ev.start?.dateTime && !!ev.start?.date;
+  const input = { calendarId: c.doneCal, summary: `✅ ${clean}`, colorId: COLOR_DONE, timeZone: ev.start?.timeZone || TZ,
+    startTime: allDay ? `${ev.start.date}T00:00:00` : isoLocal(ev.start.dateTime), endTime: allDay ? `${ev.end?.date || ev.start.date}T00:00:00` : isoLocal(ev.end?.dateTime || ev.start.dateTime) };
+  if (allDay) input.allDay = true;
+  if (ev.description) input.description = String(ev.description);
+  if (ev.location) input.location = String(ev.location);
+  const copy = await call(SERVERS.cal, 'create_event', input);
+  const newId = String(copy?.id || '');
+  if (!newId) return null;
+  try { await call(SERVERS.cal, 'delete_event', { calendarId: calId, eventId: id }); }
+  catch (e) { await call(SERVERS.cal, 'delete_event', { calendarId: c.doneCal, eventId: newId }).catch(() => {}); return null; }
+  // local cache: the original disappears at once; the copy arrives with the next sync
+  await store.load('gcal').catch(() => {});
+  for (const d of store.col('gcal').all().filter((g) => g.eventId === id)) store.col('gcal').remove(d.id);
+  import('../core/gcal.js').then((g) => g.syncNow({ quiet: true })).catch(() => {});
+  bus.emit('calendar:change');
+  return { id: newId, calendarId: c.doneCal, name: c.doneName || 'Cosas Completadas' };
+}
 async function markDone({ id, summary, calendarId }) {
   const c = cfg();
   const clean = String(summary).replace(/^✅\s*/, '');
   const local = hw().all().find((h) => h.eventId === id);
   const calId = calendarId || local?.calendarId || c.tasksCal;
-  await call(SERVERS.cal, 'update_event', { calendarId: calId, eventId: id, colorId: COLOR_DONE, summary: `✅ ${clean}` });
+  const moved = await moveToDone(calId, id, clean);
+  if (!moved) await call(SERVERS.cal, 'update_event', { calendarId: calId, eventId: id, colorId: COLOR_DONE, summary: `✅ ${clean}` });
   if (local) {
-    hw().patch(local.id, { status: 'done', doneAt: Date.now(), summary: clean });
+    hw().patch(local.id, { status: 'done', doneAt: Date.now(), summary: clean, ...(moved ? { eventId: moved.id, calendarId: moved.calendarId, movedFrom: calId } : {}) });
     if (local.taskId && registry.enabled('planner')) { await store.load('tasks'); if (store.col('tasks').get(local.taskId)) store.col('tasks').patch(local.taskId, { status: 'done', doneAt: Date.now() }); }
   } else hw().put({ eventId: id, calendarId: calId, summary: clean, title: clean, date: '', status: 'done', doneAt: Date.now() });
   xp.event('task');
-  return `Hecho: «${clean}» ahora está en gris con ✅.`;
+  return moved ? `Hecho: «${clean}» movido a «${moved.name}» ✅.` : `Hecho: «${clean}» ahora está en gris con ✅.`;
 }
 
 // ---------- orchestration ----------
@@ -342,6 +372,7 @@ function setupHtml() {
         ${st.sheets?.length ? `<div class="rows" style="margin-top:6px">${st.sheets.map((s) => `<div class="row" data-sheet="${esc(s.id)}" data-name="${esc(s.name)}">${icon('file', 14)}<span class="grow t">${esc(s.name)}</span>${s.id === c.sheetId ? icon('check', 14) : ''}</div>`).join('')}</div>` : ''}</div>
       <div class="field"><div class="lbl">2. Calendario de deberes</div>${calSelect('tasksCal', c.tasksCal, c.tasksName)}</div>
       <div class="field"><div class="lbl">2b. Calendario de exámenes (opcional)</div>${calSelect('examCal', c.examCal, c.examName)}<div class="hint">Los exámenes y controles se apuntan aquí; si no eliges ninguno, van al de deberes.</div></div>
+      <div class="field"><div class="lbl">2c. Calendario de cosas hechas (opcional)</div>${calSelect('doneCal', c.doneCal, c.doneName)}<div class="hint">Al marcar algo como hecho, se crea con ✅ en este calendario y se borra del original (así, ocultándolo, dejas de ver lo terminado). Sin elegir: solo se pone en gris con ✅.</div></div>
       <div class="field"><div class="lbl">3. Calendario con tu horario de clases</div>${calSelect('classCal', c.classCal, c.className)}<div class="hint">Los deberes se ponen a la hora de esa asignatura.</div></div>
     </div>
     <label class="check-row"><input type="checkbox" id="sc-confirm" ${c.confirm ? 'checked' : ''}> Enseñarme una vista previa antes de guardar</label>
@@ -449,7 +480,7 @@ function wire() {
   on(el, 'click', '[data-ex]', (e, b) => { const i = el.querySelector('#sc-in'); i.value = b.dataset.ex; i.focus(); });
   on(el, 'change', '[name=h-cls]', (e, r) => { const a = st.action; const k = a.classes[+r.value]; el.querySelector('#h-start').value = hhmm(k.start); el.querySelector('#h-end').value = hhmm(k.end); });
   on(el, 'change', '[data-re]', () => { const a = readPreview(); if (a.stage === 'preview') { st.action = { ...a, stage: 'needs', msg: '' }; render(); } });
-  on(el, 'change', '[data-cal]', (e, s) => { const c = st.calendars.find((x) => x.id === s.value); setCfg({ [s.dataset.cal]: s.value, [{ tasksCal: 'tasksName', examCal: 'examName', classCal: 'className' }[s.dataset.cal]]: c?.name || '', autoPicked: true }); if (s.dataset.cal !== 'classCal') sync(); });
+  on(el, 'change', '[data-cal]', (e, s) => { const c = st.calendars.find((x) => x.id === s.value); setCfg({ [s.dataset.cal]: s.value, [{ tasksCal: 'tasksName', examCal: 'examName', doneCal: 'doneName', classCal: 'className' }[s.dataset.cal]]: c?.name || '', autoPicked: true, ...(s.dataset.cal === 'doneCal' ? { doneSet: true } : {}) }); if (s.dataset.cal !== 'classCal') sync(); });
   on(el, 'change', '#sc-confirm', (e, c) => setCfg({ confirm: c.checked }));
   on(el, 'click', '[data-sheet]', (e, r) => useSheet(r.dataset.sheet, r.dataset.name));
   on(el, 'change', '[data-done]', async (e, c) => {
