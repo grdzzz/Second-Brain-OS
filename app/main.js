@@ -113,9 +113,9 @@ function wire() {
 
 async function systemUpdateNotice() {
   const v = store.meta('osVersion', {});
-  if (v.noticed === '2.1.0') return;
-  store.setMeta('osVersion', { noticed: '2.1.0' });
-  bus.emit('notify', { key: 'sys:2.1.0', cat: 'sistema', app: 'calendar', title: 'Calendario: ahora las capas son tus calendarios de Google', body: 'Las categorías antiguas se han quitado (ningún evento se ha borrado) y los calendarios nuevos de Google se añaden solos. Hay una copia interna previa en Ajustes → Datos.', link: { app: 'calendar', params: { view: 'month' } } });
+  if (v.noticed === '2.6.0') return;
+  store.setMeta('osVersion', { noticed: '2.6.0' });
+  bus.emit('notify', { key: 'sys:2.6.0', cat: 'sistema', app: 'settings', title: 'Nuevo: avisos de exámenes y deberes en el móvil', body: 'Actívalos en Ajustes → En el móvil (llegan con la app Google Calendar). Ahí también tienes cómo poner la app en la pantalla de inicio del iPhone.', link: { app: 'settings', params: { section: 'movil' } } });
 }
 
 const SAFE = (() => { try { return localStorage.getItem('sb-safe') === '1'; } catch { return false; } })();

@@ -181,6 +181,30 @@ try {
   const flaky = await ev(async () => { const g = await import('./app/core/gcal.js'); await g.refreshCalendars(); await g.refreshCalendars(); await g.syncNow(); const cal = await import('./app/core/calendar.js'); return { n: g.meta().calendars.length, layers: cal.cats().length, cached: (await import('./app/core/store.js')).store.col('gcal').all().some((x) => x.eventId === 'ne1') }; });
   await ev(() => localStorage.removeItem('__mockcalsFlaky'));
   ok('flaky calendar list does not drop calendars or their events', flaky.n === 6 && flaky.layers === 6 && flaky.cached, JSON.stringify(flaky));
+  // local mirrors follow Google after a sync: deleted/moved → gone (+ mirrored task hidden), ✅ in Google → done
+  const rc = await ev(async () => {
+    const { store } = await import('./app/core/store.js'); const g = await import('./app/core/gcal.js');
+    const k = JSON.parse(localStorage.getItem('__mockcals')).find((c) => c.summary === 'deberes').events[0].start.dateTime.slice(0, 10);
+    store.col('homework').put({ id: 'hwnd1', eventId: 'nd1', calendarId: 'deberes@group.calendar.example.test', summary: 'Xarxes - Actividad Materials', date: k, status: 'pending' });
+    store.col('tasks').put({ id: 'tnd1', title: 'Xarxes - Actividad Materials', status: 'todo', due: new Date(k + 'T12:00:00').getTime(), eventId: 'nd1' });
+    const cals = JSON.parse(localStorage.getItem('__mockcals')); cals.find((c) => c.summary === 'deberes').events[0].summary = '✅ Xarxes - Actividad Materials'; cals.find((c) => c.summary === 'deberes').events[0].updated = new Date().toISOString(); localStorage.setItem('__mockcals', JSON.stringify(cals));
+    await g.syncNow(); await new Promise((r) => setTimeout(r, 300));
+    const hw = store.col('homework').all(), ts = store.col('tasks').all();
+    return { doneHw: hw.find((h) => h.id === 'hwnd1')?.status, doneTask: ts.find((t) => t.id === 'tnd1')?.status, goneHw: hw.filter((h) => ['oldA', 'oldB'].includes(h.eventId)).map((h) => h.status).join(), linkGone: ts.filter((t) => ['oldA', 'oldB'].includes(t.eventId)).every((t) => t.linkGone) };
+  });
+  ok('mirrors reconciled with Google: ✅ → done, deleted/moved → gone', rc.doneHw === 'done' && rc.doneTask === 'done' && rc.goneHw === 'gone,gone' && rc.linkGone, JSON.stringify(rc));
+  // phone alerts = Google Calendar popup reminders on exams and homework (explicit opt-in)
+  const ph = await ev(async () => {
+    const { store } = await import('./app/core/store.js'); const g = await import('./app/core/gcal.js');
+    const cand = g.phoneCandidates().map((c) => c.doc.summary + ':' + c.kind).sort();
+    window.__gupd = [];
+    store.setMeta('phoneAlerts', { on: true });
+    const n1 = await g.applyPhoneAlerts({ limit: 30 }); const n2 = await g.applyPhoneAlerts({ limit: 30 });
+    const writes = window.__gupd.filter((w) => w.overrideReminders).map((w) => w.eventId + ':' + w.overrideReminders.map((r) => r.method + r.minutes).join('/'));
+    const off = await g.removePhoneAlerts();
+    return { cand, n1, n2, writes, off, on: g.phone().on };
+  });
+  ok('phone alerts: exam 2d/1d/1h + homework 1d/1h, once, removable', ph.cand.includes('S.O. - Examen VirtualBox:exam') && ph.n1 === ph.cand.length && ph.n2 === 0 && ph.writes.includes('ne1:popup2880/popup1440/popup60') && ph.off === ph.n1 && !ph.on, JSON.stringify(ph));
   await shot('os-integrations');
   // app → Google
   const created = await ev(async () => { const g = await import('./app/core/gcal.js'); const t = new Date(); t.setDate(t.getDate() + 3); t.setHours(10, 0, 0, 0); window.__createdAt = t.getTime(); await g.createEvent({ title: 'Prueba sync', start: t.getTime(), end: t.getTime() + 3600000, calendarId: 'tasks@example.test' }); const { store } = await import('./app/core/store.js'); return store.col('gcal').all().filter((x) => x.summary === 'Prueba sync').length; });
@@ -278,6 +302,23 @@ try {
   await page.click('.win[data-app=workout] [data-tab=legs]');
   wk1.legs = await page.locator('.win[data-app=workout] .wk-ex').count();
   ok('Entreno: sets saved, rest timer, history, progression, 48 h warning', wk1.push === 6 && wk1.legs === 5 && wk1.rest && wk1.saved && wk1.hint === 1 && /48 h/.test(wk1.warn48) && wk1.video === 'https://www.youtube.com/results?search_query=Dumbbell+lateral+raise+form', JSON.stringify(wk1));
+  await ev(() => window.__sbos.wm.closeAll());
+
+  // ---- 8c. desktop badges clear when the app is opened, come back only for new items
+  await ev(() => window.__sbos.wm.closeAll());
+  const bd = await ev(async () => {
+    const { store } = await import('./app/core/store.js'); const { badgeFor } = await import('./app/shell/apps.js');
+    const today = new Date(); const k = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    store.col('homework').put({ id: 'hwb1', summary: 'IPO - Badge', date: k, status: 'pending' });
+    const before = badgeFor({ type: 'app', app: 'school' });
+    await window.__sbos.wm.open('school'); await new Promise((r) => setTimeout(r, 400));
+    const after = badgeFor({ type: 'app', app: 'school' });
+    store.col('homework').put({ id: 'hwb2', summary: 'IPO - Nuevo', date: k, status: 'pending' });
+    const fresh = badgeFor({ type: 'app', app: 'school' });
+    store.col('homework').patch('hwb1', { status: 'done' }); store.col('homework').patch('hwb2', { status: 'done' });
+    return { before, after, fresh };
+  });
+  ok('badge clears on opening the app and returns only for new items', bd.before >= 1 && bd.after === 0 && bd.fresh === 1, JSON.stringify(bd));
   await ev(() => window.__sbos.wm.closeAll());
 
   // ---- 8b. focus mode: Pomodoro → DND + widgets hidden + today's calendar beside; session logged

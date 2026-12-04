@@ -47,17 +47,32 @@ export function defaultDesktop() {
 }
 
 // Badges from loaded data only (never forces loads; updates when data arrives).
+// A badge shows the items NOT YET SEEN: opening the app marks the current ones as seen
+// (meta 'badgeSeen'), so a badge can always be cleared and only comes back for new items.
+export function badgeItems(id) {
+  if (!id || !registry.enabled(id)) return [];
+  const col = (k) => (store.col(k).loaded ? store.col(k).all() : []);
+  const tomorrow = dayKey(Date.now() + DAY);
+  if (id === 'school') return col('homework').filter((h) => h.status === 'pending' && h.date && h.date <= tomorrow).map((h) => `${h.id}@${h.date}`);
+  if (id === 'planner') {
+    const goneHw = new Set(col('homework').filter((h) => h.status === 'gone' && h.eventId).map((h) => h.eventId));
+    return col('tasks').filter((t) => t.status !== 'done' && !t.linkGone && !(t.eventId && goneHw.has(t.eventId)) && t.due && t.due < startOfDay() + 2 * DAY).map((t) => `${t.id}@${dayKey(t.due)}`);
+  }
+  if (id === 'flashcards') return col('cards').filter((c) => c.srs?.last && (c.srs.due || 0) <= Date.now()).map((c) => `${c.id}@${dayKey(c.srs.due || 0)}`);
+  if (id === 'calendar') return col('exams').filter((x) => x.date >= startOfDay() && x.date < startOfDay() + 3 * DAY).map((x) => x.id);
+  return [];
+}
+const seen = () => store.meta('badgeSeen', {});
+export function markSeen(id) {
+  const items = badgeItems(id);
+  const cur = seen()[id] || [];
+  if (items.every((x) => cur.includes(x)) && cur.length <= items.length + 50) return false;
+  store.setMeta('badgeSeen', { [id]: [...new Set([...cur.filter((x) => items.includes(x)), ...items])] });
+  return true;
+}
 export function badgeFor(item, unread = 0) {
   if (item.type === 'folder') return (item.items || []).reduce((a, x) => a + badgeFor(x, unread), 0);
   if (item.type === 'action' && item.action === 'notifications') return unread;
-  const id = item.app;
-  if (!id || !registry.enabled(id)) return 0;
-  const col = (k) => (store.col(k).loaded ? store.col(k).all() : []);
-  const today = dayKey();
-  if (id === 'school') return col('homework').filter((h) => h.status === 'pending' && h.date && h.date <= dayKey(Date.now() + DAY)).length;
-  if (id === 'planner') return col('tasks').filter((t) => t.status !== 'done' && t.due && t.due < startOfDay() + DAY).length;
-  if (id === 'flashcards') return col('cards').filter((c) => !c.srs?.last || (c.srs.due || 0) <= Date.now()).length > 0 ? col('cards').filter((c) => c.srs?.last && (c.srs.due || 0) <= Date.now()).length : 0;
-  if (id === 'calendar') return col('exams').filter((x) => x.date >= startOfDay() && x.date < startOfDay() + 3 * DAY).length;
-  void today;
-  return 0;
+  const s = new Set(seen()[item.app] || []);
+  return badgeItems(item.app).filter((x) => !s.has(x)).length;
 }

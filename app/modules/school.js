@@ -215,8 +215,12 @@ async function runHomework(a) {
   if (!a.start || !a.end) throw { msg: 'Indica la hora de inicio y fin.' };
   const target = calFor(a.summary);
   const input = { calendarId: target.id, summary: a.summary, startTime: `${a.date}T${a.start}:00`, endTime: `${a.date}T${a.end}:00`, timeZone: TZ, colorId: COLOR_TODO };
+  const g = await import('../core/gcal.js');
+  const ph = g.phone(); const rem = ph.on ? (isExam(a.summary) ? ph.exam : ph.hw) : null; // phone alert (Google Calendar app)
+  if (rem?.length) input.overrideReminders = rem.map((minutes) => ({ method: 'popup', minutes }));
   const p = await call(SERVERS.cal, 'create_event', input);
   const eventId = String(p?.id || p?.event?.id || p?.eventId || '');
+  if (eventId && rem?.length) g.markApplied(eventId, rem);
   let taskId = null;
   if (registry.enabled('planner')) {
     await store.load('tasks');

@@ -7,14 +7,14 @@ import { calMeta, setCalMeta, cats } from '../core/calendar.js';
 import { fmtRel } from '../core/util.js';
 import { status as aiStatus } from '../core/ai.js';
 import { icon } from '../core/icons.js';
-import { on, toast, modal, confirmDialog, saveFile, formDialog } from '../core/ui.js';
+import { on, toast, modal, confirmDialog, saveFile, formDialog, copyText } from '../core/ui.js';
 import { bus, esc, fmtBytes, uid, DAY, startOfDay, debounce, fmtDateTime } from '../core/util.js';
 import { subjects, createSubject } from '../core/subjects.js';
 import { perf, errorLog } from '../main.js';
 
 let el, ctx, offPrefs = null;
 const offs2 = [];
-export const APP_VERSION = '2.5.0';
+export const APP_VERSION = '2.6.0';
 
 function section(title, body, sub = '', id = '') { return `<div class="card" style="margin-bottom:14px;scroll-margin-top:12px" ${id ? `id="sec-${id}"` : ''}><div class="card-head"><h3>${title}</h3>${sub ? `<span class="act small muted">${sub}</span>` : ''}</div>${body}</div>`; }
 
@@ -28,6 +28,7 @@ async function render() {
   ${section('Perfil', `<div class="field"><label class="lbl" for="s-name">Tu nombre (para el saludo)</label><input class="input" id="s-name" value="${esc(p.name)}" style="max-width:320px"></div>`)}
   ${section('Personalización', personalization(p), '', 'personalizacion')}
   ${section('Integraciones · Google Calendar', integrations(), '', 'integraciones')}
+  ${section('En el móvil · acceso directo y avisos', mobile(), '', 'movil')}
   ${section('Inteligencia artificial', `<p class="small muted">Las funciones de IA usan tu cuenta de Claude a través del entorno de Artifacts (sin claves ni pagos extra). Solo se llama a Claude cuando pulsas una acción; nunca al navegar.</p>
     <div class="cap-box"><div>Estado<br><b>${ai.available === null ? 'comprobando…' : ai.ready ? 'Disponible' : ai.disabled ? 'Sin permiso' : 'No disponible en esta vista'}</b></div><div>Imágenes<br><b>${ai.images ? 'Sí (hasta ' + ai.images.maxCount + ' por petición)' : 'No'}</b></div><div>Peticiones realizadas<br><b>${stats.calls}</b></div><div>Texto enviado<br><b>${fmtBytes(stats.inBytes)}</b></div><div>Tiempo medio<br><b>${stats.calls ? (stats.ms / stats.calls / 1000).toFixed(1) + ' s' : '—'}</b></div></div>
     <div class="field"><div class="lbl">Calidad del modelo</div><div class="seg">${[['fast', 'Rápida'], ['balanced', 'Equilibrada'], ['max', 'Máxima (resúmenes)']].map(([v, l]) => `<button class="${p.aiQuality === v ? 'on' : ''}" data-q="${v}">${l}</button>`).join('')}</div><div class="hint">Las tareas pequeñas siempre usan el modelo rápido. “Máxima” usa el modelo más capaz para generar resúmenes (más lento).</div></div>`)}
@@ -75,6 +76,31 @@ function personalization(p) {
 
 // ---------- Integraciones · Google Calendar ----------
 let permState = '…';
+// ---------- phone: home-screen shortcut + alerts through Google Calendar ----------
+const ARTIFACT_URL = 'https://claude.ai/artifact/VaKWpbFTzkMfSsPKURhw1F';
+const EXAM_OPTS = [['2880,1440,60', '2 días, 1 día y 1 hora antes'], ['1440,60', '1 día y 1 hora antes'], ['1440,120', '1 día y 2 horas antes'], ['1440', '1 día antes']];
+const HW_OPTS = [['1440,60', '1 día y 1 hora antes'], ['1440', '1 día antes'], ['720,60', '12 horas y 1 hora antes'], ['60', '1 hora antes']];
+const csv = (a) => (a || []).slice().sort((x, y) => y - x).join(',');
+function mobile() {
+  const g = gcal.meta(), p = gcal.phone();
+  const pend = g.connected ? gcal.phoneCandidates() : [];
+  const applied = Object.keys(p.applied || {}).length;
+  const sel = (id, opts, val) => `<select class="input" data-ph="${id}">${opts.map(([v, l]) => `<option value="${v}" ${v === csv(val) ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  return `<div class="lbl">Acceso directo en el iPhone</div>
+    <ol class="small" style="margin:4px 0 10px;padding-left:18px;line-height:1.7">
+      <li>Abre <b>Safari</b> en el iPhone (con tu cuenta de Claude iniciada) y pega el enlace de la app.</li>
+      <li>Toca <b>Compartir</b> (el cuadrado con la flecha) → <b>Añadir a pantalla de inicio</b> → ponle de nombre «Second Brain» → <b>Añadir</b>.</li>
+      <li>Se abrirá a pantalla completa como una app. Si prefieres tu propio icono: app <b>Atajos</b> → <b>+</b> → «Abrir URL» con el enlace → Compartir → Añadir a pantalla de inicio (ahí eliges icono y color).</li>
+    </ol>
+    <button class="btn btn-sm" data-m="copy">${icon('copy', 13)}Copiar enlace de la app</button>
+    <div class="lbl" style="margin-top:16px">Avisos al móvil (exámenes y recordatorios)</div>
+    <p class="small muted" style="margin:2px 0 8px">Una app dentro de Claude no puede mandar notificaciones push por sí sola. Lo que sí llega al móvil como notificación real son los <b>recordatorios de Google Calendar</b>: activando esto, la app pone avisos a tus exámenes (calendario «examenes» o títulos con «Examen/Control») y a tus deberes y entregas (calendarios tipo «deberes»/«Tasks»). Necesitas la app <b>Google Calendar</b> en el iPhone con las notificaciones permitidas.</p>
+    ${!g.connected ? '<p class="small" style="color:var(--warn)">Conecta antes Google Calendar (arriba).</p>' : `
+    <div class="form-grid">${row('Exámenes', sel('exam', EXAM_OPTS, p.exam))}${row('Deberes y recordatorios', sel('hw', HW_OPTS, p.hw))}</div>
+    <label class="check-row"><input type="checkbox" data-ph-on ${p.on ? 'checked' : ''}> Activar avisos al móvil</label>
+    <p class="small dim" style="margin:4px 0 0">${p.on ? `Activo · ${applied} evento(s) con aviso${pend.length ? ` · ${pend.length} pendiente(s), se ponen en la próxima sincronización` : ''}.` : `${pend.length} evento(s) de los próximos 60 días recibirían aviso.`} No se tocan los eventos con avisos que hayas puesto tú, con invitados ni los que se repiten. Al crear un evento en Google desde el Calendario, el campo «Recordatorio» también te avisa en el móvil.</p>`}`;
+}
+
 function integrations() {
   const g = gcal.meta(), s = gcal.status();
   const tz = calMeta().tz;
@@ -186,6 +212,26 @@ function wire() {
   on(el, 'change', '[data-gsel]', (e, c) => { gcal.setCalendar(c.dataset.gsel, { selected: c.checked }); if (c.checked) gcal.syncNow({ quiet: true }); });
   on(el, 'change', '[data-gcolor]', (e, s) => gcal.setCalendar(s.dataset.gcolor, { color: s.value }));
   on(el, 'change', '[data-gdef]', (e, s) => store.setMeta('gcal', { defaultCal: s.value }));
+  on(el, 'click', '[data-m=copy]', async () => { await copyText(ARTIFACT_URL); toast('Enlace copiado: pégalo en Safari en el iPhone', 'ok'); });
+  on(el, 'change', '[data-ph]', async (e, s) => {
+    store.setMeta('phoneAlerts', { [s.dataset.ph]: s.value.split(',').map(Number) });
+    if (gcal.phone().on) { const n = await gcal.applyPhoneAlerts({ limit: 20 }).catch(() => 0); toast(n ? `Avisos actualizados en ${n} evento(s)` : 'Guardado', 'ok'); }
+    render();
+  });
+  on(el, 'change', '[data-ph-on]', async (e, c) => {
+    if (c.checked) {
+      const n = gcal.phoneCandidates().length;
+      if (!(await confirmDialog(`Se añadirán recordatorios de Google Calendar a ${n} examen(es) y deberes de tus calendarios (próximos 60 días) y a los nuevos que vayan apareciendo. Te llegarán como notificación al iPhone a través de la app Google Calendar. ¿Activar?`, { title: 'Avisos al móvil', ok: 'Activar' }))) { c.checked = false; return; }
+      store.setMeta('phoneAlerts', { on: true });
+      c.disabled = true;
+      try { const done = await gcal.applyPhoneAlerts({ limit: 30 }); toast(`Avisos puestos en ${done} evento(s)`, 'ok'); } catch (err) { toast(err?.msg || 'No se pudieron poner los avisos', 'error'); }
+    } else {
+      const k = Object.keys(gcal.phone().applied || {}).length;
+      if (k && await confirmDialog(`¿Quitar también los avisos que puse en ${k} evento(s)? (vuelven a los avisos por defecto de su calendario)`, { title: 'Desactivar avisos', ok: 'Quitar avisos' })) { const n = await gcal.removePhoneAlerts(); toast(`Avisos quitados de ${n} evento(s)`, 'ok'); }
+      else store.setMeta('phoneAlerts', { on: false });
+    }
+    render();
+  });
   on(el, 'change', '[data-gint]', (e, s) => { store.setMeta('gcal', { interval: Number(s.value) }); gcal.startAuto(); });
   on(el, 'change', '[data-gauto]', (e, c) => { store.setMeta('gcal', { auto: c.checked }); c.checked ? gcal.startAuto() : gcal.stopAuto(); });
   on(el, 'change', '[data-tz]', (e, i) => { try { new Intl.DateTimeFormat('es', { timeZone: i.value }); setCalMeta({ tz: i.value }); toast('Zona horaria guardada', 'ok'); } catch { toast('Zona horaria no válida (ej. Europe/Madrid)', 'error'); i.value = calMeta().tz; } });

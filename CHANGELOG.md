@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.6.0 — 2026-12-04
+- **Badges that could not be cleared** (Notas y deberes, Planificador): desktop badges now count only
+  items not yet seen; opening/focusing the app clears them (meta `badgeSeen`) and they return only
+  for new items. The Planner badge ignores mirrored tasks whose Google event was deleted/moved.
+- **Local mirrors follow Google** (`core/reconcile.js`, after every sync, cache only, no extra calls):
+  homework/tasks whose Google event is ✅ / graphite, or whose item appears done in a "completed"
+  calendar, become done; mirrors of deleted/moved events become `gone` / `linkGone` (kept, hidden).
+  Verified against the real data that caused the stuck badges.
+- **Avisos al móvil** (Ajustes → En el móvil): an artifact cannot send push notifications, so — with
+  explicit opt-in and a confirmation — exams (2 d, 1 d, 1 h) and homework/reminders (1 d, 1 h) in the
+  user's own writable calendars get Google Calendar popup reminders, which the Google Calendar app
+  delivers as native iPhone notifications. Configurable; never touches events with the user's own
+  reminders, attendees or recurrence; ≤ 8 updates per sync; switching off restores default reminders.
+  New Google events created from the Calendar use the «Recordatorio» field as a phone reminder, and
+  Notas y deberes adds them to new homework/exams.
+- **iPhone home-screen shortcut**: step-by-step guide + «Copiar enlace» in the same section.
+
 ## 2.5.0 — 2026-12-03
 - **Entreno** (new app, mobile first): the user's home routines PUSH and PIERNA as tabs, with the
   exact data they wrote. Per exercise: ES/EN name, sets×reps, RIR, rest, starting weight; one row per

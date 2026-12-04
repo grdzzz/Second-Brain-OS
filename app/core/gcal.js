@@ -96,7 +96,7 @@ function norm(ev, cal) {
   return {
     id: docId(cal.key, ev.id), calKey: cal.key, calendarId: cal.id, eventId: String(ev.id), summary: String(ev.summary || ''), description: String(ev.description || '').slice(0, 4000),
     location: String(ev.location || ''), htmlLink: httpsOnly(ev.htmlLink), colorId: ev.colorId || '', recurringEventId: ev.recurringEventId || '', updated: ev.updated || '',
-    status: ev.status || 'confirmed', attendees: Array.isArray(ev.attendees) ? ev.attendees.filter((a) => !a.self).length : 0, start, end: Math.max(end, start), allDay,
+    customRem: ev.useDefaultReminders === false || ev.reminders?.useDefault === false, status: ev.status || 'confirmed', attendees: Array.isArray(ev.attendees) ? ev.attendees.filter((a) => !a.self).length : 0, start, end: Math.max(end, start), allDay,
   };
 }
 
@@ -137,6 +137,10 @@ export async function syncRange(from, to, { quiet = false } = {}) {
   setMeta({ calendars: meta().calendars.map((c) => (roles[c.id] ? { ...c, accessRole: roles[c.id] } : c)), lastSync: err ? m.lastSync : Date.now(), lastError: err, errors });
   if (err && !quiet) bus.emit('notify', { key: 'gsync:' + err.slice(0, 40) + ':' + new Date().getHours(), cat: 'sync', app: 'calendar', title: 'Error al sincronizar Google Calendar', body: err });
   bus.emit('calendar:change');
+  if (!err) {
+    await import('./reconcile.js').then((r) => r.reconcile()).catch((e) => console.warn('reconcile', e));
+    if (phone().on) await applyPhoneAlerts().catch((e) => console.warn('phone alerts', e));
+  }
 }
 function apply(cal, from, to, items, complete) {
   const c = col();
@@ -179,7 +183,7 @@ export function stopAuto() { clearInterval(st.timer); st.timer = null; if (st.vi
 
 // ---------- writes ----------
 const calById = (id) => meta().calendars.find((c) => c.id === id);
-export async function createEvent({ title, start, end, allDay, description, location, rrule, calendarId }) {
+export async function createEvent({ title, start, end, allDay, description, location, rrule, calendarId, reminders }) {
   const cal = calById(calendarId || meta().defaultCal);
   if (!cal) throw { msg: 'Elige un calendario de Google para guardar el evento.' };
   const input = { calendarId: cal.id, summary: title, timeZone: tz() };
@@ -188,7 +192,10 @@ export async function createEvent({ title, start, end, allDay, description, loca
   if (description) input.description = description;
   if (location) input.location = location;
   if (rrule) input.recurrenceData = [rrule];
+  const rem = reminders?.length ? reminders : phoneMinutesFor(cal, title);
+  if (rem?.length) input.overrideReminders = rem.map((minutes) => ({ method: 'popup', minutes }));
   const ev = await call(S, 'create_event', input);
+  if (ev?.id && rem?.length && !reminders?.length) markApplied(String(ev.id), rem);
   if (ev?.id) store.col('gcal').put(norm(ev, cal));
   else setTimeout(() => syncNow({ quiet: true }), 500); // unknown shape: reconcile by re-reading
   bus.emit('calendar:change');
@@ -248,3 +255,60 @@ export async function uploadLocal(localEvent, calendarId) {
 }
 export const writableCalendars = () => meta().calendars.filter((c) => c.selected && (!c.accessRole || ['owner', 'writer'].includes(c.accessRole)));
 void sleep;
+
+// ---------- phone alerts (iPhone/Android notifications through the Google Calendar app) ----------
+// An artifact cannot send push notifications itself (no service worker, no server). What CAN reach
+// the phone are Google Calendar reminders: the Google Calendar app notifies natively. With the
+// user's explicit OK (Ajustes → Integraciones), exams and homework/reminders in the user's own
+// writable calendars get popup reminders. Events with the user's own custom reminders, attendees
+// or recurrence are never touched. At most 8 updates per sync (gentle on the connector).
+export const phone = () => store.meta('phoneAlerts', { on: false, exam: [2880, 1440, 60], hw: [1440, 60], applied: {} });
+const EXAM_RE = /\bexamen|\bcontrol\b|\bprova\b|\bexam\b/i;
+export function phoneKind(cal, title) {
+  if (!cal || /^[✅✔]/u.test(title || '')) return null;
+  const role = cal.role || roleOf(cal.name);
+  if (role === 'examenes' || EXAM_RE.test(title || '')) return role === 'festivos' || role === 'completadas' ? null : 'exam';
+  if (role === 'entregas') return 'hw';
+  return null;
+}
+function phoneMinutesFor(cal, title) { const p = phone(); if (!p.on) return null; const k = phoneKind(cal, title); return k ? p[k] : null; }
+const sig = (mins) => mins.slice().sort((a, b) => b - a).join(',');
+export function markApplied(eventId, mins) { store.setMeta('phoneAlerts', { applied: { ...phone().applied, [eventId]: sig(mins) } }); }
+// events that would get (or need refreshed) reminders
+export function phoneCandidates(horizonDays = 60) {
+  const p = phone(); const now = Date.now();
+  const cals = new Map(meta().calendars.filter((c) => c.selected && (!c.accessRole || ['owner', 'writer'].includes(c.accessRole))).map((c) => [c.key, c]));
+  return store.col('gcal').all().filter((g) => {
+    const cal = cals.get(g.calKey); const k = phoneKind(cal, g.summary);
+    if (!k || g.start <= now || g.start > now + horizonDays * DAY || g.attendees > 0 || g.recurringEventId || g.status === 'cancelled') return false;
+    const mine = p.applied[g.eventId];
+    if (mine === sig(p[k])) return false;            // already done with these settings
+    if (g.customRem && !mine) return false;          // the user's own reminders: respect them
+    return true;
+  }).map((g) => ({ doc: g, kind: phoneKind(cals.get(g.calKey), g.summary) }));
+}
+export async function applyPhoneAlerts({ limit = 8 } = {}) {
+  const p = phone(); if (!p.on) return 0;
+  let n = 0;
+  for (const { doc, kind } of phoneCandidates().slice(0, limit)) {
+    const mins = p[kind];
+    try {
+      const ev = await call(S, 'update_event', { calendarId: doc.calendarId, eventId: doc.eventId, overrideReminders: mins.map((minutes) => ({ method: 'popup', minutes })), notificationLevel: 'NONE' });
+      const cal = meta().calendars.find((c) => c.key === doc.calKey);
+      if (ev?.id && cal) store.col('gcal').put(norm(ev, cal)); else store.col('gcal').patch(doc.id, { customRem: true });
+      markApplied(doc.eventId, mins); n++;
+    } catch (e) { console.warn('phone alert', doc.summary, connectorError(e, S)); break; }
+  }
+  return n;
+}
+// turn off: give the events we touched back their calendar's default reminders
+export async function removePhoneAlerts() {
+  const p = phone(); const ids = Object.keys(p.applied || {});
+  const docs = store.col('gcal').all().filter((g) => ids.includes(g.eventId) && g.start > Date.now());
+  let n = 0;
+  for (const d of docs) {
+    try { await call(S, 'update_event', { calendarId: d.calendarId, eventId: d.eventId, useDefaultReminders: true, notificationLevel: 'NONE' }); store.col('gcal').patch(d.id, { customRem: false }); n++; } catch (e) { console.warn('phone alert off', connectorError(e, S)); }
+  }
+  store.setMeta('phoneAlerts', { on: false, applied: {} });
+  return n;
+}

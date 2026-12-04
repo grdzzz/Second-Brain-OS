@@ -65,7 +65,7 @@ export function focus(appId) {
   w.z = ++zTop; w.el.style.zIndex = w.z;
   if (w.minimized) { w.minimized = false; notifyVis(w, true); }
   for (const o of wins.values()) { o.el.classList.toggle('active', o === w); applyMode(o); }
-  bus.emit('wm:change'); saveGeo();
+  bus.emit('wm:change'); bus.emit('app:seen', appId); saveGeo();
 }
 function notifyVis(w, visible) { try { w.mod?.onVisibility?.(visible); } catch {} bus.emit('wm:visibility', { appId: w.appId, visible }); }
 

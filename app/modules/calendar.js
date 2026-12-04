@@ -282,7 +282,7 @@ async function editor(e = null, draft = {}) {
   try {
     if (isG) { await gcal.updateEvent(e.ref.id, { title: value.title.trim(), start: s, end: en, allDay: value.allDay, location: value.loc, description: value.desc }); toast('Evento actualizado en Google Calendar', 'ok'); }
     else if (local) cal.updateLocal(local.id, { title: value.title.trim(), start: s, end: en, allDay: value.allDay, cal: value.calsel, location: value.loc, description: value.desc, link, reminders: value.rem ? [Number(value.rem)] : [], priority: value.pri, rrule, files: value.files });
-    else if (layer?.gcal && layer.writable && g.connected && !value.localOnly) { await gcal.createEvent({ title: value.title.trim(), start: s, end: en, allDay: value.allDay, description: value.desc, location: value.loc, rrule: cal.toGoogleRRule(rrule), calendarId: layer.gcal }); toast(`Evento creado en Google Calendar · ${layer.name}`, 'ok'); }
+    else if (layer?.gcal && layer.writable && g.connected && !value.localOnly) { await gcal.createEvent({ title: value.title.trim(), start: s, end: en, allDay: value.allDay, description: value.desc, location: value.loc, rrule: cal.toGoogleRRule(rrule), calendarId: layer.gcal, reminders: value.rem ? [Number(value.rem)] : null }); toast(`Evento creado en Google Calendar · ${layer.name}`, 'ok'); }
     else { await cal.createLocal({ title: value.title.trim(), start: s, end: en, allDay: value.allDay, cal: layer?.id || '', location: value.loc, description: value.desc, link, reminders: value.rem ? [Number(value.rem)] : [], priority: value.pri, rrule, files: value.files }); toast('Evento creado', 'ok'); }
   } catch (err) { toast(err?.msg || err?.message || 'No se pudo guardar el evento.', 'error', 7000); }
 }

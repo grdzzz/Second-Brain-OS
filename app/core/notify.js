@@ -45,7 +45,7 @@ export async function scan() {
     }
     const hwIds = new Set(store.col('homework').all().map((h) => h.eventId).filter(Boolean)); // mirrored tasks: homework notifies once
     for (const t of store.col('tasks').all()) {
-      if (t.status === 'done' || !t.due || (t.eventId && hwIds.has(t.eventId))) continue;
+      if (t.status === 'done' || !t.due || t.linkGone || (t.eventId && hwIds.has(t.eventId))) continue;
       const d = Math.round((startOfDay(t.due) - startOfDay()) / DAY);
       if (d < 0) notify({ key: `overdue:${t.id}:${dayKey()}`, cat: 'tareas', app: 'planner', title: `Tarea vencida: ${t.title}`, body: `Vencía ${fmtDue(t.due)}`, link: { app: 'planner', params: { task: t.id } } });
       else if (d <= 1 && (t.kind === 'deliverable' || t.kind === 'project')) notify({ key: `due:${t.id}:${d}`, cat: 'entregas', app: 'planner', title: `Entrega ${d === 0 ? 'hoy' : 'mañana'}: ${t.title}`, link: { app: 'planner', params: { task: t.id } } });

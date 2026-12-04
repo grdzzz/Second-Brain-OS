@@ -9,7 +9,7 @@ import { esc, bus, uid, startOfDay, DAY, dayKey, fmtTime, debounce, cap } from '
 import { prefs, appearance, setAppearance } from '../core/prefs.js';
 import * as cal from '../core/calendar.js';
 import * as notify from '../core/notify.js';
-import { SPECIALISTS, defaultDesktop, appColor, badgeFor } from './apps.js';
+import { SPECIALISTS, defaultDesktop, appColor, badgeFor, markSeen } from './apps.js';
 import { OS_WIDGETS, DEFAULT_OS_WIDGETS, usableWidget } from '../widgets.js';
 import * as omni from './omnibox.js';
 import * as wm from './wm.js';
@@ -357,6 +357,7 @@ export function startLive() {
   const reWeek = debounce(() => root?.isConnected && renderWeek(), 250);
   bus.on('store:change', ({ kind }) => { if (!root?.isConnected) return; queue(kind); if (['homework', 'tasks', 'cards', 'exams', 'notifs'].includes(kind)) reIcons(); if (cal.KINDS.includes(kind)) reWeek(); });
   bus.on('calendar:change', () => { queue('calendar:change'); reWeek(); });
+  bus.on('app:seen', (id) => { if (markSeen(id)) reIcons(); }); // opening/focusing an app clears its badge
   bus.on('notifs', () => { queue('notifs:bus'); reIcons(); const b = root?.querySelector('#mob-bell'); if (b) b.textContent = notify.unread() || ''; });
   bus.on('modules:change', () => { if (!root?.isConnected) return; renderIcons(); renderChats(); renderQuick(); renderWidgets(); });
   // visual tokens (blur, transparency, wallpaper…) are pure CSS variables: only re-render on structural changes

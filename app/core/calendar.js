@@ -159,7 +159,7 @@ export function events(from, to, { includeHidden = false } = {}) {
   if (registry.enabled('planner')) {
     for (const x of col('exams')) if (x.date >= from - DAY && x.date < to) out.push(mk({ key: 'x:' + x.id, source: 'exam', title: 'Examen: ' + x.title, start: startOfDay(x.date), end: startOfDay(x.date) + DAY, allDay: true, cat: L('examenes'), type: 'examen', ref: { id: x.id }, editable: { move: true, resize: false, del: false } }));
     for (const t of col('tasks')) {
-      if (!t.due || t.status === 'done' || (t.eventId && (googleIds.has(t.eventId) || goneHw.has(t.eventId)))) continue;
+      if (!t.due || t.status === 'done' || t.linkGone || (t.eventId && (googleIds.has(t.eventId) || goneHw.has(t.eventId)))) continue;
       if (t.due < from - DAY || t.due >= to) continue;
       out.push(mk({ key: 't:' + t.id, source: 'task', title: t.title, start: startOfDay(t.due), end: startOfDay(t.due) + DAY, allDay: true, cat: L('entregas'), type: t.kind === 'deliverable' || t.kind === 'project' ? 'entrega' : 'recordatorio', priority: t.priority, ref: { id: t.id }, editable: { move: true, resize: false, del: false } }));
     }

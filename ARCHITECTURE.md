@@ -103,6 +103,14 @@ writes return the full event, delete returns `{status:'cancelled'}`.
   made in Google appear on the next refresh (focus, interval while open, or "Sincronizar ahora");
   nothing syncs while the artifact is closed. Display uses the device timezone.
 
+## Phone alerts & badges (2.6)
+- No push from an artifact (no service worker/server). Phone notifications are Google Calendar popup
+  reminders set through the connector (`gcal.applyPhoneAlerts`, meta `phoneAlerts`), delivered by the
+  Google Calendar app. Opt-in with confirmation; skips events with custom reminders/attendees/recurrence.
+- `core/reconcile.js` keeps homework/task mirrors in step with the Google cache after each sync.
+- Desktop badges = unseen items (`shell/apps.js` `badgeItems`/`markSeen`, meta `badgeSeen`);
+  `wm.focus` emits `app:seen`.
+
 ## Notifications & Claude tools (2.0)
 - `core/notify.js` stores notifications in kind `notifs` (dedupe key, read/trash), scans upcoming
   events (per-event reminder), exams (7/3/1/0 days), overdue tasks and homework; prefs (mute per
