@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.9.0 — 2026-12-04
+- Exam widget ring: number and «días» stacked and centred (were split into two grid rows); ring colour
+  by urgency (≤ 2 days red, ≤ 7 amber, else violet).
+- Desktop clock, date and week strip always in Spanish (were following the browser locale).
+- Week strip: no more truncated event titles; coloured dots per day and a small «Examen» / «Entrega»
+  tag (red/amber) only on days that matter.
+- Calendar opens scrolled to the first class or one hour before now (it opened at 00:00/01:00), and
+  keeps its scroll position across re-renders (sync, edits).
+- Narrow windows / phone: calendar views in one swipeable line, search on its own row; agenda shows
+  time over title with full width (titles were squeezed into a narrow column).
+- Phone: quick actions as icon-over-label tiles in a 4-column grid.
+
 ## 2.8.0 — 2026-12-04
 - 10 new wallpapers (pure CSS, no images): Lavanda, Amatista, Galaxia (with stars), Synthwave, Iris,
   Sakura, Boreal, Medianoche, Ascuas, Bosque. Each wallpaper is defined once (`html[data-wall=x] .os-wall,

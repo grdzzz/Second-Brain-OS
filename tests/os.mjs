@@ -240,7 +240,7 @@ try {
   ok('exam, deliverable and milestone appear in calendar', integ.every(Boolean), integ.join(','));
   ok('exam countdown widget updated live', /Ofimàtica/.test(await page.locator('[data-wg=exam]').textContent()));
   ok('deliveries widget shows deliverable', /Entrega Redes/.test(await page.locator('[data-wg=due]').textContent()));
-  ok('week strip shows exam', /Ofimàtica|Entrega Redes/.test(await page.locator('#d-week').textContent()));
+  ok('week strip shows exam', /Examen|Entrega/.test(await page.locator('#d-week').textContent()) && /Ofimàtica|Entrega Redes/.test(await page.locator('#d-week').innerHTML()));
 
   // ---- 7b. finance: recurring salary / payments (local, deterministic, idempotent)
   const rec = await ev(async () => {

@@ -67,10 +67,26 @@ function renderBody() {
   gcal.ensureRange(a, b);
   if (st.q.trim()) return (body.innerHTML = searchView());
   const v = st.view;
+  const keep = body.scrollTop; // re-renders (sync, edits) must not jump back to 00:00
   body.innerHTML = v === 'month' ? monthView(a, b) : v === 'year' ? yearView() : v === 'agenda' ? agendaView(a, b) : v === 'upcoming' ? upcomingView() : gridView(v === 'day' ? 1 : 7, a);
+  if (st.scrolled && keep) body.scrollTop = keep;
   if (v === 'day' || v === 'week') {
     const box = body.querySelector('.tg');
-    if (box && !st.scrolled) { body.scrollTop = Math.max(0, (Math.max(7, new Date().getHours() - 2)) * HH - 10); st.scrolled = true; }
+    if (box && !st.scrolled) {
+      // open at the earliest of: first timed event of the range, or one hour before now (never before 06:00)
+      const [a2, b2] = range();
+      const first = cal.events(a2, b2).filter((e) => !e.allDay).reduce((m, e) => Math.min(m, new Date(e.start).getHours()), 24);
+      const hour = Math.max(6, Math.min(first, new Date().getHours() - 1, 17));
+      let tries = 0;
+      const go = () => { // the window may still be opening (no size yet): retry for a few frames
+        const col0 = body.querySelector('.tg-col');
+        if (!col0 || !body.isConnected) return;
+        if (body.scrollHeight <= body.clientHeight + 4) { if (++tries < 40) requestAnimationFrame(go); return; }
+        body.scrollTop += col0.getBoundingClientRect().top + hour * HH - body.getBoundingClientRect().top - 40;
+        st.scrolled = true;
+      };
+      requestAnimationFrame(go);
+    }
     placeNowLine();
   }
 }

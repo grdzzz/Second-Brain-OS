@@ -84,10 +84,10 @@ export function clockText(t = new Date()) {
   const a = appearance();
   const opts = { hour: '2-digit', minute: '2-digit', hour12: !!a.hour12 };
   if (a.showSeconds) opts.second = '2-digit';
-  return t.toLocaleTimeString(undefined, opts);
+  return t.toLocaleTimeString('es-ES', opts);
 }
 export function dateText(t = new Date(), style = appearance().dateStyle) {
-  return cap(t.toLocaleDateString(undefined, style === 'short' ? { weekday: 'short', day: 'numeric', month: 'short' } : { weekday: 'long', day: 'numeric', month: 'long' }));
+  return cap(t.toLocaleDateString('es-ES', style === 'short' ? { weekday: 'short', day: 'numeric', month: 'short' } : { weekday: 'long', day: 'numeric', month: 'long' }));
 }
 function renderClock() {
   const c = root.querySelector('#clk'); const d = root.querySelector('#clk-date');
@@ -96,7 +96,7 @@ function renderClock() {
   c.textContent = clockText(now);
   const name = prefs().name;
   d.innerHTML = `<b>${esc(dateText(now))}</b> · ${greet()}${name ? ', ' + esc(name) : ''}`;
-  const ms = root.querySelector('#mob-time'); if (ms) ms.textContent = now.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: !!appearance().hour12 });
+  const ms = root.querySelector('#mob-time'); if (ms) ms.textContent = now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', hour12: !!appearance().hour12 });
 }
 
 function renderWeek() {
@@ -108,10 +108,11 @@ function renderWeek() {
   box.innerHTML = Array.from({ length: 7 }, (_, i) => {
     const d = t0 + i * DAY;
     const day = evs.filter((e) => e.start < d + DAY && e.end > d);
-    const pri = day.find((e) => e.type === 'examen') || day.find((e) => e.type === 'entrega') || day.find((e) => !e.allDay && e.end > Date.now()) || day[0];
+    // only what matters gets a label (exam > delivery); everything else is just a coloured dot
+    const pri = day.find((e) => e.type === 'examen' && !/^[✅✔]/u.test(e.title)) || day.find((e) => e.type === 'entrega' && !/^[✅✔]/u.test(e.title));
     const colors = [...new Set(day.map((e) => e.color))].slice(0, 4);
     const dt = new Date(d);
-    return `<button class="wk-day ${i === 0 ? 'today' : ''}" data-day="${d}" title="${esc(day.map((e) => e.title).join('\n'))}"><span class="wd">${i === 0 ? 'Hoy' : dt.toLocaleDateString(undefined, { weekday: 'short' }).replace('.', '')}</span><span class="dn">${dt.getDate()}</span><span class="dots">${colors.map((c) => `<i style="background:${esc(c)}"></i>`).join('')}</span><span class="ev1">${pri ? esc(pri.title) : ''}</span></button>`;
+    return `<button class="wk-day ${i === 0 ? 'today' : ''} ${pri?.type === 'examen' ? 'is-exam' : pri ? 'is-due' : ''}" data-day="${d}" title="${esc(day.map((e) => e.title).join('\n'))}"><span class="wd">${i === 0 ? 'Hoy' : dt.toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', '')}</span><span class="dn">${dt.getDate()}</span><span class="dots">${colors.map((c) => `<i style="background:${esc(c)}"></i>`).join('')}</span>${pri ? `<span class="ev1">${pri.type === 'examen' ? 'Examen' : 'Entrega'}</span>` : ''}</button>`;
   }).join('');
 }
 function renderQuick() {
