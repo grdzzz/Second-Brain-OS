@@ -2,7 +2,7 @@
    Tokens: styles.css (palette) + prefs.js (--blur, --sat, --win-alpha, --icon, --dock-icon).
    Rule: blur only on a few top layers (dock, tray, windows, popovers, widget column, search).
    Content surfaces stay near-opaque for reading. data-fx="perf" removes every blur. */
-:root{--ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.34,1.4,.5,1);--t-fast:.12s;--t:.2s;--t-slow:.32s;--dock-h:calc(var(--dock-icon,46px) + 26px);--r-win:16px;--r-glass:18px}
+:root{--dock-zone:calc(var(--dock-h) + 10px + env(safe-area-inset-bottom,0px));--ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.34,1.4,.5,1);--t-fast:.12s;--t:.2s;--t-slow:.32s;--dock-h:calc(var(--dock-icon,46px) + 26px);--r-win:16px;--r-glass:18px}
 html[data-motion=reduced]{--t-fast:.06s;--t:.1s;--t-slow:.14s}
 html[data-motion=off] *,html[data-motion=off] *::before,html[data-motion=off] *::after{transition:none!important;animation:none!important}
 @media (prefers-reduced-motion:reduce){:root{--t-fast:0s;--t:0s;--t-slow:0s}}
@@ -80,8 +80,8 @@ html[data-sb-theme=light] .d-ico span{text-shadow:none}
 .desk-block{width:min(720px,100%);margin-top:18px;padding:14px;border-radius:var(--r-glass)}
 .desk-block h4{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--text3);font-weight:600;margin:0 0 10px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .desk-block h4 span:last-child{text-transform:none;letter-spacing:0;font-weight:500}
-.chat-chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-.chat-chip{display:flex;align-items:center;gap:9px;height:42px;padding:0 12px;border-radius:12px;border:1px solid color-mix(in srgb,var(--c) 30%,transparent);background:color-mix(in srgb,var(--c) 13%,transparent);color:var(--text);font-weight:600;font-size:13.5px;cursor:pointer;transition:transform var(--t-fast),background var(--t-fast)}
+.chat-chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px}
+.chat-chip{display:flex;align-items:center;gap:7px;height:34px;padding:0 10px;border-radius:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px!important;border:1px solid color-mix(in srgb,var(--c) 30%,transparent);background:color-mix(in srgb,var(--c) 13%,transparent);color:var(--text);font-weight:600;font-size:13.5px;cursor:pointer;transition:transform var(--t-fast),background var(--t-fast)}
 .chat-chip:hover{background:color-mix(in srgb,var(--c) 22%,transparent)}
 .chat-chip:active{transform:scale(.97)}
 .chat-chip .ic{color:var(--c)}
@@ -162,7 +162,7 @@ html[data-sb-theme=light] .wk-day,html[data-sb-theme=light] .quick-btn{backgroun
 .win-body .card,.win-body .stat,.win-body .list-card,.win-body .q-card,.win-body .kcard,.win-body .wday,.win-body .mcell,.win-body .as-card,.win-body .mod-row,.win-body .doc-card{background:color-mix(in srgb,var(--panel) 88%,transparent)}
 
 /* ---------- dock (Dock) + tray ---------- */
-.dock-wrap{position:absolute;left:0;right:0;bottom:10px;z-index:40;display:flex;justify-content:center;pointer-events:none;transition:transform var(--t) var(--ease)}
+.dock-wrap{position:absolute;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:40;display:flex;justify-content:center;pointer-events:none;transition:transform var(--t) var(--ease)}
 .dock-wrap.autohide:not(.peek){transform:translateY(calc(100% + 14px))}
 .dock-hot{position:absolute;left:0;right:0;bottom:0;height:8px;z-index:39}
 .dock{display:flex;align-items:flex-end;gap:6px;padding:7px 9px;border-radius:22px;pointer-events:auto}
@@ -384,3 +384,37 @@ html[data-focus="1"] .desk-widgets{display:none!important}
 html[data-focus="1"] .desk{--side:var(--icons-w)}
 html[data-focus="1"] .badge-n{display:none}
 html[data-focus="1"] .tray [data-sys=focus]{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--text)}
+
+/* compact "Chats con Claude" (2.7): smaller block, one line of chips */
+#d-chats{padding:9px 10px;margin-top:14px}
+#d-chats h4{margin:0 0 7px}
+#d-chats h4 span:last-child{display:none}
+.chat-chip svg{flex:none;width:14px;height:14px}
+
+/* phone layout (2.7): nothing scrolls under the dock; widgets as a swipeable row right below the
+   clock/search; chats one swipeable line at the end */
+@media (max-width:1023px){
+  .desk{inset:0 0 var(--dock-zone) 0!important;padding-bottom:12px!important}
+  #wins{inset:0 0 var(--dock-zone) 0}
+  .desk-center{display:contents}
+  .desk>*,.desk-center>*{flex-shrink:0}
+  .desk>.mob-status{order:0}
+  .desk-center>.clock,.desk-center>.clock-date{order:1;align-self:center;text-align:center}
+  .desk-center>.clock{margin-top:8px}
+  .desk-center>.omni{order:2;align-self:center}
+  .desk>.desk-widgets{order:3}
+  .desk-center>.week-strip{order:4;align-self:center}
+  .desk-center>.quick-row{order:5;align-self:center}
+  .desk>.desk-icons{order:6}
+  .desk-center>#d-chats{order:7;align-self:center}
+  .desk-widgets{margin-top:14px;padding:0!important;background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  .desk-widgets::before,.desk-widgets::after{display:none!important}
+  .desk-widgets .wg-head{padding:0 4px 6px}
+  .desk-widgets .wg-list{flex:none!important;display:flex!important;flex-direction:row;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;padding:2px 2px 6px;margin:0 -12px;padding-inline:12px;scroll-padding-inline:12px}
+  .desk-widgets .wg-list::-webkit-scrollbar{display:none}
+  .desk-widgets .wg{flex:0 0 min(84%,360px);scroll-snap-align:start;margin:0!important;max-height:240px;overflow:auto}
+  .desk-widgets.collapsed{align-self:flex-start}
+  .chat-chips{display:flex!important;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity;margin:0 -10px;padding:0 10px}
+  .chat-chips::-webkit-scrollbar{display:none}
+  .chat-chip{flex:none;scroll-snap-align:start}
+}

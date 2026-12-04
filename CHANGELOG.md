@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.7.0 — 2026-12-04
+- Phone layout (≤ 1023 px): the desktop and app windows end above the dock (+ iPhone home-indicator
+  safe area), so nothing scrolls or hides under it. Order: clock → search → widgets → week →
+  quick actions → apps → chats. Widgets are a horizontal, snap-scrolling row of cards right below
+  the search box (swipe sideways); the panel header keeps edit/fold.
+- "Chats con Claude" compacted everywhere (smaller chips, no subtitle); on the phone it is a single
+  swipeable line at the end.
+- Verified the Claude scheduled task «Avisos de exámenes y deberes»: it read the three calendars and
+  sent the push notification to the Claude app.
+
 ## 2.6.1 — 2026-12-04
 - iPhone shortcut guide corrected after checking claude.ai's apple-app-site-association: `/artifact/*`
   is a universal link of the Claude iOS app, so a Shortcuts «Abrir URL» home-screen icon opens the
