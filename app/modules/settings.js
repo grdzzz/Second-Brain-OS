@@ -14,7 +14,7 @@ import { perf, errorLog } from '../main.js';
 
 let el, ctx, offPrefs = null;
 const offs2 = [];
-export const APP_VERSION = '2.6.0';
+export const APP_VERSION = '2.6.1';
 
 function section(title, body, sub = '', id = '') { return `<div class="card" style="margin-bottom:14px;scroll-margin-top:12px" ${id ? `id="sec-${id}"` : ''}><div class="card-head"><h3>${title}</h3>${sub ? `<span class="act small muted">${sub}</span>` : ''}</div>${body}</div>`; }
 
@@ -86,15 +86,17 @@ function mobile() {
   const pend = g.connected ? gcal.phoneCandidates() : [];
   const applied = Object.keys(p.applied || {}).length;
   const sel = (id, opts, val) => `<select class="input" data-ph="${id}">${opts.map(([v, l]) => `<option value="${v}" ${v === csv(val) ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
-  return `<div class="lbl">Acceso directo en el iPhone</div>
-    <ol class="small" style="margin:4px 0 10px;padding-left:18px;line-height:1.7">
-      <li>Abre <b>Safari</b> en el iPhone (con tu cuenta de Claude iniciada) y pega el enlace de la app.</li>
-      <li>Toca <b>Compartir</b> (el cuadrado con la flecha) → <b>Añadir a pantalla de inicio</b> → ponle de nombre «Second Brain» → <b>Añadir</b>.</li>
-      <li>Se abrirá a pantalla completa como una app. Si prefieres tu propio icono: app <b>Atajos</b> → <b>+</b> → «Abrir URL» con el enlace → Compartir → Añadir a pantalla de inicio (ahí eliges icono y color).</li>
+  return `<div class="lbl">Acceso directo en el iPhone (recomendado: se abre en la app de Claude)</div>
+    <ol class="small" style="margin:4px 0 8px;padding-left:18px;line-height:1.7">
+      <li>Abre la app <b>Atajos</b> → <b>+</b> → «Añadir acción» → busca <b>Abrir URL</b> y pega el enlace de la app (botón de abajo).</li>
+      <li>Ponle de nombre «Second Brain», toca el icono del atajo para elegir color y glifo → <b>Compartir</b> → <b>Añadir a pantalla de inicio</b>.</li>
+      <li>Al tocarlo se abre <b>directamente este artifact dentro de la app de Claude</b> (no el chat): los enlaces <code>claude.ai/artifact/…</code> son enlaces universales de la app de Claude. Necesitas la app de Claude instalada y con tu sesión iniciada.</li>
     </ol>
+    <div class="lbl">Alternativa con Safari</div>
+    <p class="small muted" style="margin:2px 0 8px">Abre el enlace en Safari → <b>Compartir</b> → <b>Añadir a pantalla de inicio</b> y <b>desactiva «Abrir como app web»</b>: así se abre en una pestaña de Safari con tu sesión, directamente en el artifact. Si lo dejas activado, la «app web» tiene una sesión aparte, te pedirá iniciar sesión y después puede llevarte a claude.ai normal en vez de al artifact.</p>
     <button class="btn btn-sm" data-m="copy">${icon('copy', 13)}Copiar enlace de la app</button>
-    <div class="lbl" style="margin-top:16px">Avisos al móvil (exámenes y recordatorios)</div>
-    <p class="small muted" style="margin:2px 0 8px">Una app dentro de Claude no puede mandar notificaciones push por sí sola. Lo que sí llega al móvil como notificación real son los <b>recordatorios de Google Calendar</b>: activando esto, la app pone avisos a tus exámenes (calendario «examenes» o títulos con «Examen/Control») y a tus deberes y entregas (calendarios tipo «deberes»/«Tasks»). Necesitas la app <b>Google Calendar</b> en el iPhone con las notificaciones permitidas.</p>
+    <div class="lbl" style="margin-top:16px">Avisos al móvil</div>
+    <p class="small muted" style="margin:2px 0 8px">Una app dentro de Claude no puede mandar notificaciones push por sí sola. Hay dos formas reales: <b>1)</b> una <b>tarea programada de Claude</b> que cada mañana lee tu calendario y te avisa en la <b>app de Claude</b> (se gestiona en claude.ai → Tareas programadas, no aquí); <b>2)</b> los <b>recordatorios de Google Calendar</b>, que puedes activar aquí abajo: activando esto, la app pone avisos a tus exámenes (calendario «examenes» o títulos con «Examen/Control») y a tus deberes y entregas (calendarios tipo «deberes»/«Tasks»). Necesitas la app <b>Google Calendar</b> en el iPhone con las notificaciones permitidas.</p>
     ${!g.connected ? '<p class="small" style="color:var(--warn)">Conecta antes Google Calendar (arriba).</p>' : `
     <div class="form-grid">${row('Exámenes', sel('exam', EXAM_OPTS, p.exam))}${row('Deberes y recordatorios', sel('hw', HW_OPTS, p.hw))}</div>
     <label class="check-row"><input type="checkbox" data-ph-on ${p.on ? 'checked' : ''}> Activar avisos al móvil</label>

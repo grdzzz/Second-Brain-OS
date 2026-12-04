@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.6.1 — 2026-12-04
+- iPhone shortcut guide corrected after checking claude.ai's apple-app-site-association: `/artifact/*`
+  is a universal link of the Claude iOS app, so a Shortcuts «Abrir URL» home-screen icon opens the
+  artifact directly inside the Claude app (recommended). Safari alternative: «Añadir a pantalla de
+  inicio» with «Abrir como app web» OFF (a standalone web app has its own login and may land on the
+  claude.ai home). The artifact page has no web manifest of its own.
+- Phone alerts section explains both real routes: a Claude scheduled task with push notifications to
+  the Claude app (managed in claude.ai, outside the artifact) and Google Calendar reminders.
+
 ## 2.6.0 — 2026-12-04
 - **Badges that could not be cleared** (Notas y deberes, Planificador): desktop badges now count only
   items not yet seen; opening/focusing the app clears them (meta `badgeSeen`) and they return only
