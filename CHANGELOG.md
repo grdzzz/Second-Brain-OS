@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.12.0 — 2026-12-05
+- **Navegador** (new app, kind `browse`): Safari/Google-style start page in Liquid Glass (gradient
+  wordmark, glass search pill, Google | Preguntar a Claude toggle, favourite tiles, recent searches,
+  saved research), browser toolbar (back/forward/home, address pill, Claude/Google mode button).
+- In the **Claude desktop app** it drives the app's real built-in browser through the host MCP server
+  `host:claude_browser` (`preview_start` opens a tab and returns its `tabId`; `navigate` and
+  `get_page_text` act on that tab). «Preguntar a Claude» runs a `sample` agent with two page tools
+  (`buscar_en_google`, `abrir_pagina`, https only, read-only: no forms/sign-ins/purchases), shows the
+  steps live, streams the answer, lists the sources it really opened, saves it as research and to
+  Notas. Typing a URL or tapping a favourite opens it in the built-in browser plus a reading view
+  («Resumir con Claude», «Guardar en Notas»). The person can use that browser pane themselves.
+- Everywhere else (phone, claude.ai in a browser) host servers are not available: searches open
+  Google in a new tab and «Preguntar a Claude» opens a Claude chat (`claude.ai/new?q=`) asking for a
+  web search with cited sources; the answer can be pasted back to save it.
+- Manifest: new mcp entry `host:claude_browser` (preview_start, navigate, get_page_text, read_page, find).
+
 ## 2.11.0 — 2026-12-04
 - **Rutina** (new app, mobile first; kinds `habits` + `habitlog`): daily checklist grouped Mañana /
   Tarde / Noche with big tap targets, progress ring, «hecho a las…» (and «¡a tu hora!» for habits with a

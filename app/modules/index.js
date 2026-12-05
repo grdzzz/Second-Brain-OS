@@ -121,6 +121,12 @@ export const MANIFESTS = [
     commands: [{ label: 'Entreno PUSH', icon: 'dumbbell', params: { tab: 'push' } }, { label: 'Entreno PIERNA', icon: 'dumbbell', params: { tab: 'legs' } }],
   },
   {
+    id: 'browser', name: 'Navegador', icon: 'globe', version: '1.0.0', route: 'navegador', group: 'tools', category: 'herramientas', color: '#5ac8fa',
+    description: 'Navegador con Claude: en la app de Claude para ordenador, Claude busca y lee webs de verdad por ti (y tú también puedes usarlo); en el móvil abre Google o un chat de Claude con búsqueda web.',
+    load: () => import('./browser.js'), kinds: ['browse'], deps: [],
+    commands: [{ label: 'Abrir el navegador', icon: 'globe', params: {} }],
+  },
+  {
     id: 'focus', name: 'Concentración', icon: 'timer', version: '1.0.0', route: 'focus', group: 'tools', category: 'personal', color: '#f05d6c',
     description: 'Pomodoro, cronómetro, objetivos y gamificación discreta (opcional).',
     load: () => import('./focus.js'), kinds: ['focus'], deps: [], widgets: ['focus'],

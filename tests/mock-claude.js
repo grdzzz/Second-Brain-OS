@@ -10,6 +10,13 @@
     calls.push({ input: text0.slice(0, 4000), len: text0.length, opts: { modelTier: opts.modelTier, model: opts.model, effort: opts.effort, images: opts.images?.length || 0 } });
     let out;
     if (window.__mockFail) { const f = window.__mockFail; window.__mockFail = null; throw f; }
+    if (opts.tools?.length && typeof input === 'string' && opts.tools.some((x) => x.name === 'buscar_en_google')) {
+      const t = (n) => opts.tools.find((x) => x.name === n);
+      const serp = await t('buscar_en_google').execute({ consulta: 'fotosíntesis' }, { signal: opts.signal });
+      const page = await t('abrir_pagina').execute({ url: 'https://es.wikipedia.org/wiki/Fotos%C3%ADntesis' }, { signal: opts.signal });
+      const txt = `## Fotosíntesis\n- Las plantas convierten luz en energía (${serp.length > 0 && page.length > 0 ? 'leído' : 'vacío'}).\n\nFuentes:\nhttps://es.wikipedia.org/wiki/Fotos%C3%ADntesis`;
+      opts.onText?.({ text: txt, delta: txt }); return { text: txt, truncated: false, modelTierApplied: 'default' };
+    }
     if (opts.tools?.length && Array.isArray(input)) {
       const last = input[input.length - 1].content;
       const t = (n) => opts.tools.find((x) => x.name === n);
@@ -138,6 +145,15 @@
     },
     'Google Drive': { search_files: () => ({ files: [{ id: SHEET, title: 'Notas_Test' }] }) },
   };
+  // simulated Claude desktop app built-in browser (only when the test opts in)
+  if (localStorage.getItem('__hostbrowser') === '1') {
+    let cur = '';
+    tools['host:claude_browser'] = {
+      preview_start: (i) => { cur = i.url; return { tabId: 'tab-1', url: i.url }; },
+      navigate: (i) => { if (i.tabId !== 'tab-1') throw { code: 'tool_error', message: 'no tab' }; cur = i.url; return { ok: true }; },
+      get_page_text: () => ({ text: `Página de prueba\nContenido de ${cur}\nMás texto de la página.` }),
+    };
+  }
   window.__gRemote = (fn) => { fn(mem.events); saveMem(); };
   const mcp = {
     async callTool(server, tool, input) {

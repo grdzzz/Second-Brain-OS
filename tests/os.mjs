@@ -364,6 +364,49 @@ try {
   ok('focus mode off after: DND restored, Pomodoro logged as study session', !fm.after.focus && fm.after.dnd === false && /^🍅 Programació · Ejercicios\|25\|done$/.test(fm.sess), JSON.stringify(fm));
   await ev(() => window.__sbos.wm.closeAll());
 
+  // ---- 8e. Navegador: phone/web fallback (Google tab, Claude chat with web search) and desktop host browser
+  await ev(() => window.__sbos.wm.closeAll());
+  await ev(() => { window.__opened = []; window.open = (u) => { window.__opened.push(u); return null; }; window.__sbos.wm.open('browser'); });
+  await page.waitForSelector('.win[data-app=browser] .nv-search');
+  await page.waitForTimeout(300);
+  const nv = { webNote: await page.locator('.win[data-app=browser] .nv-note').count() };
+  await page.click('.win[data-app=browser] .nv-seg [data-a=g]');
+  await page.fill('.win[data-app=browser] .nv-search input', 'horario biblioteca');
+  await page.press('.win[data-app=browser] .nv-search input', 'Enter');
+  await page.click('.win[data-app=browser] .nv-seg [data-a=c]');
+  await page.fill('.win[data-app=browser] .nv-search input', 'qué es la fotosíntesis');
+  await page.press('.win[data-app=browser] .nv-search input', 'Enter');
+  await page.waitForSelector('.win[data-app=browser] #nv-paste');
+  await page.fill('.win[data-app=browser] #nv-paste', 'La fotosíntesis convierte luz en energía. https://es.wikipedia.org/wiki/Fotos%C3%ADntesis');
+  await page.click('.win[data-app=browser] [data-a=savepaste]');
+  await page.waitForTimeout(400);
+  Object.assign(nv, await ev(async () => { const { store } = await import('./app/core/store.js'); await store.load('notes'); return { opened: window.__opened, saved: store.col('browse').all().filter((x) => x.kind === 'research').length, note: store.col('notes').all().some((n) => (n.tags || []).includes('navegador')), hist: store.col('browse').all().filter((x) => x.kind === 'hist').length }; }));
+  nv.chips = await page.locator('.win[data-app=browser] .nv-chip').count();
+  ok('Navegador (móvil/web): Google in a tab, Claude chat with web search, answer saved to notes', nv.webNote === 1 && nv.opened.length === 2 && nv.opened[0].startsWith('https://www.google.com/search?q=horario') && nv.opened[1].startsWith('https://claude.ai/new?q=') && decodeURIComponent(nv.opened[1]).includes('fotosíntesis') && nv.saved === 1 && nv.note && nv.hist === 2 && nv.chips === 2, JSON.stringify(nv));
+  await ev(() => { localStorage.setItem('__hostbrowser', '1'); window.__sbos.wm.closeAll(); });
+  await page.reload(); await page.waitForSelector('#clk');
+  await ev(() => { window.__mcpCalls = []; window.__sbos.wm.closeAll(); window.__sbos.wm.open('browser'); });
+  await page.waitForSelector('.win[data-app=browser] .nv-search');
+  await page.waitForFunction(() => !document.querySelector('.win[data-app=browser] .nv-note'));
+  const nd = { label: await page.locator('.win[data-app=browser] .nv-logo small').innerText() };
+  await page.click('.win[data-app=browser] .nv-seg [data-a=c]');
+  await page.fill('.win[data-app=browser] .nv-search input', 'qué es la fotosíntesis');
+  await page.press('.win[data-app=browser] .nv-search input', 'Enter');
+  await page.waitForSelector('.win[data-app=browser] .nv-src', { timeout: 15000 });
+  nd.answer = await page.locator('.win[data-app=browser] #nv-answer').innerText();
+  nd.sources = await page.locator('.win[data-app=browser] .nv-src').count();
+  nd.calls = await ev(() => window.__mcpCalls.filter((c) => c.server === 'host:claude_browser').map((c) => c.tool + (c.input?.tabId ? '@' + c.input.tabId : '')));
+  await page.click('.win[data-app=browser] [data-a=home]');
+  await page.click('.win[data-app=browser] .nv-seg [data-a=g]');
+  await page.fill('.win[data-app=browser] .nv-search input', 'es.wikipedia.org/wiki/Luz');
+  await page.press('.win[data-app=browser] .nv-search input', 'Enter');
+  await page.waitForSelector('.win[data-app=browser] .nv-reader .nv-text');
+  nd.reader = await page.locator('.win[data-app=browser] .nv-text').innerText();
+  await shot('os-browser');
+  ok('Navegador (app de Claude): drives the built-in browser, answer with sources, reader view', /navegador de la app/.test(nd.label) && /Fotosíntesis/.test(nd.answer) && !/Fuentes:/.test(nd.answer) && nd.sources === 1 && nd.calls[0] === 'preview_start' && nd.calls.includes('navigate@tab-1') && nd.calls.includes('get_page_text@tab-1') && nd.reader.includes('https://es.wikipedia.org/wiki/Luz'), JSON.stringify(nd));
+  await ev(() => { localStorage.removeItem('__hostbrowser'); window.__sbos.wm.closeAll(); });
+  await page.reload(); await page.waitForSelector('#clk');
+
   // ---- 9. control center: theme, effects profile, transparency
   await page.click('.tray [data-sys=cc]');
   await page.waitForSelector('.cc');

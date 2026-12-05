@@ -55,7 +55,8 @@ Publish `index.html` with `files` = every file under `app/` at the same relative
 `capabilities` = `{"db":{}, "user":{}, "sample":{"images":true}, "downloads":true, "mcp":{"servers":[
 {"server":"Google Calendar","tools":["list_calendars","list_events","get_event","create_event","update_event","delete_event"]},
 {"server":"Google Sheets","tools":["get_spreadsheet","get_values","update_values"]},
-{"server":"Google Drive","tools":["search_files"]}]}}` — a non-empty declaration replaces the whole
+{"server":"Google Drive","tools":["search_files"]},
+{"server":"host:claude_browser","tools":["preview_start","navigate","get_page_text","read_page","find"]}]}}` — a non-empty declaration replaces the whole
 set, so always restate all of it. Adding a connector tool = add it here AND in the publish call.
 Republish to the SAME artifact URL (pass `url`) so users keep their data (db is per artifact).
 Artifact URL: https://claude.ai/artifact/VaKWpbFTzkMfSsPKURhw1F (republish to this URL).
