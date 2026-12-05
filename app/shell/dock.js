@@ -31,7 +31,7 @@ export function render() {
   const openOnly = wm.list().map((w) => w.appId).filter((id) => !pin.includes(id) && registry.get(id));
   const a = appearance();
   root.querySelector('.dock-wrap').classList.toggle('autohide', !!a.dockAutohide);
-  root.querySelector('.dock').innerHTML = `<button class="dock-it" data-launch aria-label="Aplicaciones" data-tip="Aplicaciones"><div class="app-tile" style="--c:#2a3150">${icon('grid', 20)}</div></button><span class="dock-sep"></span>${pin.map(item).join('')}${openOnly.length ? '<span class="dock-sep"></span>' + openOnly.map(item).join('') : ''}`;
+  root.querySelector('.dock').innerHTML = `<button class="dock-it" data-launch aria-label="Aplicaciones" data-tip="Aplicaciones"><div class="app-tile logo-tile"><img src="app/logo.svg" alt="" draggable="false"></div></button><span class="dock-sep"></span>${pin.map(item).join('')}${openOnly.length ? '<span class="dock-sep"></span>' + openOnly.map(item).join('') : ''}`;
   renderTray();
 }
 export function renderTray() {

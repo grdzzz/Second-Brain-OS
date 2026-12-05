@@ -14,7 +14,7 @@ import { perf, errorLog } from '../main.js';
 
 let el, ctx, offPrefs = null;
 const offs2 = [];
-export const APP_VERSION = '3.0.1';
+export const APP_VERSION = '3.0.2';
 
 function section(title, body, sub = '', id = '') { return `<div class="card" style="margin-bottom:14px;scroll-margin-top:12px" ${id ? `id="sec-${id}"` : ''}><div class="card-head"><h3>${title}</h3>${sub ? `<span class="act small muted">${sub}</span>` : ''}</div>${body}</div>`; }
 
@@ -24,7 +24,7 @@ async function render() {
   const stats = store.meta('aiStats', { calls: 0, inBytes: 0, outChars: 0, ms: 0 });
   const counts = [...store.kinds].filter((k) => k !== 'texts').map((k) => [k, store.col(k).loaded ? store.col(k).map.size : null]);
   const hasDemo = [...store.cols.values()].some((c) => c.all().some((x) => x.demo));
-  el.innerHTML = `<div class="page" style="max-width:860px"><div class="page-head"><div><h1>Ajustes</h1><div class="sub">Second Brain OS v${APP_VERSION} · esquema de datos v${SCHEMA_VERSION}</div></div></div>
+  el.innerHTML = `<div class="page" style="max-width:860px"><div class="page-head st-brand"><img class="st-logo" src="app/logo.svg" alt="" width="56" height="56"><div><h1>Ajustes</h1><div class="sub">Second Brain OS v${APP_VERSION} · esquema de datos v${SCHEMA_VERSION}</div></div></div>
   ${section('Perfil', `<div class="field"><label class="lbl" for="s-name">Tu nombre (para el saludo)</label><input class="input" id="s-name" value="${esc(p.name)}" style="max-width:320px"></div>`)}
   ${section('Personalización', personalization(p), '', 'personalizacion')}
   ${section('Integraciones · Google Calendar', integrations(), '', 'integraciones')}

@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.2 — Logo integrado
+- Nuevo logo de la app (`app/logo.svg`, el mismo que el icono de iPhone de `assets/`).
+- Pantalla de carga rediseñada: logo con brillo suave y ligera flotación, nombre «Second Brain», barra de progreso animada y el mensaje de estado (respeta «reducir movimiento»).
+- El botón «Aplicaciones» del dock usa el logo; la cabecera de Ajustes lo muestra junto a la versión; favicon SVG.
+
 ## 3.0.1 — 2026-12-05
 - «Chat con Claude» has its own icon (`chatspark`: speech bubble with a sparkle) and a multi-colour
   tile (indigo → violet → pink → peach) everywhere: desktop, dock, launcher, window title

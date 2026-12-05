@@ -63,7 +63,7 @@ Module-level state survives closing, so reopening is instant. One window per app
 - **Dock/tray** (`shell/dock.js`): pinned list in meta `dock`; tray shows only real statuses
   (focus timer, Claude availability, Google Calendar sync state, unread notifications).
 - **Design system**: tokens in `styles.css` (palette #0B0E17/#111827/#191D29/#8EA2FF/#A78BFA/#164E63/
-  #F1F4FF), glass primitives in `os.css`; since 3.0 the Apple-style component layer lives in `glass.css` (loaded last, own tokens `--fill-*`/`--stroke*`/`--card-*`, no extra blur). Effect profiles `html[data-fx]`: `full` (blur 26 + sheen +
+  #F1F4FF), glass primitives in `os.css`; since 3.0 the Apple-style component layer lives in `glass.css` (loaded last; brand logo `app/logo.svg` used by the boot screen, dock launcher and Settings; own tokens `--fill-*`/`--stroke*`/`--card-*`, no extra blur). Effect profiles `html[data-fx]`: `full` (blur 26 + sheen +
   refraction border), `balanced` (blur 14, default), `perf` (no blur, solid surfaces). Only the
   dock, tray, popovers, window title bars/bodies and widget cards use `backdrop-filter`.
 
