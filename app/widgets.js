@@ -9,7 +9,7 @@ import * as cal from './core/calendar.js';
 import * as notify from './core/notify.js';
 import * as xp from './core/xp.js';
 
-const none = (t) => `<div class="wg-sub">${esc(t)}</div>`;
+const none = (t) => `<div class="wg-sub wg-empty">${esc(t)}</div>`;
 const row = (inner, attrs = '') => `<div class="mini-row" ${attrs}>${inner}</div>`;
 const col = (k) => (store.kinds.has(k) && store.col(k).loaded ? store.col(k).all() : []);
 const nk = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -22,7 +22,7 @@ export const OS_WIDGETS = [
     id: 'next', title: 'Lo siguiente', deps: ['calendar:change', ...cal.KINDS],
     render() {
       const e = cal.nextEvent();
-      if (!e) return none('No hay eventos próximos en los próximos 30 días.');
+      if (!e) return `<div class="wg-t"><span>Lo siguiente</span></div>${none('Nada en el calendario en los próximos 30 días.')}`;
       return `<div data-open="calendar" data-date="${e.start}" style="cursor:pointer"><div class="wg-t"><span>Lo siguiente</span><span>${e.start <= Date.now() ? 'ahora' : until(e.start)}</span></div><div class="wg-big">${fmtTime(e.start)} ${esc(e.title)}</div><div class="wg-sub"><i class="swatch" style="background:${esc(e.color)}"></i> ${esc(cal.cat(e.cat).name)} · ${fmtMin((e.end - e.start) / 60000)}${e.location ? ' · ' + esc(e.location) : ''}</div></div>`;
     },
   },

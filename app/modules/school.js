@@ -364,16 +364,16 @@ const chipStatus = (name) => {
 
 function setupHtml() {
   const c = cfg();
-  return `<div class="card" style="margin-bottom:14px"><div class="card-head"><h3>Conexión con Google</h3><span class="act">${chipStatus(SERVERS.cal)}${chipStatus(SERVERS.sheets)}${chipStatus(SERVERS.drive)}</span></div>
+  return `<div class="card" style="margin-bottom:14px"><div class="card-head sc-head"><h3>Conexión con Google</h3><span class="act">${chipStatus(SERVERS.cal)}${chipStatus(SERVERS.sheets)}${chipStatus(SERVERS.drive)}</span></div>
     <p class="small muted">Usa tus conectores de claude.ai con tu propia cuenta. La primera vez claude.ai te pedirá permiso para cada uno.</p>
-    <div class="form-grid">
-      <div class="field"><div class="lbl">1. Hoja de notas</div>${c.sheetId ? `<div class="small"><b>${esc(c.sheetName)}</b> · ${c.tabs.length} asignaturas <a href="https://docs.google.com/spreadsheets/d/${encodeURIComponent(c.sheetId)}/edit" target="_blank" rel="noopener">abrir</a></div>` : ''}
+    <div class="form-grid sc-steps">
+      <div class="field sc-step"><div class="lbl">1. Hoja de notas</div>${c.sheetId ? `<div class="small"><b>${esc(c.sheetName)}</b> · ${c.tabs.length} asignaturas <a href="https://docs.google.com/spreadsheets/d/${encodeURIComponent(c.sheetId)}/edit" target="_blank" rel="noopener">abrir</a></div>` : ''}
         <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn btn-sm" data-s="find-sheet" ${st.busy ? 'disabled' : ''}>${icon('search', 13)}Buscar «Notas»</button><input class="input" id="sc-url" placeholder="…o pega el enlace de la hoja" style="flex:1;min-width:160px;height:28px"><button class="btn btn-sm" data-s="use-url">Usar</button></div>
         ${st.sheets?.length ? `<div class="rows" style="margin-top:6px">${st.sheets.map((s) => `<div class="row" data-sheet="${esc(s.id)}" data-name="${esc(s.name)}">${icon('file', 14)}<span class="grow t">${esc(s.name)}</span>${s.id === c.sheetId ? icon('check', 14) : ''}</div>`).join('')}</div>` : ''}</div>
-      <div class="field"><div class="lbl">2. Calendario de deberes</div>${calSelect('tasksCal', c.tasksCal, c.tasksName)}</div>
-      <div class="field"><div class="lbl">2b. Calendario de exámenes (opcional)</div>${calSelect('examCal', c.examCal, c.examName)}<div class="hint">Los exámenes y controles se apuntan aquí; si no eliges ninguno, van al de deberes.</div></div>
-      <div class="field"><div class="lbl">2c. Calendario de cosas hechas (opcional)</div>${calSelect('doneCal', c.doneCal, c.doneName)}<div class="hint">Al marcar algo como hecho, se crea con ✅ en este calendario y se borra del original (así, ocultándolo, dejas de ver lo terminado). Sin elegir: solo se pone en gris con ✅.</div></div>
-      <div class="field"><div class="lbl">3. Calendario con tu horario de clases</div>${calSelect('classCal', c.classCal, c.className)}<div class="hint">Los deberes se ponen a la hora de esa asignatura.</div></div>
+      <div class="field sc-step"><div class="lbl">2. Calendario de deberes</div>${calSelect('tasksCal', c.tasksCal, c.tasksName)}</div>
+      <div class="field sc-step"><div class="lbl">2b. Calendario de exámenes (opcional)</div>${calSelect('examCal', c.examCal, c.examName)}<div class="hint">Los exámenes y controles se apuntan aquí; si no eliges ninguno, van al de deberes.</div></div>
+      <div class="field sc-step"><div class="lbl">2c. Calendario de cosas hechas (opcional)</div>${calSelect('doneCal', c.doneCal, c.doneName)}<div class="hint">Al marcar algo como hecho, se crea con ✅ en este calendario y se borra del original (así, ocultándolo, dejas de ver lo terminado). Sin elegir: solo se pone en gris con ✅.</div></div>
+      <div class="field sc-step"><div class="lbl">3. Calendario con tu horario de clases</div>${calSelect('classCal', c.classCal, c.className)}<div class="hint">Los deberes se ponen a la hora de esa asignatura.</div></div>
     </div>
     <label class="check-row"><input type="checkbox" id="sc-confirm" ${c.confirm ? 'checked' : ''}> Enseñarme una vista previa antes de guardar</label>
   </div>`;

@@ -1,5 +1,26 @@
 # Changelog
 
+## 3.0.0 — 2026-12-05 — Liquid Glass redesign
+- New design layer `app/glass.css` (loaded last): Apple-style look for every app without touching
+  module logic. Colours only through new tokens (`--fill-1..3`, `--stroke`, `--stroke-2`, `--hi`,
+  `--well`, `--seg-on`, `--card-bg`, `--card-shadow`) for dark and light. No new backdrop-filter
+  (perf mode stays blur-free).
+- Windows: macOS traffic lights on the LEFT (close · minimise · zoom, glyphs on hover, grey when the
+  window is inactive), icon + title centred, deeper shadow, spring open animation.
+- Controls: capsule buttons (glass secondary, gradient primary with glow, press-in), rounded inputs
+  with focus ring, custom select chevron, Apple check boxes, iOS switches, segmented controls and
+  tabs as iOS pills (the chosen pill pops right after a click — `html.seg-anim`, ui.js).
+- Surfaces: glass cards with top highlight, larger titles, empty states with a tinted icon tile,
+  rounder dialogs (sheet animation), menus and palette.
+- Toasts: small capsules at the top centre like iOS, at most two at a time.
+- Desktop: widgets with an icon badge + colour per widget and big numbers, «Lo siguiente» empty
+  state with its title, phone carousel dots; quick actions and Claude chats as glass capsules with
+  coloured icon badges; glossier app icons; dock magnification (macOS-style); clock gradient.
+- Icons: optical stroke weight by size (bolder small, finer large).
+- Notas y deberes: Google setup laid out as step tiles.
+- Removed the «Ciberseguridad» and «Empresa» Claude chats (old chats with them keep working with the
+  general profile).
+
 ## 2.12.0 — 2026-12-05
 - **Navegador** (new app, kind `browse`): Safari/Google-style start page in Liquid Glass (gradient
   wordmark, glass search pill, Google | Preguntar a Claude toggle, favourite tiles, recent searches,

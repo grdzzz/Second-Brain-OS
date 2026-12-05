@@ -84,8 +84,9 @@ export async function open(appId, params = null) {
   el.style.setProperty('--c', appColor(appId));
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', m.name);
-  el.innerHTML = `<header class="win-bar"><span class="win-ico">${icon(m.icon, 14)}</span><span class="win-title">${esc(m.name)}</span>
-    <div class="win-ctl"><button data-w="min" title="Minimizar" aria-label="Minimizar">${icon('minus', 15)}</button><button data-w="max" title="Maximizar / restaurar" aria-label="Maximizar">${icon('resize', 14)}</button><button data-w="close" class="cls" title="Cerrar" aria-label="Cerrar">${icon('x', 15)}</button></div></header>
+  // macOS-style traffic lights on the left (close · minimise · zoom), icon + title centred
+  el.innerHTML = `<header class="win-bar"><div class="win-ctl"><button data-w="close" class="cls" title="Cerrar" aria-label="Cerrar">${icon('x', 9)}</button><button data-w="min" class="mn" title="Minimizar" aria-label="Minimizar">${icon('minus', 9)}</button><button data-w="max" class="mx" title="Maximizar / restaurar" aria-label="Maximizar">${icon('resize', 8)}</button></div>
+    <div class="win-name"><span class="win-ico">${icon(m.icon, 13)}</span><span class="win-title">${esc(m.name)}</span></div><div class="win-ctl-pad" aria-hidden="true"></div></header>
     <div class="win-body view" tabindex="-1"></div>${['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map((d) => `<div class="rz rz-${d}" data-rz="${d}"></div>`).join('')}`;
   host.append(el);
   const body = el.querySelector('.win-body');

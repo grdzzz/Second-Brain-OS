@@ -24,7 +24,7 @@ export function toast(text, kind = 'info', ms = 3200, action) {
     const b = document.createElement('button'); b.className = 'btn btn-sm btn-ghost'; b.textContent = action.label;
     b.onclick = () => { action.run(); el.remove(); }; el.append(b);
   }
-  while (toastHost.children.length >= 3) toastHost.firstChild.remove();
+  while (toastHost.children.length >= 2) toastHost.firstChild.remove(); // iOS-like: at most two capsules
   toastHost.append(el);
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 200); }, ms);
 }
@@ -189,3 +189,10 @@ export async function saveFile(filename, data, type) {
 export async function copyText(text) {
   try { await navigator.clipboard.writeText(text); toast('Copiado', 'ok', 1500); } catch { toast('No se pudo copiar en este entorno', 'error'); }
 }
+
+// segmented controls / tabs: the chosen pill pops only right after a click, not on every re-render
+document.addEventListener('click', (e) => {
+  if (!e.target.closest?.('.seg button,.tabs button')) return;
+  const h = document.documentElement; h.classList.add('seg-anim');
+  clearTimeout(h.__segT); h.__segT = setTimeout(() => h.classList.remove('seg-anim'), 450);
+}, true);

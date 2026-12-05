@@ -120,7 +120,7 @@ function renderQuick() {
   if (!box) return;
   box.hidden = !appearance().show.quick;
   const ids = D().quick || ['event', 'summary', 'note', 'task', 'school', 'pomodoro'];
-  box.innerHTML = ids.map((id) => QUICK.find((q) => q.id === id)).filter((q) => q && (!q.app || registry.enabled(q.app))).map((q) => `<button class="quick-btn" data-quick="${q.id}">${icon(q.icon, 14)}${esc(q.label)}</button>`).join('') + `<button class="quick-btn" data-quick-edit title="Personalizar accesos rápidos">${icon('settings', 14)}</button>`;
+  box.innerHTML = ids.map((id) => QUICK.find((q) => q.id === id)).filter((q) => q && (!q.app || registry.enabled(q.app))).map((q) => `<button class="quick-btn" data-quick="${q.id}" style="--c:${appColor(q.app || 'calendar')}"><i class="qb-ic">${icon(q.icon, 13)}</i>${esc(q.label)}</button>`).join('') + `<button class="quick-btn" data-quick-edit title="Personalizar accesos rápidos">${icon('settings', 14)}</button>`;
 }
 function renderChats() {
   const box = root.querySelector('#d-chats');
@@ -129,16 +129,38 @@ function renderChats() {
   box.hidden = !show;
   if (!show) return;
   const hidden = new Set(D().hiddenChats || []);
-  box.querySelector('.chat-chips').innerHTML = SPECIALISTS.filter((s) => !hidden.has(s.id)).map((s) => `<button class="chat-chip" data-chat="${s.id}" style="--c:${s.color}">${icon(s.icon, 16)}${esc(s.name)}</button>`).join('');
+  box.querySelector('.chat-chips').innerHTML = SPECIALISTS.filter((s) => !hidden.has(s.id)).map((s) => `<button class="chat-chip" data-chat="${s.id}" style="--c:${s.color}"><i class="cc-ic">${icon(s.icon, 13)}</i><span>${esc(s.name)}</span></button>`).join('');
 }
 
 // widgets: each rendered and refreshed independently
+// icon + tint per widget (shown in the widget's title row, iOS-style)
+const WG_LOOK = { next: ['clock', '#5ac8fa'], exam: ['graduation', '#f05d6c'], grades: ['chart', '#34c77b'], routine: ['sun', '#f59e0b'], today: ['calendar', '#fb7a45'], urgent: ['alert', '#f05d6c'], due: ['upload', '#e8b04b'], projects: ['briefcase', '#a78bfa'], notifs: ['bell', '#f472b6'], finance: ['wallet', '#34d399'], quicknote: ['note', '#facc15'], recent: ['history', '#8ea2ff'], focus: ['timer', '#f05d6c'] };
+function decorateWidget(id, el) {
+  const t = el.querySelector('.wg-t > span:first-child');
+  const [ic, c] = WG_LOOK[id] || ['grid', '#8ea2ff'];
+  el.closest('.wg')?.style.setProperty('--wc', c);
+  if (t && !t.querySelector('.wg-ic')) t.insertAdjacentHTML('afterbegin', `<i class="wg-ic">${icon(ic, 11)}</i>`);
+}
+// phone carousel: dots under the widget row follow the scroll position
+function wireWidgetDots(box) {
+  const list = box.querySelector('.wg-list'); const dots = box.querySelector('.wg-dots');
+  if (!list || !dots) return;
+  const n = list.querySelectorAll('.wg').length;
+  dots.innerHTML = n > 1 ? Array.from({ length: n }, (_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('') : '';
+  if (list.__dotsWired) return; list.__dotsWired = true;
+  let raf = 0;
+  list.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => {
+    const cards = list.querySelectorAll('.wg'); if (!cards.length) return;
+    const w = cards[0].getBoundingClientRect().width + 10; const i = Math.min(cards.length - 1, Math.round(list.scrollLeft / w));
+    box.querySelectorAll('.wg-dots i').forEach((d, k) => d.classList.toggle('on', k === i));
+  }); }, { passive: true });
+}
 const W = () => store.meta('osWidgets', { order: DEFAULT_OS_WIDGETS, hidden: {}, collapsed: false });
 async function renderWidget(id) {
   const el = root.querySelector(`[data-wg="${id}"] .wg-c`);
   const w = OS_WIDGETS.find((x) => x.id === id);
   if (!el || !w) return;
-  try { await store.load(w.deps.filter((d) => store.kinds.has(d))); el.innerHTML = await w.render(); w.wire?.(el); } catch (e) { console.warn('widget', id, e); el.innerHTML = '<div class="wg-sub">No disponible ahora mismo.</div>'; }
+  try { await store.load(w.deps.filter((d) => store.kinds.has(d))); el.innerHTML = await w.render(); decorateWidget(id, el); w.wire?.(el); } catch (e) { console.warn('widget', id, e); el.innerHTML = '<div class="wg-sub">No disponible ahora mismo.</div>'; }
 }
 function renderWidgets() {
   const box = root.querySelector('#d-widgets');
@@ -161,6 +183,8 @@ function renderWidgets() {
   const list = order.map((id) => OS_WIDGETS.find((w) => w.id === id)).filter((w) => w && usableWidget(w) && (editWidgets || !s.hidden[w.id]));
   box.querySelector('.wg-head').innerHTML = `<span>Widgets</span>${editWidgets ? `<button class="icon-btn" data-wgact="add" title="Añadir widget">${icon('plus', 15)}</button>` : ''}<button class="icon-btn" data-wgact="edit" title="${editWidgets ? 'Listo' : 'Personalizar widgets'}">${icon(editWidgets ? 'check' : 'sliders', 15)}</button><button class="icon-btn" data-wgact="collapse" title="Plegar panel" aria-expanded="true">${icon(a.widgetsSide === 'left' ? 'left' : 'right', 15)}</button>`;
   box.querySelector('.wg-list').innerHTML = list.map((w) => `<section class="wg glass-card" data-wg="${w.id}" style="${s.hidden[w.id] ? 'opacity:.45' : ''}">${editWidgets ? `<div class="wg-edit" style="justify-content:flex-end;margin:-4px -4px 4px"><button class="icon-btn" data-wgmv="-1" title="Subir">${icon('up', 14)}</button><button class="icon-btn" data-wgmv="1" title="Bajar">${icon('down', 14)}</button><button class="icon-btn" data-wghide title="${s.hidden[w.id] ? 'Mostrar' : 'Ocultar'}">${icon(s.hidden[w.id] ? 'eye' : 'eyeoff', 14)}</button></div>` : ''}<div class="wg-c"><div class="skel"></div></div></section>`).join('') || '<div class="wg-sub" style="padding:6px">Sin widgets. Pulsa ⚙ para añadir.</div>';
+  if (!box.querySelector('.wg-dots')) box.querySelector('.wg-list').insertAdjacentHTML('afterend', '<div class="wg-dots" aria-hidden="true"></div>');
+  wireWidgetDots(box);
   for (const w of list) renderWidget(w.id);
 }
 

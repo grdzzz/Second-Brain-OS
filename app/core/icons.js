@@ -89,5 +89,5 @@ const P = {
 };
 export const ICON_NAMES = Object.keys(P);
 export function icon(name, size = 16, cls = '') {
-  return `<svg class="ic ${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || P.file}</svg>`;
+  return `<svg class="ic ${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${size <= 11 ? 2.4 : size <= 14 ? 2 : size >= 22 ? 1.6 : 1.8}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || P.file}</svg>`;
 }
