@@ -8,7 +8,7 @@ import { registry } from '../core/registry.js';
 import { icon } from '../core/icons.js';
 import { bus, debounce, esc } from '../core/util.js';
 import { skeleton, empty, popMenu } from '../core/ui.js';
-import { appColor } from './apps.js';
+import { appColor, tileCls } from './apps.js';
 
 const wins = new Map(); // appId -> {appId, el, body, mod, minimized, max, snap, z}
 let host, zTop = 20, mode = 'desktop', ctxFactory;
@@ -86,7 +86,7 @@ export async function open(appId, params = null) {
   el.setAttribute('aria-label', m.name);
   // macOS-style traffic lights on the left (close · minimise · zoom), icon + title centred
   el.innerHTML = `<header class="win-bar"><div class="win-ctl"><button data-w="close" class="cls" title="Cerrar" aria-label="Cerrar">${icon('x', 9)}</button><button data-w="min" class="mn" title="Minimizar" aria-label="Minimizar">${icon('minus', 9)}</button><button data-w="max" class="mx" title="Maximizar / restaurar" aria-label="Maximizar">${icon('resize', 8)}</button></div>
-    <div class="win-name"><span class="win-ico">${icon(m.icon, 13)}</span><span class="win-title">${esc(m.name)}</span></div><div class="win-ctl-pad" aria-hidden="true"></div></header>
+    <div class="win-name"><span class="win-ico${tileCls(appId)}">${icon(m.icon, 13)}</span><span class="win-title">${esc(m.name)}</span></div><div class="win-ctl-pad" aria-hidden="true"></div></header>
     <div class="win-body view" tabindex="-1"></div>${['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map((d) => `<div class="rz rz-${d}" data-rz="${d}"></div>`).join('')}`;
   host.append(el);
   const body = el.querySelector('.win-body');

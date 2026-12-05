@@ -9,7 +9,7 @@ import { esc, bus, uid, startOfDay, DAY, dayKey, fmtTime, debounce, cap } from '
 import { prefs, appearance, setAppearance } from '../core/prefs.js';
 import * as cal from '../core/calendar.js';
 import * as notify from '../core/notify.js';
-import { SPECIALISTS, defaultDesktop, appColor, badgeFor, markSeen } from './apps.js';
+import { SPECIALISTS, defaultDesktop, appColor, badgeFor, markSeen, tileCls } from './apps.js';
 import { OS_WIDGETS, DEFAULT_OS_WIDGETS, usableWidget } from '../widgets.js';
 import * as omni from './omnibox.js';
 import * as wm from './wm.js';
@@ -66,9 +66,9 @@ function tile(x, unread) {
   const badge = b ? `<span class="badge-n">${b > 99 ? '99+' : b}</span>` : '';
   if (x.type === 'folder') {
     const n = (x.items || []).length;
-    return `<button class="d-ico ${x.hidden ? 'is-hidden' : ''}" data-item="${esc(x.id)}" draggable="true" title="${esc(x.name)} (${n})" style="${x.hidden ? 'opacity:.45' : ''}"><div class="folder-tile" style="--c:${esc(x.color || '#8ea2ff')}"><i>${Array.from({ length: Math.min(4, n) }, () => '<b></b>').join('')}</i>${badge}</div><span>${esc(x.name)}</span></button>`;
+    return `<button class="d-ico ${x.hidden ? 'is-hidden' : ''}" data-item="${esc(x.id)}" draggable="true" title="${esc(x.name)} (${n})" style="${x.hidden ? 'opacity:.45' : ''}"><div class="folder-tile" style="--c:${esc(x.color || '#8ea2ff')}"><i>${(x.items || []).slice(0, 4).map((it) => `<b class="${it.type === 'app' ? tileCls(it.app) : ''}" style="--ic:${esc(colorOf(it))}">${icon(iconOf(it), 10)}</b>`).join('')}${'<b class="e"></b>'.repeat(Math.max(0, 4 - n))}</i>${badge}</div><span>${esc(x.name)}</span></button>`;
   }
-  return `<button class="d-ico" data-item="${esc(x.id)}" draggable="true" title="${esc(nameOf(x))}" style="${x.hidden ? 'opacity:.45' : ''}"><div class="app-tile" style="--c:${esc(colorOf(x))}">${icon(iconOf(x), 22)}${badge}</div><span>${esc(nameOf(x))}</span></button>`;
+  return `<button class="d-ico" data-item="${esc(x.id)}" draggable="true" title="${esc(nameOf(x))}" style="${x.hidden ? 'opacity:.45' : ''}"><div class="app-tile${x.type === 'app' ? tileCls(x.app) : ''}" style="--c:${esc(colorOf(x))}">${icon(iconOf(x), 22)}${badge}</div><span>${esc(nameOf(x))}</span></button>`;
 }
 function renderIcons() {
   const box = root.querySelector('#d-icons');

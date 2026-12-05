@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.0.1 — 2026-12-05
+- «Chat con Claude» has its own icon (`chatspark`: speech bubble with a sparkle) and a multi-colour
+  tile (indigo → violet → pink → peach) everywhere: desktop, dock, launcher, window title
+  (`tileCls()` in shell/apps.js → `.t-chat`).
+- Folders redone iOS-style: tinted glass square showing mini icons (real colour + glyph) of the
+  first four apps inside, empty slots as faint squares; light-theme variant.
+
 ## 3.0.0 — 2026-12-05 — Liquid Glass redesign
 - New design layer `app/glass.css` (loaded last): Apple-style look for every app without touching
   module logic. Colours only through new tokens (`--fill-1..3`, `--stroke`, `--stroke-2`, `--hi`,

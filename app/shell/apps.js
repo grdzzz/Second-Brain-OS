@@ -12,6 +12,8 @@ export const CATEGORIES = {
   sistema: { name: 'Sistema', color: '#7c879f' },
   personal: { name: 'Personal', color: '#e879a7' },
 };
+// apps with their own multi-colour icon tile (see .app-tile.t-<id> in glass.css)
+export const tileCls = (id) => (id === 'chat' ? ' t-chat' : '');
 export const appColor = (id) => registry.get(id)?.color || CATEGORIES[registry.get(id)?.category]?.color || '#8ea2ff';
 
 // Specialized chats: each has its own instructions and the subset of OS tools it may use.

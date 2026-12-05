@@ -9,7 +9,7 @@ import { status as aiStatus, errorText } from '../core/ai.js';
 import * as gcal from '../core/gcal.js';
 import * as notify from '../core/notify.js';
 import { timer } from '../core/timer.js';
-import { appColor } from './apps.js';
+import { appColor, tileCls } from './apps.js';
 import { togglePin } from './dock.js';
 import * as omni from './omnibox.js';
 import * as wm from './wm.js';
@@ -41,7 +41,7 @@ export function toggleLauncher() {
     const nq = norm(q);
     const pin = store.meta('dock', { pinned: [] }).pinned || [];
     const apps = registry.all().filter((m) => !nq || norm(m.name + ' ' + m.description).includes(nq));
-    el.querySelector('.launch-grid').innerHTML = apps.map((m) => `<button class="d-ico ${m.enabled ? '' : 'off'}" data-app="${m.id}" title="${esc(m.description)}"><div class="app-tile" style="--c:${esc(appColor(m.id))}">${icon(m.icon, 22)}${pin.includes(m.id) ? `<span class="badge-n" style="background:var(--accent);color:var(--accent-fg)">${icon('pin', 10)}</span>` : ''}</div><span>${esc(m.name)}</span></button>`).join('') || '<div class="wg-sub">Sin resultados.</div>';
+    el.querySelector('.launch-grid').innerHTML = apps.map((m) => `<button class="d-ico ${m.enabled ? '' : 'off'}" data-app="${m.id}" title="${esc(m.description)}"><div class="app-tile${tileCls(m.id)}" style="--c:${esc(appColor(m.id))}">${icon(m.icon, 22)}${pin.includes(m.id) ? `<span class="badge-n" style="background:var(--accent);color:var(--accent-fg)">${icon('pin', 10)}</span>` : ''}</div><span>${esc(m.name)}</span></button>`).join('') || '<div class="wg-sub">Sin resultados.</div>';
   };
   panel('launch', 'launch', `<div class="omni-box glass-card" style="height:44px">${icon('search', 16)}<input id="ln-q" placeholder="Buscar aplicaciones…" autocomplete="off"></div><div class="launch-grid"></div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px"><span class="small dim">Clic derecho en una app: activar/desactivar o anclar.</span><button class="btn btn-sm" data-l="modules">${icon('grid', 13)}Gestionar módulos</button></div>`, (el, close) => {
     draw(el);

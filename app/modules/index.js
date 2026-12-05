@@ -98,7 +98,7 @@ export const MANIFESTS = [
     commands: [{ label: 'Apuntar gasto o ingreso', icon: 'wallet', params: { action: 'new' } }, { label: 'Nuevo sueldo o pago recurrente', icon: 'refresh', params: { action: 'recurring' } }],
   },
   {
-    id: 'chat', name: 'Chat con Claude', icon: 'chat', version: '2.0.0', route: 'chat', group: 'tools', category: 'herramientas', color: '#8ea2ff',
+    id: 'chat', name: 'Chat con Claude', icon: 'chatspark', version: '2.0.0', route: 'chat', group: 'tools', category: 'herramientas', color: '#8ea2ff',
     description: 'Chats especializados (Todo el SO, Calendario, Estudios, Chuletas…) con herramientas del sistema, modelo y esfuerzo a elegir.',
     load: () => import('./chat.js'), kinds: ['chats'], deps: [],
     commands: [{ label: 'Nuevo chat con Claude', icon: 'chat', params: { action: 'new' } }],

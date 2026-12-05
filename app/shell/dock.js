@@ -9,7 +9,7 @@ import { timer } from '../core/timer.js';
 import * as gcal from '../core/gcal.js';
 import * as notify from '../core/notify.js';
 import { appearance } from '../core/prefs.js';
-import { appColor } from './apps.js';
+import { appColor, tileCls } from './apps.js';
 import { clockText } from './desktop.js';
 import * as wm from './wm.js';
 
@@ -23,7 +23,7 @@ const item = (id) => {
   const m = registry.get(id);
   const w = wm.list().find((x) => x.appId === id);
   const active = wm.focusedId() === id;
-  return `<button class="dock-it ${w ? 'open' : ''} ${active ? 'active' : ''} ${w?.minimized ? 'min' : ''}" data-app="${id}" draggable="true" aria-label="${esc(m.name)}" data-tip="${esc(m.name)}${w?.minimized ? ' (minimizada)' : ''}"><div class="app-tile" style="--c:${esc(appColor(id))}">${icon(m.icon, 20)}</div></button>`;
+  return `<button class="dock-it ${w ? 'open' : ''} ${active ? 'active' : ''} ${w?.minimized ? 'min' : ''}" data-app="${id}" draggable="true" aria-label="${esc(m.name)}" data-tip="${esc(m.name)}${w?.minimized ? ' (minimizada)' : ''}"><div class="app-tile${tileCls(id)}" style="--c:${esc(appColor(id))}">${icon(m.icon, 20)}</div></button>`;
 };
 export function render() {
   if (!root) return;

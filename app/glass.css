@@ -192,7 +192,21 @@ html[data-sb-theme=light] .clock{filter:none}
 .d-ico:hover{background:var(--fill-1)}
 .d-ico:hover .app-tile,.d-ico:hover .folder-tile{transform:translateY(-2px)}
 .app-tile,.folder-tile{transition:transform var(--t) var(--spring)}
-.folder-tile i{box-shadow:0 8px 20px -4px rgba(0,0,0,.45),inset 0 0 0 .5px rgba(255,255,255,.2),inset 0 1px 0 rgba(255,255,255,.45)}
+/* «Chat con Claude»: its own multi-colour tile (dock, desktop, launcher, window title) */
+.app-tile.t-chat,.win-ico.t-chat,.folder-tile i b.t-chat{background:radial-gradient(120% 90% at 20% 0%,rgba(255,255,255,.35),transparent 55%),linear-gradient(145deg,#6d8dff 0%,#9a6bff 42%,#d86ee0 72%,#ff9b84 100%)}
+.app-tile.t-chat{box-shadow:0 8px 22px -4px rgba(150,100,255,.55),inset 0 0 0 .5px rgba(255,255,255,.3),inset 0 1px 0 rgba(255,255,255,.5),inset 0 -3px 8px rgba(80,20,120,.25)}
+.app-tile.t-chat .ic{filter:drop-shadow(0 1px 2px rgba(60,20,120,.45))}
+/* folders, iOS-style: a tinted glass square showing mini icons of the first four apps inside */
+.folder-tile{width:var(--icon);height:var(--icon);margin-top:0;border-radius:calc(var(--icon) * .26);overflow:visible;
+  background:linear-gradient(155deg,color-mix(in srgb,var(--c) 62%,rgba(255,255,255,.35)) 0%,color-mix(in srgb,var(--c) 46%,transparent) 55%,color-mix(in srgb,var(--c) 40%,rgba(8,10,22,.55)) 100%);
+  box-shadow:0 8px 20px -4px rgba(0,0,0,.45),inset 0 0 0 .5px rgba(255,255,255,.28),inset 0 1px 0 rgba(255,255,255,.5),inset 0 -3px 10px rgba(0,0,0,.18)}
+.folder-tile::before{left:0;top:0;width:100%;height:100%;border-radius:inherit;background:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,.04) 46%,transparent 54%);pointer-events:none}
+.folder-tile i{inset:15%;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:calc(var(--icon) * .075);padding:0;border-radius:0;background:none;box-shadow:none;align-items:stretch;justify-content:stretch}
+.folder-tile i b{width:auto;height:auto;aspect-ratio:auto;display:grid;place-items:center;color:#fff;border-radius:calc(var(--icon) * .085);background:linear-gradient(150deg,color-mix(in srgb,var(--ic) 78%,#fff),var(--ic) 55%,color-mix(in srgb,var(--ic) 82%,#000));box-shadow:0 1px 3px rgba(0,0,0,.3),inset 0 .5px 0 rgba(255,255,255,.45)}
+.folder-tile i b .ic{width:62%;height:62%;stroke-width:2.6}
+.folder-tile i b.e{background:rgba(255,255,255,.13);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.12)}
+html[data-sb-theme=light] .folder-tile{background:linear-gradient(155deg,color-mix(in srgb,var(--c) 40%,#fff) 0%,color-mix(in srgb,var(--c) 30%,rgba(255,255,255,.6)) 100%);box-shadow:0 8px 18px -6px rgba(20,30,60,.3),inset 0 0 0 .5px rgba(255,255,255,.7),inset 0 1px 0 #fff}
+html[data-sb-theme=light] .folder-tile i b.e{background:rgba(255,255,255,.5)}
 /* chats with Claude: glass capsules with a coloured icon badge */
 #d-chats .chat-chips{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 #d-chats .chat-chip{height:42px;padding:0 14px 0 6px;gap:9px;border-radius:var(--pill);border:1px solid var(--stroke);background:linear-gradient(180deg,var(--fill-2),var(--fill-1));box-shadow:inset 0 1px 0 var(--hi);font-size:13px!important;font-weight:600}
