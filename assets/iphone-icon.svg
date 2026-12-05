@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <!-- background: deep night with aurora glows -->
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#151a3a"/><stop offset=".55" stop-color="#0c0f24"/><stop offset="1" stop-color="#070814"/>
+    </linearGradient>
+    <radialGradient id="glowA" cx=".22" cy=".18" r=".55"><stop offset="0" stop-color="#3fd3ff" stop-opacity=".55"/><stop offset="1" stop-color="#3fd3ff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="glowB" cx=".85" cy=".88" r=".6"><stop offset="0" stop-color="#ff5fc8" stop-opacity=".5"/><stop offset="1" stop-color="#ff5fc8" stop-opacity="0"/></radialGradient>
+    <radialGradient id="glowC" cx=".5" cy=".55" r=".45"><stop offset="0" stop-color="#8b6cff" stop-opacity=".55"/><stop offset="1" stop-color="#8b6cff" stop-opacity="0"/></radialGradient>
+    <!-- glass bodies -->
+    <linearGradient id="glassL" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9eeaff" stop-opacity=".62"/><stop offset=".45" stop-color="#4aa8ff" stop-opacity=".32"/><stop offset="1" stop-color="#3a3fd0" stop-opacity=".22"/>
+    </linearGradient>
+    <linearGradient id="glassR" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffb8f0" stop-opacity=".6"/><stop offset=".45" stop-color="#b56bff" stop-opacity=".34"/><stop offset="1" stop-color="#5b33c9" stop-opacity=".22"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".35" stop-color="#fff" stop-opacity=".18"/><stop offset=".7" stop-color="#fff" stop-opacity=".06"/><stop offset="1" stop-color="#fff" stop-opacity=".55"/>
+    </linearGradient>
+    <radialGradient id="spec" cx=".32" cy=".22" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".4" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="lens" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".55"/><stop offset="1" stop-color="#e7d9ff" stop-opacity=".18"/></linearGradient>
+    <radialGradient id="star" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#f4eaff"/><stop offset="1" stop-color="#d9c6ff"/></radialGradient>
+    <clipPath id="cL"><circle cx="412" cy="512" r="236"/></clipPath>
+    <filter id="blur40" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="40"/></filter>
+    <filter id="blur10" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10"/></filter>
+    <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur in="SourceAlpha" stdDeviation="22"/><feOffset dy="26"/><feComponentTransfer><feFuncA type="linear" slope=".55"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <rect width="1024" height="1024" fill="url(#glowA)"/>
+  <rect width="1024" height="1024" fill="url(#glowB)"/>
+  <rect width="1024" height="1024" fill="url(#glowC)"/>
+
+  <g transform="translate(512 512) scale(1.16) translate(-512 -512)">
+  <!-- coloured light cast by the glass -->
+  <circle cx="412" cy="540" r="210" fill="#36b8ff" opacity=".35" filter="url(#blur40)"/>
+  <circle cx="612" cy="540" r="210" fill="#c45cff" opacity=".38" filter="url(#blur40)"/>
+
+  <g filter="url(#shadow)">
+    <!-- left lobe -->
+    <circle cx="412" cy="512" r="236" fill="url(#glassL)"/>
+    <!-- right lobe -->
+    <circle cx="612" cy="512" r="236" fill="url(#glassR)"/>
+    <!-- overlap: brighter lens where the two brains meet -->
+    <circle cx="612" cy="512" r="236" fill="url(#lens)" clip-path="url(#cL)"/>
+  </g>
+  <!-- specular highlights + rims -->
+  <circle cx="412" cy="512" r="236" fill="url(#spec)"/>
+  <circle cx="612" cy="512" r="236" fill="url(#spec)" opacity=".8"/>
+  <circle cx="412" cy="512" r="234" fill="none" stroke="url(#rim)" stroke-width="5"/>
+  <circle cx="612" cy="512" r="234" fill="none" stroke="url(#rim)" stroke-width="5"/>
+  <path d="M250 400 A200 200 0 0 1 360 300" fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round" opacity=".55" filter="url(#blur10)"/>
+  <path d="M470 330 A200 200 0 0 1 560 296" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".45" filter="url(#blur10)"/>
+
+  <!-- sparkle at the centre of the overlap -->
+  <g transform="translate(512 512)">
+    <circle r="92" fill="#fff" opacity=".35" filter="url(#blur40)"/>
+    <path d="M0 -118 C10 -40 40 -10 118 0 C40 10 10 40 0 118 C-10 40 -40 10 -118 0 C-40 -10 -10 -40 0 -118 Z" fill="url(#star)"/>
+  </g>
+  <g transform="translate(700 330) scale(.28)" opacity=".95">
+    <path d="M0 -118 C10 -40 40 -10 118 0 C40 10 10 40 0 118 C-10 40 -40 10 -118 0 C-40 -10 -10 -40 0 -118 Z" fill="#fff"/>
+  </g>
+  <!-- inner refraction edge: thicker, liquid-glass rim -->
+  <circle cx="412" cy="512" r="222" fill="none" stroke="#bff0ff" stroke-opacity=".22" stroke-width="18" filter="url(#blur10)"/>
+  <circle cx="612" cy="512" r="222" fill="none" stroke="#f1c9ff" stroke-opacity=".22" stroke-width="18" filter="url(#blur10)"/>
+  <circle cx="318" cy="690" r="8" fill="#fff" opacity=".6"/>
+  </g>
+</svg>
