@@ -11,7 +11,7 @@ html[data-sb-theme=light] body{background:#eef1f8;color:#141826}
 #boot{position:fixed;inset:0;display:grid;place-items:center;color:#8b93a8;font-size:13px;background:radial-gradient(90% 70% at 50% 42%,#1a2046 0,#0b0e17 62%)}
 #boot .bt{display:flex;flex-direction:column;align-items:center;text-align:center}
 #boot .bt-logo{position:relative;width:104px;height:104px;margin-bottom:22px}
-#boot .bt-logo:before{content:"";position:absolute;inset:-26px;border-radius:50%;background:radial-gradient(closest-side,rgba(110,150,255,.42),rgba(170,110,255,.18) 55%,transparent);animation:bglow 2.4s ease-in-out infinite alternate}
+#boot .bt-logo:before{content:"";position:absolute;inset:-26px;border-radius:50%;background:radial-gradient(closest-side,rgba(50,200,230,.36),rgba(70,130,255,.16) 55%,transparent);animation:bglow 2.4s ease-in-out infinite alternate}
 #boot .bt-logo img{position:relative;display:block;width:100%;height:100%;border-radius:23.5px;box-shadow:0 18px 40px -12px rgba(0,0,0,.7),0 0 0 .5px rgba(255,255,255,.14);animation:bfloat 2.4s ease-in-out infinite alternate}
 #boot .bt-name{font-size:21px;font-weight:650;letter-spacing:-.02em;color:#f1f4ff;font-family:-apple-system,"SF Pro Display",Inter,system-ui,sans-serif}
 #boot .bt-bar{width:132px;height:3px;margin:16px 0 10px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
@@ -29,14 +29,14 @@ try { var d = document.documentElement, t = localStorage.getItem('sb-theme'), a 
   if (a) d.style.setProperty('--accent', a);
 } catch (e) { document.documentElement.dataset.sbTheme = 'dark'; }
 </script>
-<link rel="icon" type="image/svg+xml" href="app/logo.svg">
+<link rel="icon" type="image/png" href="app/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Kalam:wght@400;700&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="app/styles.css">
 <link rel="stylesheet" href="app/os.css">
 <link rel="stylesheet" href="app/glass.css">
-<div id="boot"><div class="bt"><div class="bt-logo"><img src="app/logo.svg" alt="" width="104" height="104" decoding="async" fetchpriority="high"></div><div class="bt-name">Second Brain</div><div class="bt-bar"><i></i></div><span id="boot-msg">Iniciando…</span></div></div>
+<div id="boot"><div class="bt"><div class="bt-logo"><img src="app/logo.webp" alt="" width="104" height="104" decoding="async" fetchpriority="high"></div><div class="bt-name">Second Brain</div><div class="bt-bar"><i></i></div><span id="boot-msg">Iniciando…</span></div></div>
 <div id="app" hidden></div>
 <script>
 // Boot watchdog: if the app has not started after 15 s, show WHY (captured errors) instead of an

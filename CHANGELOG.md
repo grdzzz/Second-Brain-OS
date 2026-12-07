@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.1.1 — Logo nuevo
+- Nuevo logo: un cerebro de cristal con capas de notas dentro y un anillo de luz (`app/logo.webp`,
+  favicon `app/favicon.png`, icono de iPhone `assets/iphone-icon.png`). Sale en la pantalla de carga
+  (con el halo en tonos cian a juego), en el botón de Aplicaciones del dock y en Ajustes.
+- Se quitan el logo anterior (`app/logo.svg`) y sus variantes de `assets/`.
+
 ## 3.1.0 — Chuletas y resúmenes, separados
 La app «Resúmenes» pasa a llamarse **Chuletas y resúmenes** y ofrece dos herramientas distintas:
 - **Chuleta**: texto plano, sin ningún formato, para copiar a mano. Tú eliges las caras; cada cara
