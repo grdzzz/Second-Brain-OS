@@ -473,36 +473,46 @@ try {
   const RW = '.win[data-app=retos] ';
   await page.waitForSelector(RW + '[data-a=new]');
   await page.click(RW + '[data-a=new]');
-  await page.waitForSelector('#rt-files');
-  await page.setInputFiles('#rt-files', { name: 'xarxes-tema1.txt', mimeType: 'text/plain', buffer: Buffer.from('Apunts de xarxes locals: router, switch, hub, capes OSI, TCP, UDP, HTTP, DNS, cable UTP de 8 fils, topologies estrella, anell i bus.') });
+  await page.waitForSelector('#rx-files');
+  await page.setInputFiles('#rx-files', { name: 'xarxes-tema1.txt', mimeType: 'text/plain', buffer: Buffer.from('Apunts de xarxes locals: router, switch, hub, capes OSI, TCP, UDP, HTTP, DNS, cable UTP de 8 fils, topologies estrella, anell i bus.') });
   await page.click('.modal-foot .btn-primary');
-  await page.waitForSelector(RW + '.rt-card', { timeout: 15000 });
+  await page.waitForSelector(RW + '.rx-card', { timeout: 15000 });
   const solved = await ev(async ({ set, RW }) => {
     const q = (s) => document.querySelector(RW + s), qa = (s) => [...document.querySelectorAll(RW + s)];
     const log = [];
     for (let k = 0; k < set.rounds.length; k++) {
       const label = q('.q-num').textContent;
       const r = set.rounds.find((x) => q('h4').textContent === x.prompt);
-      if (r.type === 'match') r.pairs.forEach((p, i) => { q(`[data-ml="${i}"]`).click(); qa('[data-mr]').find((b) => b.textContent.includes(p.b)).click(); });
-      if (r.type === 'order') for (let t = 0; t < r.items.length; t++) { for (let g = 0; g < 10; g++) { const rows = qa('.rt-o'); const j = rows.findIndex((x) => x.textContent.includes(r.items[t])); if (j <= t) break; rows[j].querySelector('[data-up]').click(); } }
-      if (r.type === 'classify') qa('.rt-ci').forEach((_, i) => { const row = qa('.rt-ci')[i]; const g = r.groups.find((gr) => gr.items.some((it) => row.textContent.startsWith(it))); [...row.querySelectorAll('[data-cl]')].find((b) => b.textContent === g.name).click(); });
+      let extra = null;
+      if (r.type === 'match') {
+        const pool0 = qa('[data-mr]').length;
+        qa('[data-mr]')[0].click(); // lands on row 1 (active by default), row 2 becomes active
+        const placed = qa('.rx-slot.full').length === 1 && qa('[data-mr]').length === pool0 - 1 && q('.rx-pr.act [data-ml]')?.dataset.ml === '1';
+        q('[data-ms="0"]').click(); // filled slot → back to the pool, row 1 active again
+        const back = qa('[data-mr]').length === pool0 && !qa('.rx-slot.full').length && q('.rx-pr.act [data-ml]')?.dataset.ml === '0';
+        r.pairs.forEach((p, i) => { q(`[data-ml="${i}"]`).click(); qa('[data-mr]').find((b) => b.textContent.includes(p.b)).click(); });
+        extra = { placed, back, poolEmpty: !qa('[data-mr]').length && qa('.rx-slot.full').length === r.pairs.length };
+      }
+      if (r.type === 'order') for (let t = 0; t < r.items.length; t++) { for (let g = 0; g < 10; g++) { const rows = qa('.rx-o'); const j = rows.findIndex((x) => x.textContent.includes(r.items[t])); if (j <= t) break; rows[j].querySelector('[data-up]').click(); } }
+      if (r.type === 'classify') qa('.rx-ci').forEach((_, i) => { const row = qa('.rx-ci')[i]; const g = r.groups.find((gr) => gr.items.some((it) => row.textContent.startsWith(it))); [...row.querySelectorAll('[data-cl]')].find((b) => b.textContent === g.name).click(); });
+      if (r.type === 'classify') extra = { justN: qa('.rx-classify .just').length, onN: qa('.rx-classify button.on').length };
       if (r.type === 'cloze') ['UTP', '8'].forEach((w, i) => { const s = q(`[data-cz="${i}"]`); s.value = w; s.dispatchEvent(new Event('change', { bubbles: true })); });
       if (r.type === 'odd') qa('[data-odd]').find((b) => b.textContent === 'Anell').click(); // deliberately wrong
       const ready = !q('[data-a=check]').disabled;
       q('[data-a=check]').click();
-      log.push({ type: r.type, label, ready, fb: q('.rt-fb')?.textContent.trim() });
+      log.push({ type: r.type, label, ready, fb: q('.rx-fb')?.textContent.trim(), extra });
       q('[data-a=next]').click();
       await new Promise((res) => setTimeout(res, 30));
     }
     return log;
   }, { set: RSET, RW });
-  await page.waitForSelector(RW + '.rt-res');
+  await page.waitForSelector(RW + '.rx-res');
   await page.waitForTimeout(300);
-  const rres = await ev(async (RW) => { const { store } = await import('./app/core/store.js'); await store.load('mistakes'); return { stats: document.querySelector(RW + '.stats').textContent, rows: document.querySelectorAll(RW + '.rt-res').length, weak: document.querySelector(RW + '.banner')?.textContent, saved: store.col('challenges').all().find((x) => x.title === 'Xarxes locals')?.attempts?.length, mistakes: store.col('mistakes').all().filter((m) => String(m.source).startsWith('retos:')).length, doc: store.col('docs').all().some((d) => d.name === 'xarxes-tema1.txt'), lastPrompt: window.__mockCalls.at(-1)?.input?.slice?.(0, 0) }; }, RW);
-  ok('Retos: upload PDF → one Claude call → 5 mini-games played and graded locally', solved.length === 5 && solved.every((x) => x.ready) && solved.filter((x) => /Perfecto/.test(x.fb)).length === 4 && /A repasar/.test(solved.find((x) => x.type === 'odd').fb) && rres.rows === 5 && /80 %/.test(rres.stats) && /Topologies/.test(rres.weak) && rres.saved === 1 && rres.mistakes === 1 && rres.doc, JSON.stringify({ solved, rres }));
+  const rres = await ev(async (RW) => { const { store } = await import('./app/core/store.js'); await store.load('mistakes'); return { stats: document.querySelector(RW + '.stats').textContent, rows: document.querySelectorAll(RW + '.rx-res').length, weak: document.querySelector(RW + '.banner')?.textContent, saved: store.col('challenges').all().find((x) => x.title === 'Xarxes locals')?.attempts?.length, mistakes: store.col('mistakes').all().filter((m) => String(m.source).startsWith('retos:')).length, doc: store.col('docs').all().some((d) => d.name === 'xarxes-tema1.txt'), lastPrompt: window.__mockCalls.at(-1)?.input?.slice?.(0, 0) }; }, RW);
+  ok('Retos: upload PDF → one Claude call → 5 mini-games played and graded locally', solved.length === 5 && solved.every((x) => x.ready) && Object.values(solved.find((x) => x.type === 'match').extra).every(Boolean) && solved.find((x) => x.type === 'classify').extra.justN === 1 && solved.find((x) => x.type === 'classify').extra.onN > 1 && solved.filter((x) => /Perfecto/.test(x.fb)).length === 4 && /A repasar/.test(solved.find((x) => x.type === 'odd').fb) && rres.rows === 5 && /80 %/.test(rres.stats) && /Topologies/.test(rres.weak) && rres.saved === 1 && rres.mistakes === 1 && rres.doc, JSON.stringify({ solved, rres }));
   await shot('os-retos-result');
   await page.click(RW + '[data-a=again]');
-  await page.waitForSelector(RW + '.rt-card');
+  await page.waitForSelector(RW + '.rx-card');
   await shot('os-retos-play');
   await ev(() => { window.__mockJson = null; window.__sbos.wm.closeAll(); });
 

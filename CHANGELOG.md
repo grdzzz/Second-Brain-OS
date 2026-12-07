@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.5.1 — Retos más claros, dock estable y logo integrado
+- **Retos → Emparejar** rediseñado: cada concepto es una fila con su casilla al lado; las
+  definiciones esperan abajo y, al pulsar una, se coloca en el concepto marcado (y salta al siguiente
+  vacío). Pulsar una casilla llena la devuelve abajo; pulsar un concepto lo marca para elegir otra.
+  Al comprobar, cada fila sale en verde o rojo y las falladas muestran la pareja correcta.
+- **Retos → Clasificar**: al elegir un grupo ya no se «re-animan» los botones que ya estaban
+  marcados (solo se anima el que acabas de pulsar), y los botones quedan alineados.
+- Las clases de Retos pasan a `rx-*`: chocaban con las de Rutina (`rt-slot`, `rt-actions`).
+- **Dock**: el efecto de zoom ya no tiembla al dejar el ratón en el borde de un icono (se escala el
+  icono, no la zona que detecta el ratón) y la etiqueta sale por encima del icono ampliado.
+- **Logo integrado**: versión con fondo transparente (`app/logo.webp`, favicon `app/favicon.png`)
+  sobre un icono de cristal propio en el dock y en Ajustes, y flotando en la pantalla de carga, sin
+  el cuadrado negro.
+
 ## 3.5.0 — Nueva app: Retos de repaso
 - **Retos** (en Estudios, en el dock y en la Biblioteca → «Retos»): una partida de minijuegos creada
   con Claude a partir de uno o varios PDF. Subes los PDF (o eliges apuntes de la Biblioteca), escoges

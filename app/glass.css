@@ -249,9 +249,10 @@ html[data-sb-theme=light] .folder-tile i b.e{background:rgba(255,255,255,.5)}
 .wg-dots{display:none}
 /* dock: macOS magnification */
 .dock{gap:7px;padding:8px 10px;border-radius:28px}
-.dock-it:hover{transform:translateY(-12px) scale(1.32)}
-.dock-it:hover + .dock-it,.dock-it:has(+ .dock-it:hover){transform:translateY(-5px) scale(1.13)}
-.dock-it:hover + .dock-it + .dock-it,.dock-it:has(+ .dock-it + .dock-it:hover){transform:translateY(-1px) scale(1.03)}
+.dock-it:hover .app-tile{transform:translateY(-12px) scale(1.32)}
+.dock-it:hover + .dock-it .app-tile,.dock-it:has(+ .dock-it:hover) .app-tile{transform:translateY(-5px) scale(1.13)}
+.dock-it:hover + .dock-it + .dock-it .app-tile,.dock-it:has(+ .dock-it + .dock-it:hover) .app-tile{transform:translateY(-1px) scale(1.03)}
+.dock-it:active .app-tile{transform:translateY(-8px) scale(1.2)}
 .dock-it:hover{z-index:2}
 .dock-it.open::after{bottom:-7px;width:4px;height:4px;margin-left:-2px;background:var(--text)}
 .dock-it.active::after{width:4px;margin-left:-2px;border-radius:50%;background:var(--text);box-shadow:0 0 6px color-mix(in srgb,var(--text) 60%,transparent)}
@@ -312,8 +313,9 @@ html[data-sb-theme=light] .folder-tile i b.e{background:rgba(255,255,255,.5)}
 }
 @media (prefers-reduced-motion:reduce){.win,.modal,.toast{animation:none}}
 
-/* brand logo (app/logo.webp, 3.1.1): dock launcher + Settings header */
-.app-tile.logo-tile{background:none;overflow:hidden}
-.app-tile.logo-tile img{width:100%;height:100%;display:block;border-radius:inherit;pointer-events:none}
+/* brand logo (app/logo.webp = transparent glass brain, 3.5.1): on its own app tile in the dock and Settings */
+.app-tile.logo-tile,.st-logo{background:radial-gradient(90% 70% at 30% 10%,rgba(255,255,255,.22),transparent 60%),radial-gradient(70% 60% at 50% 60%,var(--logo-glow),transparent 70%),linear-gradient(155deg,var(--logo-tile-a),var(--logo-tile-b))}
+.app-tile.logo-tile{box-shadow:0 8px 22px -4px rgba(20,150,190,.45),inset 0 0 0 .5px rgba(255,255,255,.28),inset 0 1px 0 rgba(255,255,255,.4),inset 0 -3px 8px rgba(0,0,0,.25)}
+.app-tile.logo-tile img{width:92%;height:92%;object-fit:contain;display:block;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
 .page-head.st-brand{align-items:center;gap:14px}
-.st-logo{width:56px;height:56px;border-radius:13px;flex:none;box-shadow:0 10px 24px -8px rgba(0,0,0,.55),0 0 0 .5px var(--stroke)}
+.st-logo{width:56px;height:56px;padding:4px;object-fit:contain;border-radius:14px;flex:none;box-shadow:0 10px 24px -8px rgba(0,0,0,.55),inset 0 0 0 .5px rgba(255,255,255,.25)}

@@ -81,7 +81,7 @@ function showTip(el) {
   document.body.append(tipEl);
   const r = el.getBoundingClientRect();
   tipEl.style.left = Math.max(6, Math.min(innerWidth - tipEl.offsetWidth - 6, r.left + r.width / 2 - tipEl.offsetWidth / 2)) + 'px';
-  tipEl.style.top = r.top - tipEl.offsetHeight - 10 + 'px';
+  tipEl.style.top = r.top - tipEl.offsetHeight - (el.classList.contains('dock-it') ? 30 : 10) + 'px'; // dock tiles zoom up on hover
 }
 const hideTip = () => { tipEl?.remove(); tipEl = null; };
 
