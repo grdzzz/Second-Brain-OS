@@ -10,6 +10,7 @@ import { prefs, appearance, setAppearance } from '../core/prefs.js';
 import * as cal from '../core/calendar.js';
 import * as notify from '../core/notify.js';
 import { SPECIALISTS, defaultDesktop, appColor, badgeFor, markSeen, tileCls } from './apps.js';
+import { appTile, glyph, tileStyle, itemKey } from './appicons.js';
 import { OS_WIDGETS, DEFAULT_OS_WIDGETS, usableWidget } from '../widgets.js';
 import * as omni from './omnibox.js';
 import * as wm from './wm.js';
@@ -52,6 +53,8 @@ function find(list, id) {
 const nameOf = (x) => x.name || registry.get(x.app)?.name || 'Elemento';
 const iconOf = (x) => x.icon || registry.get(x.app)?.icon || 'file';
 const colorOf = (x) => x.color || (x.app ? appColor(x.app) : '#8ea2ff');
+const keyOf = (x) => itemKey(x, x.params?.profile ? SPECIALISTS.find((s) => s.id === x.params.profile)?.icon : null);
+const mini = (it) => { const k = keyOf(it), c = colorOf(it); return k ? `<b class="g${it.type === 'app' ? tileCls(it.app) : ''}" style="${tileStyle(k, c)}--ic:${esc(c)}">${glyph(k)}</b>` : `<b class="${it.type === 'app' ? tileCls(it.app) : ''}" style="--ic:${esc(c)}">${icon(iconOf(it), 10)}</b>`; };
 
 export function openItem(x) {
   if (x.type === 'folder') return openFolder(x.id);
@@ -66,9 +69,9 @@ function tile(x, unread) {
   const badge = b ? `<span class="badge-n">${b > 99 ? '99+' : b}</span>` : '';
   if (x.type === 'folder') {
     const n = (x.items || []).length;
-    return `<button class="d-ico ${x.hidden ? 'is-hidden' : ''}" data-item="${esc(x.id)}" draggable="true" title="${esc(x.name)} (${n})" style="${x.hidden ? 'opacity:.45' : ''}"><div class="folder-tile" style="--c:${esc(x.color || '#8ea2ff')}"><i>${(x.items || []).slice(0, 4).map((it) => `<b class="${it.type === 'app' ? tileCls(it.app) : ''}" style="--ic:${esc(colorOf(it))}">${icon(iconOf(it), 10)}</b>`).join('')}${'<b class="e"></b>'.repeat(Math.max(0, 4 - n))}</i>${badge}</div><span>${esc(x.name)}</span></button>`;
+    return `<button class="d-ico ${x.hidden ? 'is-hidden' : ''}" data-item="${esc(x.id)}" draggable="true" title="${esc(x.name)} (${n})" style="${x.hidden ? 'opacity:.45' : ''}"><div class="folder-tile" style="--c:${esc(x.color || '#8ea2ff')}"><i>${(x.items || []).slice(0, 4).map(mini).join('')}${'<b class="e"></b>'.repeat(Math.max(0, 4 - n))}</i>${badge}</div><span>${esc(x.name)}</span></button>`;
   }
-  return `<button class="d-ico" data-item="${esc(x.id)}" draggable="true" title="${esc(nameOf(x))}" style="${x.hidden ? 'opacity:.45' : ''}"><div class="app-tile${x.type === 'app' ? tileCls(x.app) : ''}" style="--c:${esc(colorOf(x))}">${icon(iconOf(x), 22)}${badge}</div><span>${esc(nameOf(x))}</span></button>`;
+  return `<button class="d-ico" data-item="${esc(x.id)}" draggable="true" title="${esc(nameOf(x))}" style="${x.hidden ? 'opacity:.45' : ''}">${appTile(keyOf(x), { color: colorOf(x), fallback: icon(iconOf(x), 22), cls: x.type === 'app' ? tileCls(x.app).trim() : '', extra: badge })}<span>${esc(nameOf(x))}</span></button>`;
 }
 function renderIcons() {
   const box = root.querySelector('#d-icons');

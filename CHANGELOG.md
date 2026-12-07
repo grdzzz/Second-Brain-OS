@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.6.0 — Iconos nuevos y botón «Todas las aplicaciones»
+- **Iconos rediseñados** para todas las apps: cada una tiene su propio dibujo a color por capas
+  (ya no un símbolo de línea) sobre un fondo de dos tonos con brillo de cristal. Calendario muestra
+  el día y la fecha de hoy; Chuletas, una hoja subrayada; Biblioteca, libros en su estante; Retos, una
+  pieza de puzle con un rayo; Concentración, un cronómetro con el tiempo; Ajustes, un engranaje…
+- Los mismos iconos salen en el dock, el escritorio, las carpetas, el lanzador, la barra de cada
+  ventana y Módulos. Los chats especializados del escritorio llevan un bocadillo con su símbolo.
+  Si cambias el icono o el color de un elemento, se respeta tu elección.
+- **«Todas las aplicaciones»** en el dock (antes el logo): una cuadrícula 3×3 con los colores de tus
+  apps que «respira» en reposo, crece al pasar el ratón y se convierte en una ✕ mientras el menú de
+  aplicaciones está abierto. En el modo rendimiento no se anima.
+- El logo sigue en la pantalla de carga y en Ajustes.
+
 ## 3.5.1 — Retos más claros, dock estable y logo integrado
 - **Retos → Emparejar** rediseñado: cada concepto es una fila con su casilla al lado; las
   definiciones esperan abajo y, al pulsar una, se coloca en el concepto marcado (y salta al siguiente

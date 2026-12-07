@@ -89,6 +89,7 @@ const P = {
   school: '<path d="M4 21V10l8-6 8 6v11"/><path d="M9 21v-6h6v6"/>',
 };
 export const ICON_NAMES = Object.keys(P);
+export const iconPaths = (name) => P[name] || P.file;
 export function icon(name, size = 16, cls = '') {
   return `<svg class="ic ${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${size <= 11 ? 2.4 : size <= 14 ? 2 : size >= 22 ? 1.6 : 1.8}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || P.file}</svg>`;
 }

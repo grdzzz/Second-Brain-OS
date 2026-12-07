@@ -10,7 +10,8 @@ import { usage, fmtTok, fmtIn, fmtAt } from '../core/usage.js';
 import * as gcal from '../core/gcal.js';
 import * as notify from '../core/notify.js';
 import { appearance } from '../core/prefs.js';
-import { appColor, tileCls } from './apps.js';
+import { appColor } from './apps.js';
+import { appTile, launcherTile } from './appicons.js';
 import { clockText } from './desktop.js';
 import * as wm from './wm.js';
 
@@ -24,7 +25,7 @@ const item = (id) => {
   const m = registry.get(id);
   const w = wm.list().find((x) => x.appId === id);
   const active = wm.focusedId() === id;
-  return `<button class="dock-it ${w ? 'open' : ''} ${active ? 'active' : ''} ${w?.minimized ? 'min' : ''}" data-app="${id}" draggable="true" aria-label="${esc(m.name)}" data-tip="${esc(m.name)}${w?.minimized ? ' (minimizada)' : ''}"><div class="app-tile${tileCls(id)}" style="--c:${esc(appColor(id))}">${icon(m.icon, 20)}</div></button>`;
+  return `<button class="dock-it ${w ? 'open' : ''} ${active ? 'active' : ''} ${w?.minimized ? 'min' : ''}" data-app="${id}" draggable="true" aria-label="${esc(m.name)}" data-tip="${esc(m.name)}${w?.minimized ? ' (minimizada)' : ''}">${appTile(id, { color: appColor(id), fallback: icon(m.icon, 20) })}</button>`;
 };
 export function render() {
   if (!root) return;
@@ -32,7 +33,7 @@ export function render() {
   const openOnly = wm.list().map((w) => w.appId).filter((id) => !pin.includes(id) && registry.get(id));
   const a = appearance();
   root.querySelector('.dock-wrap').classList.toggle('autohide', !!a.dockAutohide);
-  root.querySelector('.dock').innerHTML = `<button class="dock-it" data-launch aria-label="Aplicaciones" data-tip="Aplicaciones"><div class="app-tile logo-tile"><img src="app/logo.webp" alt="" draggable="false"></div></button><span class="dock-sep"></span>${pin.map(item).join('')}${openOnly.length ? '<span class="dock-sep"></span>' + openOnly.map(item).join('') : ''}`;
+  root.querySelector('.dock').innerHTML = `<button class="dock-it ln-it ${document.querySelector('.osp.launch') ? 'on' : ''}" data-launch aria-label="Todas las aplicaciones" data-tip="Todas las aplicaciones">${launcherTile(registry.all().filter((m) => m.enabled).map((m) => m.id))}</button><span class="dock-sep"></span>${pin.map(item).join('')}${openOnly.length ? '<span class="dock-sep"></span>' + openOnly.map(item).join('') : ''}`;
   renderTray();
 }
 // Claude usage pill (bottom-left, always visible on desktop/tablet): this app's own use

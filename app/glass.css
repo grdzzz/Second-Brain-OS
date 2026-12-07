@@ -313,9 +313,35 @@ html[data-sb-theme=light] .folder-tile i b.e{background:rgba(255,255,255,.5)}
 }
 @media (prefers-reduced-motion:reduce){.win,.modal,.toast{animation:none}}
 
-/* brand logo (app/logo.webp = transparent glass brain, 3.5.1): on its own app tile in the dock and Settings */
-.app-tile.logo-tile,.st-logo{background:radial-gradient(90% 70% at 30% 10%,rgba(255,255,255,.22),transparent 60%),radial-gradient(70% 60% at 50% 60%,var(--logo-glow),transparent 70%),linear-gradient(155deg,var(--logo-tile-a),var(--logo-tile-b))}
-.app-tile.logo-tile{box-shadow:0 8px 22px -4px rgba(20,150,190,.45),inset 0 0 0 .5px rgba(255,255,255,.28),inset 0 1px 0 rgba(255,255,255,.4),inset 0 -3px 8px rgba(0,0,0,.25)}
-.app-tile.logo-tile img{width:92%;height:92%;object-fit:contain;display:block;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
+/* brand logo (app/logo.webp = transparent glass brain): boot screen and Settings */
+.st-logo{background:radial-gradient(90% 70% at 30% 10%,rgba(255,255,255,.22),transparent 60%),radial-gradient(70% 60% at 50% 60%,var(--logo-glow),transparent 70%),linear-gradient(155deg,var(--logo-tile-a),var(--logo-tile-b))}
 .page-head.st-brand{align-items:center;gap:14px}
 .st-logo{width:56px;height:56px;padding:4px;object-fit:contain;border-radius:14px;flex:none;box-shadow:0 10px 24px -8px rgba(0,0,0,.55),inset 0 0 0 .5px rgba(255,255,255,.25)}
+
+/* ---- app icon artwork (3.6.0, app/shell/appicons.js): two-tone tile + layered glyph ---- */
+.app-tile.g,.win-ico.g,.folder-tile i b.g{--ink:color-mix(in srgb,var(--c2,var(--c)) 58%,#0a1022)}
+.app-tile.g:not(.t-chat),.win-ico.g:not(.t-chat),.folder-tile i b.g:not(.t-chat){background:radial-gradient(120% 85% at 22% 0%,rgba(255,255,255,.3),transparent 58%),linear-gradient(160deg,var(--c1,color-mix(in srgb,var(--c) 68%,#fff)) 0%,var(--c2,var(--c)) 64%,color-mix(in srgb,var(--c2,var(--c)) 80%,#000) 100%)}
+.app-tile.g:not(.t-chat){box-shadow:0 8px 20px -5px color-mix(in srgb,var(--c2,var(--c)) 55%,transparent),0 3px 8px -2px rgba(0,0,0,.35),inset 0 0 0 .5px rgba(255,255,255,.24),inset 0 1px 0 rgba(255,255,255,.5),inset 0 -3px 8px rgba(0,0,0,.14)}
+.app-tile.g::after{background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.04) 46%,transparent 52%)}
+.ag{width:76%;height:76%;display:block;overflow:visible;position:relative;z-index:1;filter:drop-shadow(0 1.3px 1.2px rgba(0,0,0,.2))}
+.win-ico .ag,.folder-tile i b .ag{width:84%;height:84%;filter:none}
+.ag .w{fill:#fff}.ag .w2{fill:rgba(255,255,255,.62)}.ag .w3{fill:rgba(255,255,255,.3)}
+.ag .k{fill:var(--ink)}.ag .a{fill:var(--a,#ffd23f)}.ag .a2{fill:var(--a2,var(--a,#ffd23f))}
+.ag .ks{fill:none;stroke:var(--ink);stroke-linecap:round;stroke-linejoin:round}
+.ag .ws{fill:none;stroke:#fff;stroke-linecap:round;stroke-linejoin:round}
+.ag .as{fill:none;stroke:var(--a);stroke-linecap:round;stroke-linejoin:round}
+.ag text{font-family:inherit;font-weight:800;text-anchor:middle;letter-spacing:-.03em}
+.ag .tw{fill:#fff;font-weight:750;letter-spacing:.08em}.ag .tk{fill:var(--ink)}.ag .ta{fill:var(--a)}
+.d-ico:hover .app-tile.g .ag,.launch .d-ico:hover .ag{transform:scale(1.06);transition:transform var(--t) var(--spring)}
+.mod-row .app-tile{--icon:36px}
+/* "Todas las aplicaciones": 3×3 of real app colours; breathes at rest, spreads on hover, turns into × when open */
+.app-tile.lnch{background:radial-gradient(120% 90% at 25% 0%,rgba(255,255,255,.26),transparent 60%),linear-gradient(160deg,var(--lnch-a),var(--lnch-b));box-shadow:0 8px 20px -5px rgba(0,0,0,.5),inset 0 0 0 .5px rgba(255,255,255,.22),inset 0 1px 0 rgba(255,255,255,.35)}
+.ln-grid{position:relative;z-index:1;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:10%;width:62%;height:62%;transition:gap var(--t) var(--spring),transform var(--t-slow) var(--spring)}
+.ln-grid i{display:block;border-radius:34%;background:linear-gradient(150deg,color-mix(in srgb,var(--d) 60%,#fff),var(--d));box-shadow:0 1px 2px rgba(0,0,0,.35),inset 0 .5px 0 rgba(255,255,255,.55);animation:lnWave 6s var(--ease) infinite;animation-delay:calc(var(--n) * .11s);transition:transform var(--t) var(--spring),opacity var(--t)}
+@keyframes lnWave{0%,72%,100%{transform:scale(1)}80%{transform:scale(.62)}88%{transform:scale(1.12)}94%{transform:scale(.97)}}
+.ln-it:hover .ln-grid{width:70%;height:70%;gap:9%;transform:rotate(-8deg)}
+.ln-it:hover .ln-grid i{animation:none;transform:scale(1.08)}
+.ln-it.on .ln-grid{transform:rotate(45deg);width:66%;height:66%;gap:8%}
+.ln-it.on .ln-grid i{animation:none}
+.ln-it.on .ln-grid i:nth-child(2),.ln-it.on .ln-grid i:nth-child(4),.ln-it.on .ln-grid i:nth-child(6),.ln-it.on .ln-grid i:nth-child(8){transform:scale(.25);opacity:.35}
+html[data-fx=perf] .ln-grid i{animation:none}

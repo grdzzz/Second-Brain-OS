@@ -5,6 +5,7 @@
 import { store } from '../core/store.js';
 import { registry } from '../core/registry.js';
 import { icon } from '../core/icons.js';
+import { appTile } from '../shell/appicons.js';
 import { on, toast, modal, confirmDialog, fieldHtml, readFields, copyText, empty, formDialog } from '../core/ui.js';
 import { esc, fmtRel, bus } from '../core/util.js';
 import { MANIFESTS } from './index.js';
@@ -25,7 +26,7 @@ async function modulesView() {
   return `<p class="muted small" style="margin-bottom:14px">Desactivar un módulo lo oculta y deja de cargarlo, pero <b>conserva todos sus datos</b>. Reordena con las flechas o arrastrando.</p>
     <div id="mod-list">${list.map((m, i) => `<div class="mod-row ${m.enabled ? '' : 'off'}" draggable="true" data-mod="${m.id}">
       <span class="dim" style="cursor:grab">${icon('drag', 16)}</span>
-      <div class="ico">${icon(m.icon, 17)}</div>
+      ${appTile(m.id, { color: m.color, fallback: icon(m.icon, 17), cls: 'mod-tile' })}
       <div class="grow" style="flex:1;min-width:0"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${esc(m.name)}</b><span class="chip">v${esc(m.version)}</span>${m.core ? '<span class="chip">Núcleo</span>' : ''}${(m.deps || []).map((d) => `<span class="chip">requiere ${esc(MANIFESTS.find((x) => x.id === d)?.name || d)}</span>`).join('')}</div>
         <div class="small muted">${esc(m.description)}</div><div class="small dim">#${esc(m.route)} · ${cnt[m.id] || 0} registros${(m.kinds || []).length ? ' en ' + m.kinds.join(', ') : ''}</div></div>
       <div style="display:flex;gap:2px;align-items:center;flex-wrap:wrap;justify-content:flex-end">

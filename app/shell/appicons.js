@@ -1,0 +1,109 @@
+// App icon artwork (3.6.0): one hand-drawn, multi-layer glyph per app on a two-tone tile,
+// plus the animated "Aplicaciones" launcher tile. Pure strings, no DOM and no network.
+// Glyphs use a 48-unit grid and a few paint classes styled in glass.css:
+//   .w white · .w2 white 60 % · .w3 white 30 % · .k ink (deep tile colour) · .a accent
+//   .ks / .ws / .as = ink / white / accent strokes.
+import { registry } from '../core/registry.js';
+import { esc } from '../core/util.js';
+import { iconPaths } from '../core/icons.js';
+
+// [light, deep, accent]: tile gradient + the accent used inside the glyph.
+const PAL = {
+  calendar: ['#ffa06b', '#f2453d', '#f2453d'],
+  dashboard: ['#9aaccb', '#4c5a78', '#7dd3fc'],
+  summarizer: ['#6bdcff', '#1a8fe3', '#ffd84d', '#ff8fb8'],
+  library: ['#86a8ff', '#4a4ce8', '#ffc94d'],
+  planner: ['#c9adff', '#7c4dff', '#3ddc84'],
+  school: ['#45e3c2', '#0b9384', '#ffcf3f'],
+  grades: ['#ffd45c', '#f08a0c', '#7a3a00'],
+  flashcards: ['#ff9fd2', '#e23f94', '#e23f94'],
+  exams: ['#ff8193', '#dc2f4d', '#2fd47a'],
+  retos: ['#42e8df', '#0a86ad', '#ffb21f'],
+  errors: ['#ffad66', '#f0531e', '#ef3b3b'],
+  notes: ['#ffe680', '#f2ad00', '#ffd23d'],
+  projects: ['#f9cf63', '#c07a0a', '#4fd1c5'],
+  finance: ['#62e6a0', '#0f9a55', '#ffd23f'],
+  chat: ['#8ea2ff', '#9a6bff', '#5b3bd6'],
+  assistants: ['#f5b3ff', '#b62ad1', '#6ff0ff'],
+  routine: ['#ffd65c', '#ff7a1a', '#fff3a0'],
+  workout: ['#b8f25e', '#1f9e46', '#1f9e46'],
+  browser: ['#7fd0ff', '#2563eb', '#2563eb'],
+  focus: ['#ff7b6b', '#d4243b', '#3ddc84'],
+  modules: ['#b2bccf', '#566079', '#5ee0ff'],
+  settings: ['#c3c9d6', '#646d80', '#646d80'],
+  avisos: ['#ff8a8a', '#e5334b', '#ffd23f'],
+};
+
+const DAYS = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
+function gear() {
+  const n = 8, ro = 17, ri = 13, pts = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2, w = Math.PI / n;
+    for (const [r, t] of [[ri, a - w * 0.62], [ro, a - w * 0.36], [ro, a + w * 0.36], [ri, a + w * 0.62]]) pts.push(`${(24 + r * Math.cos(t)).toFixed(2)} ${(24 + r * Math.sin(t)).toFixed(2)}`);
+  }
+  return `M${pts.join('L')}Z`;
+}
+const GEAR = gear();
+
+const G = {
+  calendar: () => { const d = new Date(); return `<rect class="w" x="8" y="9" width="32" height="31" rx="7"/><path class="a" d="M8 16a7 7 0 0 1 7-7h18a7 7 0 0 1 7 7v2.5H8z"/><text class="tw" x="24" y="16.4" font-size="6.4">${DAYS[d.getDay()]}</text><text class="tk" x="24" y="35.6" font-size="17">${d.getDate()}</text>`; },
+  dashboard: () => '<rect class="w" x="8" y="8" width="15" height="15" rx="4.5"/><circle class="ks" cx="15.5" cy="15.5" r="4" stroke-width="2.6" stroke-dasharray="17 30" transform="rotate(-90 15.5 15.5)"/><rect class="w2" x="25.5" y="8" width="14.5" height="9" rx="3.5"/><rect class="w" x="25.5" y="19.5" width="14.5" height="20.5" rx="4.5"/><rect class="k" x="29" y="31" width="2.6" height="5" rx="1"/><rect class="k" x="32.6" y="27" width="2.6" height="9" rx="1"/><rect class="k" x="36.2" y="23.5" width="2.6" height="12.5" rx="1"/><rect class="w2" x="8" y="25.5" width="15" height="14.5" rx="4.5"/><path class="ks" stroke-width="2" d="M11.5 31h8M11.5 35h5"/>',
+  summarizer: () => '<path class="w" d="M13 6h15.5L38 15.5V39a4 4 0 0 1-4 4H13a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4z"/><path class="k" opacity=".25" d="M28.5 6v6.5a3 3 0 0 0 3 3H38z"/><rect class="a" x="12.5" y="18.5" width="17" height="5" rx="2.5" opacity=".9"/><rect class="a2" x="12.5" y="30.5" width="12" height="5" rx="2.5" opacity=".9"/><path class="ks" stroke-width="2.1" d="M14 21h16M14 27h19M14 33h12M14 38.5h17" opacity=".8"/>',
+  library: () => '<rect class="w" x="8" y="12" width="7.5" height="26" rx="2"/><path class="ks" stroke-width="1.8" d="M8.5 17h6.5M8.5 33h6.5" opacity=".55"/><rect class="w2" x="17.5" y="16" width="7" height="22" rx="2"/><rect class="a" x="27" y="9" width="7" height="29" rx="2" transform="rotate(14 34 38)"/><path class="ws" stroke-width="1.6" d="M28.6 14.5h4M28.6 18h4" transform="rotate(14 34 38)" opacity=".9"/><rect class="w" x="6" y="38.5" width="36" height="3.5" rx="1.75"/>',
+  planner: () => '<rect class="w" x="10" y="9" width="28" height="33" rx="5.5"/><rect class="k" x="17.5" y="5.5" width="13" height="7" rx="3.5"/><circle class="a" cx="17" cy="20.5" r="3.4"/><circle class="a" cx="17" cy="28" r="3.4"/><circle class="ks" cx="17" cy="35.5" r="2.9" stroke-width="1.8" opacity=".5"/><path class="ws" stroke-width="1.8" d="m15.4 20.6 1.2 1.2 2.1-2.4M15.4 28.1l1.2 1.2 2.1-2.4"/><path class="ks" stroke-width="2.3" d="M23.5 20.5h9.5M23.5 28h7.5M23.5 35.5h9.5" opacity=".75"/>',
+  school: () => '<path class="w2" d="M12.5 24v7.5c0 3.4 5.2 6.5 11.5 6.5s11.5-3.1 11.5-6.5V24L24 29.2z"/><path class="w" d="M24 9.5 4.5 18.8 24 28l19.5-9.2z"/><path class="as" stroke-width="2" d="M24 18.8 37.5 22v9"/><rect class="a" x="35.8" y="30" width="3.4" height="7" rx="1.6"/><circle class="k" cx="24" cy="18.8" r="2"/>',
+  grades: () => '<rect class="w2" x="8.5" y="27" width="8" height="13" rx="2.5"/><rect class="w2" x="20" y="21" width="8" height="19" rx="2.5"/><rect class="w" x="31.5" y="14" width="8" height="26" rx="2.5"/><path class="ws" stroke-width="2.8" d="M9 21.5 19 14.5l7 3.5L38 7.5"/><path class="w" d="M33.5 5.5h6v6z"/>',
+  flashcards: () => '<rect class="w3" x="7" y="11" width="23" height="30" rx="4.5" transform="rotate(-14 18.5 26)"/><rect class="w2" x="12" y="9" width="23" height="30" rx="4.5" transform="rotate(-4 23.5 24)"/><rect class="w" x="17" y="7.5" width="23" height="31" rx="4.5" transform="rotate(9 28.5 23)"/><text class="ta" x="28.5" y="29.5" font-size="17" transform="rotate(9 28.5 23)">?</text>',
+  exams: () => '<rect class="w" x="9" y="6.5" width="27" height="35" rx="4.5"/><circle class="ks" cx="15.5" cy="15" r="2.7" stroke-width="1.8" opacity=".55"/><circle class="k" cx="15.5" cy="23" r="2.9"/><circle class="ks" cx="15.5" cy="31" r="2.7" stroke-width="1.8" opacity=".55"/><path class="ks" stroke-width="2.2" d="M21 15h10M21 23h8M21 31h6" opacity=".6"/><circle class="a" cx="35.5" cy="35.5" r="8.5"/><path class="ws" stroke-width="2.8" d="m31.6 35.6 2.6 2.6 5-5.4"/>',
+  retos: () => '<path class="w" d="M9 15.5a3.5 3.5 0 0 1 3.5-3.5H19a4.8 4.8 0 1 1 9 0h6.5a3.5 3.5 0 0 1 3.5 3.5V21a4.8 4.8 0 1 1 0 9v5.5a3.5 3.5 0 0 1-3.5 3.5h-22A3.5 3.5 0 0 1 9 35.5z"/><path class="a" d="M25.8 15.5 16.5 27.5h6.6L21.4 36l9.4-12.4h-6.6z"/>',
+  errors: () => '<circle class="w" cx="22" cy="26.5" r="15.5"/><circle class="a" cx="22" cy="26.5" r="11"/><circle class="w" cx="22" cy="26.5" r="6.6"/><circle class="a" cx="22" cy="26.5" r="2.6"/><path class="ks" stroke-width="2.8" d="M22.6 25.9 37 11.5"/><path class="k" d="m34.3 8.6 1.6 4.4 4.4 1.6 3.4-3.4-4-1-1-4z"/>',
+  notes: () => '<rect class="w" x="9" y="9" width="29" height="32" rx="5.5"/><path class="a" d="M9 14.5A5.5 5.5 0 0 1 14.5 9h18a5.5 5.5 0 0 1 5.5 5.5v3H9z"/><path class="ws" stroke-width="2.4" d="M15 6.5v5M21 6.5v5M27 6.5v5M33 6.5v5"/><path class="ks" stroke-width="2.1" d="M14 24h19M14 30h19M14 36h10" opacity=".45"/><path class="k" d="m30.6 37.4 9.6-9.6a2.3 2.3 0 0 1 3.2 3.2l-9.6 9.6-4.4 1.2z"/>',
+  projects: () => '<rect class="w3" x="7" y="8" width="34" height="33" rx="6"/><rect class="w" x="10.5" y="12" width="8" height="10" rx="2.2"/><rect class="w2" x="10.5" y="24" width="8" height="7" rx="2.2"/><rect class="a" x="20" y="12" width="8" height="15" rx="2.2"/><rect class="w" x="29.5" y="12" width="8" height="6.5" rx="2.2"/><rect class="w2" x="29.5" y="20.5" width="8" height="10" rx="2.2"/><rect class="w2" x="29.5" y="32.5" width="8" height="5" rx="2.2"/>',
+  finance: () => '<rect class="w2" x="12" y="8" width="21" height="13" rx="2.6" transform="rotate(-12 22.5 14.5)"/><path class="w" d="M7 18a4.5 4.5 0 0 1 4.5-4.5h23A4.5 4.5 0 0 1 39 18v18a4.5 4.5 0 0 1-4.5 4.5h-23A4.5 4.5 0 0 1 7 36z"/><path class="k" d="M29 22.5h12v10H29a5 5 0 0 1 0-10z"/><circle class="w" cx="30" cy="27.5" r="2.1"/><circle class="a" cx="37.5" cy="10.5" r="6.2"/><path class="ks" stroke-width="1.6" d="M39.4 8.4a3 3 0 1 0 0 4.2M34.6 9.9h3.4M34.6 11.4h3.4" opacity=".7"/>',
+  chat: () => '<path class="w2" d="M22 6.5h13.5a6.5 6.5 0 0 1 6.5 6.5v7.5a6.5 6.5 0 0 1-6 6.5v4.5L30.6 27H22a6.5 6.5 0 0 1-6.5-6.5V13A6.5 6.5 0 0 1 22 6.5z"/><path class="w" d="M12.5 16.5h16A6.5 6.5 0 0 1 35 23v8a6.5 6.5 0 0 1-6.5 6.5H18.3l-6.1 4.8V37.4A6.5 6.5 0 0 1 6 31v-8a6.5 6.5 0 0 1 6.5-6.5z"/><path class="a" d="M20.5 20.8c.6 3.4 1.6 4.4 5 5-3.4.6-4.4 1.6-5 5-.6-3.4-1.6-4.4-5-5 3.4-.6 4.4-1.6 5-5z"/>',
+  assistants: () => '<path class="ws" stroke-width="2.4" d="M24 9.5V15"/><circle class="a" cx="24" cy="8" r="3.2"/><rect class="w2" x="4.5" y="22" width="4.5" height="10" rx="2.25"/><rect class="w2" x="39" y="22" width="4.5" height="10" rx="2.25"/><rect class="w" x="8.5" y="14.5" width="31" height="25" rx="9"/><rect class="k" x="13.5" y="20" width="21" height="13" rx="6.5"/><circle class="a" cx="19.5" cy="26.5" r="2.6"/><circle class="a" cx="28.5" cy="26.5" r="2.6"/>',
+  routine: () => '<path class="a" d="M13 31a11 11 0 0 1 22 0z"/><path class="ws" stroke-width="2.8" d="M24 11v4.5M10.6 16.6l3.2 3.2M37.4 16.6l-3.2 3.2M5.5 27.5h4M38.5 27.5h4"/><rect class="w" x="6" y="32.5" width="36" height="3.5" rx="1.75"/><rect class="w2" x="13" y="39" width="22" height="3" rx="1.5"/>',
+  workout: () => '<g transform="rotate(-38 24 24)"><rect class="w2" x="14" y="21.8" width="20" height="4.4" rx="2.2"/><rect class="w" x="8.5" y="13" width="6.5" height="22" rx="2.8"/><rect class="w2" x="4" y="17" width="4.5" height="14" rx="2.2"/><rect class="w" x="33" y="13" width="6.5" height="22" rx="2.8"/><rect class="w2" x="39.5" y="17" width="4.5" height="14" rx="2.2"/></g>',
+  browser: () => '<circle class="w" cx="23" cy="23" r="16"/><g class="ks" stroke-width="2" opacity=".75"><ellipse cx="23" cy="23" rx="7" ry="16"/><path d="M7 23h32M9.5 15h27M9.5 31h27"/></g><path class="a" stroke="#fff" stroke-width="1.6" stroke-linejoin="round" d="M29 27.5 42 32.8l-5.6 1.9-1.9 5.6z"/>',
+  focus: () => '<rect class="w" x="20" y="5" width="8" height="4.5" rx="2"/><path class="ws" stroke-width="3" d="m35.5 12.5 2.6-2.6"/><circle class="w" cx="24" cy="27" r="15.5"/><path class="a" d="M24 27V15.5A11.5 11.5 0 1 1 13.4 31.4z"/><circle class="k" cx="24" cy="27" r="2.4"/>',
+  modules: () => '<rect class="w" x="8" y="8" width="14.5" height="14.5" rx="4.2"/><rect class="w" x="8" y="25.5" width="14.5" height="14.5" rx="4.2"/><rect class="w2" x="25.5" y="25.5" width="14.5" height="14.5" rx="4.2"/><path class="ks" stroke-width="2.4" d="M32.75 29v7.5M29 32.75h7.5"/><rect class="a" x="25.5" y="8" width="14.5" height="14.5" rx="4.2" transform="rotate(14 32.75 15.25)"/>',
+  settings: () => `<path class="w" d="${GEAR}"/><circle class="k" cx="24" cy="24" r="7.2"/><circle class="w2" cx="24" cy="24" r="3.2"/>`,
+  avisos: () => '<path class="w" d="M24 6.5a3 3 0 0 1 3 3v.8a11 11 0 0 1 8 10.6v7.2l3.4 5a1.6 1.6 0 0 1-1.3 2.5H10.9a1.6 1.6 0 0 1-1.3-2.5l3.4-5v-7.2a11 11 0 0 1 8-10.6v-.8a3 3 0 0 1 3-3z"/><path class="w2" d="M19.5 38.5h9a4.5 4.5 0 0 1-9 0z"/><circle class="a" cx="35.5" cy="11.5" r="5"/>',
+};
+// specialised chats: a speech bubble with the specialist's own symbol inside
+const bubble = (name) => `<path class="w" d="M13 8h22a7 7 0 0 1 7 7v13a7 7 0 0 1-7 7H22l-8 6.5V35h-1a7 7 0 0 1-7-7V15a7 7 0 0 1 7-7z"/><g class="ks" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" transform="translate(13.2 10.7) scale(.9)">${iconPaths(name)}</g>`;
+
+export const hasGlyph = (key) => !!(G[key] || String(key).startsWith('chat:'));
+export function glyph(key) {
+  const body = G[key] ? G[key]() : String(key).startsWith('chat:') ? bubble(key.slice(5)) : '';
+  return body ? `<svg class="ag" viewBox="0 0 48 48" aria-hidden="true">${body}</svg>` : '';
+}
+
+const defaultColor = (key) => (key === 'avisos' ? '#f05d6c' : registry.get(key)?.color);
+// style vars for a tile: the tuned palette when the colour is the default one, a derived one otherwise
+export function tileStyle(key, color) {
+  const p = PAL[key];
+  const own = p && (!color || !defaultColor(key) || color.toLowerCase() === defaultColor(key).toLowerCase());
+  return own ? `--c:${p[1]};--c1:${p[0]};--c2:${p[1]};--a:${p[2]};${p[3] ? `--a2:${p[3]};` : ''}` : `--c:${esc(color || '#8ea2ff')};`;
+}
+
+// Full tile markup. key = app id, 'chat:<icon>' or 'avisos'; fallback = stroke icon html.
+export function appTile(key, { color, fallback = '', cls = '', extra = '', css = '' } = {}) {
+  const g = key ? glyph(key) : '';
+  return `<div class="app-tile${g ? ' g' : ''}${key === 'chat' ? ' t-chat' : ''}${cls ? ' ' + cls : ''}" style="${g ? tileStyle(key, color) : `--c:${esc(color || '#8ea2ff')};`}${css}">${g || fallback}${extra}</div>`;
+}
+
+// Which artwork a desktop item uses (custom icons chosen by the user always win).
+export function itemKey(x, specialistIcon) {
+  if (x.type === 'app') return x.icon ? null : x.app;
+  if (x.type === 'link' && x.app === 'chat' && x.params?.profile) return x.icon && x.icon !== specialistIcon ? null : 'chat:' + (specialistIcon || 'chat');
+  if (x.type === 'action' && x.action === 'notifications') return x.icon && x.icon !== 'bell' ? null : 'avisos';
+  return null;
+}
+
+// "Aplicaciones" launcher: 3×3 of real app colours that breathe at rest and spread on hover.
+export function launcherTile(ids) {
+  const cols = ids.slice(0, 9).map((id) => PAL[id]?.[1] || registry.get(id)?.color || '#8ea2ff');
+  while (cols.length < 9) cols.push('rgba(255,255,255,.55)');
+  return `<div class="app-tile lnch"><span class="ln-grid">${cols.map((c, i) => `<i style="--d:${c};--n:${(i % 3) + Math.floor(i / 3)}"></i>`).join('')}</span></div>`;
+}
