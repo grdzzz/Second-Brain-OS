@@ -38,7 +38,7 @@ export function defaultDesktop() {
   return [
     app('chat', { name: 'Chats con Claude' }),
     app('calendar'),
-    folder('f_estudios', 'Estudios', '#5b8cff', [app('summarizer'), app('library'), app('school'), app('planner'), app('flashcards'), app('exams'), app('errors'), app('notes')]),
+    folder('f_estudios', 'Estudios', '#5b8cff', [app('summarizer'), app('library'), app('school'), app('planner'), app('flashcards'), app('exams'), app('retos'), app('errors'), app('notes')]),
     folder('f_finanzas', 'Finanzas', '#34c77b', [app('finance'), chat('finanzas')]),
     folder('f_personal', 'Personal', '#e879a7', [app('focus'), app('projects'), chat('ingles'), chat('ideas'), app('assistants')]),
     folder('f_sistema', 'Sistema', '#7c879f', [app('settings'), app('modules'), app('dashboard', { name: 'Panel clásico' })]),

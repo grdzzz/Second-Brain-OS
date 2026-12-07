@@ -17,8 +17,8 @@ export const ACHIEVEMENTS = [
   { id: 'notes-25', name: 'Segundo cerebro', desc: 'Escribe 25 notas', test: (c) => c.notes >= 25 },
   { id: 'tasks-50', name: 'Al día', desc: 'Completa 50 tareas', test: (c) => c.tasks >= 50 },
 ];
-const POINTS = { review: 2, focusMin: 1, summary: 20, exam: 25, note: 3, task: 5, errorMastered: 8 };
-const COUNTER = { review: 'reviews', focusMin: 'focusMin', summary: 'summaries', exam: 'exams', note: 'notes', task: 'tasks', errorMastered: 'errorsMastered' };
+const POINTS = { challenge: 15, review: 2, focusMin: 1, summary: 20, exam: 25, note: 3, task: 5, errorMastered: 8 };
+const COUNTER = { challenge: 'challenges', review: 'reviews', focusMin: 'focusMin', summary: 'summaries', exam: 'exams', note: 'notes', task: 'tasks', errorMastered: 'errorsMastered' };
 
 export function enabled() {
   return registry.enabled('focus') && registry.settings('focus').gamification !== false;

@@ -74,6 +74,12 @@ export const MANIFESTS = [
     load: () => import('./exams.js'), kinds: ['quizzes'], deps: ['library'],
   },
   {
+    id: 'retos', name: 'Retos', icon: 'zap', version: '1.0.0', route: 'retos', group: 'study', category: 'estudios', color: '#14b8c4',
+    description: 'Minijuegos de repaso desde tus PDF: emparejar, ordenar, clasificar, completar y el intruso. Se generan con Claude y se juegan sin gastar más.',
+    load: () => import('./retos.js'), kinds: ['challenges'], deps: ['library'],
+    commands: [{ label: 'Nuevo reto de repaso', icon: 'zap', params: { action: 'new' } }],
+  },
+  {
     id: 'errors', name: 'Errores', icon: 'target', version: '1.0.0', route: 'errors', group: 'study', category: 'estudios', color: '#fb7a45',
     description: 'Cuaderno inteligente de errores con repaso dirigido.',
     load: () => import('./errors.js'), kinds: ['mistakes'], deps: [],

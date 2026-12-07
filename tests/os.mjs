@@ -461,6 +461,51 @@ try {
   ok('Flashcards: card list filters by subject and topic', fc7.count === '4 tarjetas' && fc7.rows === 4, JSON.stringify(fc7));
   await ev((ids) => { const S = window.__sbos.store; S.col('cards').all().filter((c) => c.subjectId === ids.a || c.subjectId === ids.b).forEach((c) => S.col('cards').remove(c.id)); S.col('subjects').remove(ids.a); S.col('subjects').remove(ids.b); window.__sbos.wm.closeAll(); }, fcIds);
 
+  // ---- 8f4. Retos de repaso: upload a file, ONE Claude call, play every mini-game locally
+  const RSET = { title: 'Xarxes locals', rounds: [
+    { type: 'match', prompt: 'Relaciona cada dispositiu amb la seva funció', topic: 'Dispositius', explanation: 'e', pairs: [{ a: 'Router', b: 'Uneix xarxes' }, { a: 'Switch', b: 'Commuta trames' }, { a: 'Hub', b: 'Repeteix el senyal' }] },
+    { type: 'order', prompt: 'Ordena les capes OSI de baix a dalt', topic: 'OSI', explanation: 'e', items: ['Física', 'Enllaç', 'Xarxa', 'Transport'] },
+    { type: 'classify', prompt: 'Classifica cada protocol', topic: 'Protocols', explanation: 'e', groups: [{ name: 'Transport', items: ['TCP', 'UDP'] }, { name: 'Aplicació', items: ['HTTP', 'DNS'] }] },
+    { type: 'cloze', prompt: 'Completa el text', topic: 'Cablejat', explanation: 'e', text: 'El cable [[UTP]] té [[8]] fils.', distractors: ['coaxial'] },
+    { type: 'odd', prompt: 'Quin no encaixa?', topic: 'Topologies', explanation: 'e', items: ['Estrella', 'Anell', 'Router', 'Bus'], odd: 2, why: 'No és una topologia' },
+  ] };
+  await ev((set) => { window.__mockJson = set; window.__sbos.wm.closeAll(); window.__sbos.wm.open('retos'); }, RSET);
+  const RW = '.win[data-app=retos] ';
+  await page.waitForSelector(RW + '[data-a=new]');
+  await page.click(RW + '[data-a=new]');
+  await page.waitForSelector('#rt-files');
+  await page.setInputFiles('#rt-files', { name: 'xarxes-tema1.txt', mimeType: 'text/plain', buffer: Buffer.from('Apunts de xarxes locals: router, switch, hub, capes OSI, TCP, UDP, HTTP, DNS, cable UTP de 8 fils, topologies estrella, anell i bus.') });
+  await page.click('.modal-foot .btn-primary');
+  await page.waitForSelector(RW + '.rt-card', { timeout: 15000 });
+  const solved = await ev(async ({ set, RW }) => {
+    const q = (s) => document.querySelector(RW + s), qa = (s) => [...document.querySelectorAll(RW + s)];
+    const log = [];
+    for (let k = 0; k < set.rounds.length; k++) {
+      const label = q('.q-num').textContent;
+      const r = set.rounds.find((x) => q('h4').textContent === x.prompt);
+      if (r.type === 'match') r.pairs.forEach((p, i) => { q(`[data-ml="${i}"]`).click(); qa('[data-mr]').find((b) => b.textContent.includes(p.b)).click(); });
+      if (r.type === 'order') for (let t = 0; t < r.items.length; t++) { for (let g = 0; g < 10; g++) { const rows = qa('.rt-o'); const j = rows.findIndex((x) => x.textContent.includes(r.items[t])); if (j <= t) break; rows[j].querySelector('[data-up]').click(); } }
+      if (r.type === 'classify') qa('.rt-ci').forEach((_, i) => { const row = qa('.rt-ci')[i]; const g = r.groups.find((gr) => gr.items.some((it) => row.textContent.startsWith(it))); [...row.querySelectorAll('[data-cl]')].find((b) => b.textContent === g.name).click(); });
+      if (r.type === 'cloze') ['UTP', '8'].forEach((w, i) => { const s = q(`[data-cz="${i}"]`); s.value = w; s.dispatchEvent(new Event('change', { bubbles: true })); });
+      if (r.type === 'odd') qa('[data-odd]').find((b) => b.textContent === 'Anell').click(); // deliberately wrong
+      const ready = !q('[data-a=check]').disabled;
+      q('[data-a=check]').click();
+      log.push({ type: r.type, label, ready, fb: q('.rt-fb')?.textContent.trim() });
+      q('[data-a=next]').click();
+      await new Promise((res) => setTimeout(res, 30));
+    }
+    return log;
+  }, { set: RSET, RW });
+  await page.waitForSelector(RW + '.rt-res');
+  await page.waitForTimeout(300);
+  const rres = await ev(async (RW) => { const { store } = await import('./app/core/store.js'); await store.load('mistakes'); return { stats: document.querySelector(RW + '.stats').textContent, rows: document.querySelectorAll(RW + '.rt-res').length, weak: document.querySelector(RW + '.banner')?.textContent, saved: store.col('challenges').all().find((x) => x.title === 'Xarxes locals')?.attempts?.length, mistakes: store.col('mistakes').all().filter((m) => String(m.source).startsWith('retos:')).length, doc: store.col('docs').all().some((d) => d.name === 'xarxes-tema1.txt'), lastPrompt: window.__mockCalls.at(-1)?.input?.slice?.(0, 0) }; }, RW);
+  ok('Retos: upload PDF → one Claude call → 5 mini-games played and graded locally', solved.length === 5 && solved.every((x) => x.ready) && solved.filter((x) => /Perfecto/.test(x.fb)).length === 4 && /A repasar/.test(solved.find((x) => x.type === 'odd').fb) && rres.rows === 5 && /80 %/.test(rres.stats) && /Topologies/.test(rres.weak) && rres.saved === 1 && rres.mistakes === 1 && rres.doc, JSON.stringify({ solved, rres }));
+  await shot('os-retos-result');
+  await page.click(RW + '[data-a=again]');
+  await page.waitForSelector(RW + '.rt-card');
+  await shot('os-retos-play');
+  await ev(() => { window.__mockJson = null; window.__sbos.wm.closeAll(); });
+
   // ---- 8g. Claude usage pill (bottom-left): counts this app's calls, panel, caps, limit hit
   const us0 = await ev(async () => { const { ask } = await import('./app/core/ai.js'); const { usage } = await import('./app/core/usage.js'); const before = usage().sess.tok; await ask('hola uso', { task: 'light' }); const u = usage(); const r = document.querySelector('.usage').getBoundingClientRect(); return { before, after: u.sess.tok, live: u.sess.live, text: document.querySelector('.usage').textContent, left: Math.round(r.left), bottomGap: Math.round(innerHeight - r.bottom) }; });
   ok('Uso de Claude: pill bottom-left counts the 5 h session and the week', us0.live && us0.after > us0.before && /5 h/.test(us0.text) && /Sem\./.test(us0.text) && /↻/.test(us0.text) && us0.left <= 16 && us0.bottomGap <= 16, JSON.stringify(us0));

@@ -397,6 +397,39 @@ u.hl{text-decoration:underline;text-decoration-thickness:3px;text-underline-offs
 
 /* ---------- flashcards / exams ---------- */
 .fc-stage{max-width:680px;margin:0 auto}
+.rt-stage{max-width:760px;margin:0 auto}
+.rt-top{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.rt-top .chip{display:inline-flex;align-items:center;gap:4px}
+.rt-card .q-num{display:flex;align-items:center;gap:6px}
+.rt-card h4{font-size:17px}
+.rt-match{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.rt-col{display:flex;flex-direction:column;gap:0}
+.rt-match .opt{text-align:left;min-height:44px}
+.opt.set{border-color:var(--accent-line)}
+.rt-empty{opacity:.35}
+.rt-order{display:flex;flex-direction:column}
+.rt-o{display:flex;align-items:center;gap:8px;cursor:default}
+.rt-classify{display:flex;flex-direction:column;gap:8px}
+.rt-ci{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--border);border-radius:var(--r)}
+.rt-ci.right{border-color:var(--ok)}.rt-ci.wrong{border-color:var(--danger)}
+.rt-bank{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.rt-bank .chip.used{opacity:.4;text-decoration:line-through}
+.rt-cloze{line-height:2.4;font-size:15px}
+.rt-blank{display:inline-block;width:auto;min-width:120px;height:32px;margin:0 3px;vertical-align:middle}
+.rt-blank.right{border-color:var(--ok)}.rt-blank.wrong{border-color:var(--danger)}
+.rt-fb{margin:14px 0 8px}
+.banner.ok{border-color:color-mix(in srgb,var(--ok) 50%,var(--border))}
+.rt-sol pre,.rt-res-b pre{white-space:pre-wrap;font:inherit;font-size:13px;margin:4px 0 10px;padding:10px 12px;border-radius:var(--r);background:var(--panel2);color:var(--text)}
+.rt-exp{margin-top:6px;color:var(--text2)}
+.rt-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.rt-upload{position:relative;display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px dashed var(--border);border-radius:var(--r);cursor:pointer;color:var(--text2)}
+.rt-upload:hover{border-color:var(--accent-line);color:var(--text)}
+.rt-upload input{position:absolute;width:1px;height:1px;opacity:0}
+.rt-types{display:flex;gap:6px 14px;flex-wrap:wrap}
+.rt-types .check-row{display:inline-flex;align-items:center;gap:6px}
+.rt-res summary{list-style:none;cursor:pointer}.rt-res summary::-webkit-details-marker{display:none}
+.rt-res-b{padding:4px 14px 12px}
+@container win (max-width:520px){.rt-match{grid-template-columns:1fr}}
 .fc-scope{display:flex;gap:6px;overflow-x:auto;padding:2px 1px 10px;margin-bottom:6px;scrollbar-width:thin}
 .fc-chip{flex:none;display:inline-flex;align-items:baseline;gap:6px;height:32px;padding:0 13px;border:1px solid var(--border);border-radius:999px;background:var(--panel);color:var(--text2);font:inherit;font-size:13px;cursor:pointer;align-items:center}
 .fc-chip small{color:var(--text3);font-size:11.5px}

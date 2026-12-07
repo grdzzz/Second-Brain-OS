@@ -148,6 +148,7 @@ async function openDoc(id) {
       ...(d.status === 'needs_ocr' ? [{ label: 'Transcribir con Claude', kind: 'primary', value: 'ocr' }] : []),
       ...(registry.enabled('flashcards') && d.status !== 'needs_ocr' ? [{ label: 'Flashcards', value: 'cards' }] : []),
       ...(registry.enabled('exams') && d.status !== 'needs_ocr' ? [{ label: 'Examen', value: 'exam' }] : []),
+      ...(registry.enabled('retos') && d.status !== 'needs_ocr' ? [{ label: 'Retos', value: 'retos' }] : []),
       { label: 'Más…', value: 'more' },
     ],
     onMount: (w, close) => on(w, 'click', '[data-rel]', (e, r) => { close(null); rel[+r.dataset.rel].go(); }),
@@ -156,6 +157,7 @@ async function openDoc(id) {
   if (value === 'sum' || value === 'cheat') ctx.navigate('summaries', { docIds: [id], mode: value === 'sum' ? 'resumen' : 'chuleta' });
   if (value === 'cards') ctx.navigate('flashcards', { action: 'generate', docId: id });
   if (value === 'exam') ctx.navigate('exams', { action: 'new', docIds: [id] });
+  if (value === 'retos') ctx.navigate('retos', { action: 'new', docIds: [id] });
   if (value === 'more') docMenu(el.querySelector(`[data-open="${id}"] [data-a=menu]`) || el.querySelector('#lib-main .page-head'), id);
   if (value === 'ocr') {
     if (!aiStatus().ready) return toast('Claude no está disponible en esta vista.', 'error');

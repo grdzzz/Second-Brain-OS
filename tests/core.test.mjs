@@ -145,3 +145,40 @@ test('study material language: Catalan by default, English subject in English', 
   assert.equal(l10n('ca').hl.clave, 'Idea clau');
   assert.equal(l10n('ca').true, 'Cert');
 });
+
+import * as R from '../app/modules/retos-engine.js';
+test('retos: validation, layouts and scoring of each mini-game', () => {
+  const rnd = (() => { let s = 7; return () => ((s = (s * 9301 + 49297) % 233280) / 233280); })();
+  const set = R.normalizeSet({ title: 'T', rounds: [
+    { type: 'match', prompt: 'P', pairs: [{ a: 'TCP', b: 'fiable' }, { a: 'UDP', b: 'ràpid' }, { a: 'IP', b: 'adreces' }, { a: 'x', b: '' }] },
+    { type: 'match', prompt: 'P2', pairs: [{ a: 'a', b: 'b' }, { a: 'c', b: 'd' }, { a: 'e', b: 'f' }] },
+    { type: 'order', items: ['1', '2', '3', '4'] },
+    { type: 'classify', groups: [{ name: 'G1', items: ['a', 'b'] }, { name: 'G2', items: ['c', 'd', 'a'] }] },
+    { type: 'cloze', text: 'El [[router]] uneix [[xarxes]].', distractors: ['switch', 'router'] },
+    { type: 'odd', items: ['a', 'b', 'c', 'd'], odd: 2, why: 'w' },
+    { type: 'odd', items: ['a', 'b'], odd: 5 }, { type: 'nope' },
+  ] });
+  assert.equal(set.rounds.length, 6);
+  assert.notEqual(set.rounds[0].type, set.rounds[1].type, 'no two games of the same type in a row');
+  const m = set.rounds.find((r) => r.type === 'match' && r.prompt === 'P');
+  assert.equal(m.pairs.length, 3);
+  const c = set.rounds.find((r) => r.type === 'classify');
+  assert.deepEqual(c.groups[1].items, ['c', 'd'], 'duplicate items across groups are dropped');
+  const z = set.rounds.find((r) => r.type === 'cloze');
+  assert.deepEqual(z.answers, ['router', 'xarxes']); assert.deepEqual(z.distractors, ['switch']);
+  for (const r of set.rounds) {
+    const lay = R.layoutFor(r, rnd), ans = R.emptyAnswer(r, lay);
+    if (r.type === 'order') { assert.ok(ans.seq.some((v, i) => v !== i), 'order starts scrambled'); ans.seq = [0, 1, 2, 3]; }
+    if (r.type === 'match') r.pairs.forEach((_, i) => { ans.map[i] = i; });
+    if (r.type === 'classify') lay.items.forEach((it, i) => { ans.pick[i] = it.g; });
+    if (r.type === 'cloze') { ans.fill = { 0: 'Router', 1: 'xarxes' }; }
+    if (r.type === 'odd') ans.pick = r.odd;
+    assert.ok(R.isComplete(r, ans, lay));
+    assert.equal(R.scoreRound(r, ans, lay).score, 1, r.type);
+  }
+  const lay = R.layoutFor(m, rnd), ans = { map: { 0: 0, 1: 2, 2: 1 } };
+  assert.equal(Math.round(R.scoreRound(m, ans, lay).score * 3), 1);
+  assert.equal(R.roundPoints(1, 30, 60), 125); assert.equal(R.roundPoints(0.5, 30, 60), 50); assert.equal(R.roundPoints(1), 100);
+  assert.match(R.solutionText(z), /El router uneix xarxes\./);
+  assert.match(R.answerText(m, ans, lay), /UDP → adreces/);
+});

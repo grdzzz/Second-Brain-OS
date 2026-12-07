@@ -69,7 +69,7 @@ export const TOOLS = {
   } },
   search: { description: 'Busca en todo el sistema (notas, documentos, resúmenes, tarjetas, tareas, chats).', schema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
     exec: async ({ query }) => { const sr = await import('./search.js'); await sr.warm(); return sr.search(String(query), 15).map((r) => ({ app: r.p.module.id, title: r.title, type: r.p.label, id: r.x.id })); } },
-  open_app: { description: 'Abre una aplicación del sistema en una ventana. app: calendar|summarizer|library|planner|school|flashcards|exams|errors|notes|projects|finance|chat|focus|settings. item_id opcional.', schema: { type: 'object', properties: { app: { type: 'string' }, item_id: { type: 'string' } }, required: ['app'] },
+  open_app: { description: 'Abre una aplicación del sistema en una ventana. app: calendar|summarizer|library|planner|school|flashcards|exams|retos|errors|notes|projects|finance|chat|focus|settings. item_id opcional.', schema: { type: 'object', properties: { app: { type: 'string' }, item_id: { type: 'string' } }, required: ['app'] },
     exec: async ({ app, item_id }) => { const m = registry.get(app) || registry.byRoute(app); if (!m) throw new Error('app desconocida'); await open(m.id, item_id ? { id: item_id } : null); return { ok: true, opened: m.name }; } },
   list_documents: { description: 'Documentos de la biblioteca (apuntes). query filtra por nombre.', schema: s({ query: { type: 'string' } }),
     exec: async ({ query }) => { await need('docs'); const q = String(query || '').toLowerCase(); return store.col('docs').all().filter((d) => !q || d.name.toLowerCase().includes(q)).slice(0, 40).map((d) => ({ id: d.id, name: d.name, words: d.words, ready: d.status === 'ready' })); } },

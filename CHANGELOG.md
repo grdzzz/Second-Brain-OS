@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.5.0 — Nueva app: Retos de repaso
+- **Retos** (en Estudios, en el dock y en la Biblioteca → «Retos»): una partida de minijuegos creada
+  con Claude a partir de uno o varios PDF. Subes los PDF (o eliges apuntes de la Biblioteca), escoges
+  cuántos retos, la dificultad, el modo, la asignatura, el idioma y los tipos, y empieza a jugar.
+- Cinco tipos de reto, pensados para entender y relacionar (no para memorizar frases):
+  **Emparejar** (concepto ↔ definición, función o dato), **Ordenar** (fases, pasos, capas…),
+  **Clasificar** (cada elemento en su grupo), **Completar** (texto con huecos y banco de palabras con
+  trampas) y **El intruso** (cuál no encaja y por qué).
+- Tras cada reto: «Comprobar», qué tienes bien y mal, la solución y una explicación. Puntos, racha
+  de retos perfectos y modo **contrarreloj** opcional (60 s por reto, puntos extra por rapidez).
+- Al final: % de aciertos, puntos, temas a repasar y el detalle de cada reto. Los retos por debajo
+  del 75 % van al cuaderno de **Errores**. «Jugar otra vez» vuelve a barajar todo sin gastar Claude.
+- Solo se llama a Claude una vez por set (al crearlo); jugar y corregir se hace en el dispositivo.
+  El contenido sale en catalán (o en inglés en la asignatura de Inglés).
+
 ## 3.4.0 — Flashcards ordenadas por asignatura y tema
 - **Mazos** ahora agrupa las tarjetas por asignatura y, dentro, por tema. Arriba hay un filtro por
   asignatura (Todas · cada asignatura · Sin asignatura) con cuántas tarjetas tiene y cuántas tocan
