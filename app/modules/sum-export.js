@@ -2,6 +2,8 @@
 // (styled PDF like the student's own summaries, printable HTML, Markdown).
 // jsPDF is loaded lazily from cdnjs only when a PDF is requested.
 import { measureCheat, HL, HL_RE, hlKey, stripHl } from '../core/budget.js';
+import { l10n } from '../core/studylang.js';
+import { langOf } from './sum-engine.js';
 import { loadScript } from '../core/util.js';
 import { saveFile } from '../core/ui.js';
 
@@ -9,7 +11,7 @@ const JSPDF = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.
 const safeName = (s) => String(s || 'resumen').replace(/[^\p{L}\p{N} _-]+/gu, '').trim().slice(0, 60) || 'resumen';
 
 // Standard PDF fonts only cover Latin-1: map common symbols, drop the rest.
-const MAP = { '→': '->', '←': '<-', '↔': '<->', '⇒': '=>', '⇔': '<=>', '≈': '~', '≤': '<=', '≥': '>=', '≠': '!=', '∑': 'Sum', '√': 'raiz', '∞': 'inf', '∆': 'Delta', 'Δ': 'Delta', 'π': 'pi', 'α': 'alfa', 'β': 'beta', 'γ': 'gamma', 'λ': 'lambda', 'μ': 'mu', 'σ': 'sigma', 'θ': 'theta', 'Ω': 'Omega', 'ω': 'omega', '∴': 'por tanto', '↑': '(sube)', '↓': '(baja)', '•': '·', '–': '-', '—': '-', '“': '"', '”': '"', '‘': "'", '’': "'", '…': '...', '✓': 'v', '×': 'x' };
+const MAP = { '→': '->', '←': '<-', '↔': '<->', '⇒': '=>', '⇔': '<=>', '≈': '~', '≤': '<=', '≥': '>=', '≠': '!=', '∑': 'Sum', '√': 'sqrt', '∞': 'inf', '∆': 'Delta', 'Δ': 'Delta', 'π': 'pi', 'α': 'alfa', 'β': 'beta', 'γ': 'gamma', 'λ': 'lambda', 'μ': 'mu', 'σ': 'sigma', 'θ': 'theta', 'Ω': 'Omega', 'ω': 'omega', '∴': '=>', '↑': '(+)', '↓': '(-)', '•': '·', '–': '-', '—': '-', '“': '"', '”': '"', '‘': "'", '’': "'", '…': '...', '✓': 'v', '×': 'x' };
 const latin1 = (s) => String(s).replace(/[^\u0000-ÿ]/g, (c) => MAP[c] ?? '');
 
 // Colours come from the CSS tokens (styles.css :root) so UI and PDF match.
@@ -51,7 +53,7 @@ export async function exportCheatPdf(title, version, cfg) {
     if (pi) doc.addPage('a4', 'p');
     const v = measureCheat(page, { lines: cfg.lines, cpl: cfg.cpl });
     doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(150);
-    doc.text(latin1(`${title} · Cara ${pi + 1}/${version.pages.length}`), mx, 9);
+    doc.text(latin1(`${title} · ${l10n(langOf(cfg)).face} ${pi + 1}/${version.pages.length}`), mx, 9);
     v.rows.forEach((r, k) => {
       const y = top + (k + 1) * lh - lh * 0.28;
       if (k >= L) { doc.setTextColor(200, 40, 50); if (k === L) { doc.setFontSize(7); doc.text('(sigue: se pasa del espacio)', mx, y - lh + 1); } }
@@ -150,7 +152,8 @@ function parseBlocks(md) {
   return out;
 }
 
-export async function exportSummaryPdf(title, version) {
+export async function exportSummaryPdf(title, version, lang) {
+  const T = l10n(lang);
   const doc = await newDoc();
   const C = tokens();
   const { layout, draw } = makeLayout(doc, C);
@@ -161,7 +164,7 @@ export async function exportSummaryPdf(title, version) {
   // colour legend (like the student's PDFs)
   doc.setFontSize(7.5);
   let lx = mx;
-  for (const [k, l] of Object.entries(HL)) { doc.setDrawColor(...C.hl[k]); doc.setLineWidth(1.1); doc.line(lx, 12, lx + 6, 12); doc.setFont('helvetica', 'normal'); doc.setTextColor(...C.muted); doc.text(latin1(l), lx + 8, 12.6); lx += 10 + doc.getTextWidth(latin1(l)) + 6; }
+  for (const [k, l] of Object.entries(T.hl)) { doc.setDrawColor(...C.hl[k]); doc.setLineWidth(1.1); doc.line(lx, 12, lx + 6, 12); doc.setFont('helvetica', 'normal'); doc.setTextColor(...C.muted); doc.text(latin1(l), lx + 8, 12.6); lx += 10 + doc.getTextWidth(latin1(l)) + 6; }
   // write wrapped lines from the cursor, one by one (page breaks between lines)
   const lines = (ls, x, size, color) => { const lh = lhOf(size); for (const l of ls) { ensure(lh); draw([l], x, y + size * PT, size, lh, color); y += lh; } };
   const bold = (f) => ({ ...f, b: true });
@@ -226,13 +229,13 @@ export async function exportSummaryPdf(title, version) {
   const n = doc.getNumberOfPages();
   for (let p = 1; p <= n; p++) {
     doc.setPage(p); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...C.muted);
-    doc.text(latin1(title), mx, H - 9); doc.text(`Página ${p}`, W - mx, H - 9, { align: 'right' });
+    doc.text(latin1(title), mx, H - 9); doc.text(latin1(`${T.page} ${p}`), W - mx, H - 9, { align: 'right' });
   }
   return saveFile(safeName(title) + '.pdf', doc.output('blob'), 'application/pdf');
 }
 
 // ---------- study summary as a standalone, printable HTML page ----------
-export function exportSummaryHtml(title, version, bodyHtml, legend) {
+export function exportSummaryHtml(title, version, bodyHtml, legend, lang) {
   const C = tokens();
   const rgb = (a) => `rgb(${a.join(',')})`;
   const css = `body{margin:0;background:#eef1f6;font:14px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:${rgb(C.ink)}}
@@ -244,6 +247,6 @@ ul,ol{padding-left:22px}li{margin:3px 0}table{border-collapse:collapse;width:100
 th,td{border:1px solid ${rgb(C.border)};padding:7px 9px}tbody tr:nth-child(even){background:${rgb(C.zebra)}}blockquote{background:${rgb(C.call)};margin:14px 0;padding:12px 16px}
 u.hl{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:3px}${Object.keys(HL).map((k) => `.hl-${k}{text-decoration-color:${rgb(C.hl[k])}}.rs-legend i.hl-${k}{background:${rgb(C.hl[k])}}`).join('')}
 @media print{body{background:#fff}.rs-doc{box-shadow:none;margin:0;max-width:none;padding:0}h2,th,blockquote,tbody tr{-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3{break-after:avoid}tr,blockquote{break-inside:avoid}}`;
-  const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title.replace(/</g, '&lt;')}</title><style>${css}</style></head><body><article class="rs-doc">${legend}${bodyHtml}</article></body></html>`;
+  const html = `<!doctype html><html lang="${l10n(lang).html}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title.replace(/</g, '&lt;')}</title><style>${css}</style></head><body><article class="rs-doc">${legend}${bodyHtml}</article></body></html>`;
   return saveFile(safeName(title) + '.html', html, 'text/html');
 }

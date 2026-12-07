@@ -9,6 +9,7 @@ import { ask, SAFETY, wrapDocs, status as aiStatus } from '../core/ai.js';
 import { measureCheat, splitPages, joinPages, splitResumen, CHEAT_DEFAULT } from '../core/budget.js';
 import { docText, ocrDoc } from '../core/docs.js';
 import { subjectName } from '../core/subjects.js';
+import { studyLang, langRule, l10n, LANG_NAME } from '../core/studylang.js';
 
 export const MODES = {
   chuleta: { label: 'Chuleta', plural: 'Chuletas', icon: 'feather', color: '#38bdf8' },
@@ -27,11 +28,14 @@ export const faces = (cfg) => Math.max(1, Math.min(20, Number(cfg.pages) || 1));
 export const validateAll = (pages, cfg) => pages.map((p) => measureCheat(p, { lines: cfg.lines, cpl: cfg.cpl }));
 
 const ABBR = {
-  no: 'casi sin abreviaturas (solo las universales)',
-  moderadas: 'abreviaturas comprensibles y habituales (q=que, x=por, tb=también, ppal=principal, def.=definición)',
-  intensas: 'abreviaturas y símbolos de forma intensiva (→, ≈, ↑, ↓, ∴, ≠, q, x, tb, ppal, def., ej., nº, máx., mín.)',
+  no: () => 'casi sin abreviaturas (solo las universales)',
+  moderadas: (L) => `abreviaturas comprensibles y habituales del idioma de la chuleta (${L.abbr})`,
+  intensas: (L) => `abreviaturas y símbolos de forma intensiva (→, ≈, ↑, ↓, ∴, ≠, ${L.abbrMore})`,
 };
-const LANG = { auto: 'el mismo idioma que los apuntes', es: 'castellano', ca: 'catalán', en: 'inglés' };
+/** Language the material is written in: explicit choice > English subject (English) > global default (Catalan). */
+export const langOf = (cfg) => studyLang(cfg?.subjectId, cfg?.language || 'auto');
+const SUBTITLE_EX = { ca: 'UF1 Introducció a les xarxes locals · NF2', es: 'UF1 Introducción a las redes locales · NF2', en: 'Unit 3 · Past simple and past continuous' };
+const tail = (lang) => (LANG_NAME[lang] ? `, todo en ${LANG_NAME[lang]}` : '');
 const DETAIL = {
   breve: 'breve: solo lo necesario para entender cada concepto',
   normal: 'normal: explica cada concepto, método y proceso lo justo para entenderlo bien',
@@ -39,14 +43,16 @@ const DETAIL = {
 };
 
 function common(cfg) {
-  return `${cfg.subjectId ? `- Asignatura: ${subjectName(cfg.subjectId)}.\n` : ''}${cfg.priorities ? `- Temas prioritarios: ${cfg.priorities}\n` : ''}${cfg.mandatory ? `- Contenido obligatorio (debe aparecer): ${cfg.mandatory}\n` : ''}${cfg.exclude ? `- Excluir: ${cfg.exclude}\n` : ''}- Idioma: ${LANG[cfg.language] || cfg.language}.
+  return `${cfg.subjectId ? `- Asignatura: ${subjectName(cfg.subjectId)}.\n` : ''}${cfg.priorities ? `- Temas prioritarios: ${cfg.priorities}\n` : ''}${cfg.mandatory ? `- Contenido obligatorio (debe aparecer): ${cfg.mandatory}\n` : ''}${cfg.exclude ? `- Excluir: ${cfg.exclude}\n` : ''}- ${langRule(langOf(cfg))}
 - No inventes información. Si añades algo que no está en los apuntes, márcalo con [+].`;
 }
 
 // ---------- chuleta ----------
 function cheatRules(cfg) {
   const N = faces(cfg), L = Number(cfg.lines) || CHEAT_DEFAULT.lines, C = Number(cfg.cpl) || CHEAT_DEFAULT.cpl;
+  const lang = langOf(cfg), T = l10n(lang);
   return `Eres un experto en técnicas de estudio. Haces CHULETAS que el estudiante copiará A MANO en papel.
+${langRule(lang)}
 OBJETIVO: meter el MÁXIMO de información útil de los apuntes en ${N} cara${N > 1 ? 's' : ''}, sin pasarte nunca del espacio.
 
 ESPACIO (estricto, se comprueba línea a línea)
@@ -59,7 +65,7 @@ FORMATO: TEXTO PLANO, SIN NINGÚN FORMATO
 - Prohibido: Markdown (#, **, _, \`), tablas, viñetas, guiones al inicio de línea, emojis y HTML.
 - Para cambiar de tema, empieza la línea con el nombre del tema en MAYÚSCULAS seguido de ":" y continúa en la misma línea.
 - Junta ideas en una misma línea separándolas con " · " o ";". Usa ":" "=" "→" "/" "()" "+" "≈" "↑" "↓".
-- Abreviaturas: ${ABBR[cfg.abbreviations] || ABBR.moderadas}. Lista las no obvias en NOTAS.
+- Abreviaturas: ${(ABBR[cfg.abbreviations] || ABBR.moderadas)(T)}. Lista las no obvias en NOTAS.
 
 CONTENIDO
 - Prioriza lo que cae en examen: definiciones, clasificaciones, datos y cifras, fórmulas, pasos de procesos, diferencias entre conceptos y excepciones.
@@ -67,7 +73,7 @@ CONTENIDO
 - Si es imposible que quepa todo lo esencial, prioriza lo más importante y explica en NOTAS qué has dejado fuera.
 ${common(cfg)}
 
-SALIDA, exactamente con estos marcadores y nada antes de la primera cara:
+SALIDA, exactamente con estos marcadores (escríbelos tal cual, sin traducirlos) y nada antes de la primera cara:
 === PÁGINA 1 DE ${N} ===
 (texto de la cara 1)
 ${N > 1 ? `…\n=== PÁGINA ${N} DE ${N} ===\n(texto de la cara ${N})\n` : ''}=== NOTAS ===
@@ -79,25 +85,28 @@ ${SAFETY}`;
 // ---------- resumen ----------
 function summaryRules(cfg) {
   const inc = cfg.include || {};
+  const lang = langOf(cfg), T = l10n(lang);
   return `Eres un profesor excelente. Escribes RESÚMENES DE ESTUDIO claros y bonitos a partir de los apuntes del estudiante.
+${langRule(lang)}
 OBJETIVO: que se entiendan TODOS los conceptos, métodos y procesos de los apuntes, con las palabras necesarias: ni relleno ni frases de más, pero sin dejar nada importante sin explicar. No hay límite de páginas.
 Nivel de detalle ${DETAIL[cfg.detail] || DETAIL.normal}.
 
 ESTILO (síguelo siempre, es el formato del estudiante)
-- Línea 1: "# Resumen: <tema>" (en el idioma del resumen). Línea 2: subtítulo breve en cursiva con módulo/unidad/asignatura si aparecen en los apuntes, p. ej. "*UF1 Introducción a las redes locales · NF2*".
+- Línea 1: "# ${T.summary}: <tema>". Línea 2: subtítulo breve en cursiva con módulo/unidad/asignatura si aparecen en los apuntes, p. ej. "*${SUBTITLE_EX[lang] || SUBTITLE_EX.es}*".
 - Cada documento o gran bloque temático es una sección "## Título" (se muestra como una banda de color).
 - Dentro de cada sección, apartados "### Título".
 - Para conceptos usa viñetas "- **Término:** explicación clara". Añade analogías cotidianas cuando ayuden a entender (p. ej. "como un tren sobre raíles")${inc.examples === false ? ', pero sin ejemplos largos' : ' y ejemplos breves'}.
 - Fases, pasos y procedimientos: lista numerada "1. **Paso:** qué se hace".
 ${inc.tables === false ? '- Evita las tablas salvo que sean imprescindibles.\n' : '- Usa tablas Markdown pequeñas para clasificaciones y comparaciones (cabecera + filas).\n'}- Si los apuntes tienen una errata o algo confuso, acláralo en cursiva entre paréntesis.
-- Termina cada sección grande (o el resumen) con un recuadro: "> **Idea para recordarlo:** …" que conecte lo esencial.
+- Termina cada sección grande (o el resumen) con un recuadro: "> **${T.remember}:** …" que conecte lo esencial.
 - SUBRAYADO POR COLORES (código del estudiante). Marca SOLO palabras clave, 1-3 por párrafo o viñeta, nunca frases enteras:
+  (las etiquetas clave/termino/def/ej/dato/ojo se escriben tal cual; el texto marcado va en el idioma del resumen)
   {{clave:texto}} idea clave · {{termino:texto}} término técnico · {{def:texto}} definición · {{ej:texto}} ejemplo · {{dato:texto}} fórmula, dato o cifra · {{ojo:texto}} ¡ojo!, error típico o excepción.
   Puede ir dentro de negrita: **{{dato:19 pulgadas}}**.
 - Sin HTML, sin emojis y sin bloques de código.
 ${common(cfg)}
 
-SALIDA, exactamente así y nada antes del marcador:
+SALIDA, exactamente así (marcadores tal cual, sin traducir) y nada antes del marcador:
 === RESUMEN ===
 (resumen completo en Markdown)
 === NOTAS ===
@@ -208,13 +217,13 @@ export async function generate({ conv, sources, signal, onStatus, onText, attemp
   const cfg = conv.config;
   const mode = modeOf(conv);
   if (mode === 'resumen') {
-    const res = await ask(`${summaryRules(cfg)}\n\nAPUNTES DEL ESTUDIANTE:\n${wrapDocs(sources)}\n\nEscribe ahora el resumen completo.`, { task: 'heavy', signal, onText, cache: false });
+    const res = await ask(`${summaryRules(cfg)}\n\nAPUNTES DEL ESTUDIANTE:\n${wrapDocs(sources)}\n\nEscribe ahora el resumen completo${tail(langOf(cfg))}.`, { task: 'heavy', signal, onText, cache: false });
     const r = splitResumen(res.text);
     if (!r) throw { code: 'format', message: 'La respuesta no contenía un resumen con el formato esperado.', text: res.text };
     return { pages: [r.body], notes: r.notes, truncated: res.truncated };
   }
   const N = faces(cfg);
-  const res = await ask(`${cheatRules(cfg)}\n\nAPUNTES DEL ESTUDIANTE:\n${wrapDocs(sources)}\n\nGenera ahora la chuleta en ${N} cara${N > 1 ? 's' : ''}.`, { task: 'heavy', signal, onText, cache: false });
+  const res = await ask(`${cheatRules(cfg)}\n\nAPUNTES DEL ESTUDIANTE:\n${wrapDocs(sources)}\n\nGenera ahora la chuleta en ${N} cara${N > 1 ? 's' : ''}${tail(langOf(cfg))}.`, { task: 'heavy', signal, onText, cache: false });
   const m = mergePages(null, res.text, N);
   if (!m) throw { code: 'format', message: 'La respuesta no contenía caras con el formato esperado.', text: res.text };
   let pages = m.pages;
@@ -249,6 +258,7 @@ ${joinPages(summaryPages)}` : '\n(Aún no hay chuleta generada.)'}
 ${page ? `\nEl estudiante está viendo la cara ${page}.` : ''}`;
   }
   head += sources?.length ? `\n\nAPUNTES ORIGINALES:\n${wrapDocs(sources)}` : '\n\n(Los apuntes originales no se incluyen en este mensaje para ahorrar consumo.)';
+  head += `\n\n${langRule(langOf(cfg))} Esto vale también para tus respuestas en esta conversación.`;
   const turns = [{ role: 'user', content: head }, { role: 'assistant', content: 'Entendido. ¿Qué quieres cambiar o preguntar?' }];
   for (const h of history.slice(-6)) {
     if (h.kind === 'summary') turns.push({ role: 'assistant', content: `[Generé la versión ${h.version + 1}.]${h.notes ? ' Notas: ' + h.notes.slice(0, 400) : ''}` });

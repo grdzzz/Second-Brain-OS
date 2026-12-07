@@ -4,14 +4,14 @@
 |---|---|---|---|---|
 | calendar | Calendario | `#calendar` | events, gcal (+ meta `calendar`, `gcal`) | provider `core/calendar.js`, Google adapter `core/gcal.js` |
 | dashboard | Panel clásico | `#panel` | — (meta `dashboard`) | the 1.x grid dashboard, kept as an app |
-| summarizer | Chuletas y resúmenes | `#summaries` | convs, summaries, profiles (legacy, kept) | requires library; `conv.mode` = chuleta \| resumen |
+| summarizer | Chuletas y resúmenes | `#summaries` | convs, summaries, profiles (legacy, kept) | requires library; `conv.mode` = chuleta \| resumen; material language via `core/studylang.js` (Catalan by default, English subject in English; `config.language` overrides) |
 | library | Biblioteca | `#library` | docs, folders | + chunked `texts` |
 | planner | Planificador | `#planner` | tasks, events, exams, sessions | local study-plan algorithm |
 | school | Notas y deberes | `#school` | homework, grades (+ meta `school` config) | Google Calendar/Sheets/Drive via `mcp`; see below |
 | grades | Calificaciones | `#grades` | — (meta `gradesCache`) | read-only Google Sheets grade book; `parseTab()`, `needed()` pure |
 | chat | Chat con Claude | `#chat` | chats | model + effort per message |
 | flashcards | Flashcards | `#flashcards` | cards, decks | local SM-2 |
-| exams | Simulador | `#exams` | quizzes | requires library |
+| exams | Simulador | `#exams` | quizzes | requires library; `quiz.lang` (questions, options, Cert/Fals, Claude feedback) from `core/studylang.js` |
 | errors | Errores | `#errors` | mistakes | |
 | notes | Notas | `#notes` | notes | |
 | projects | Proyectos | `#projects` | projects | milestones appear in the calendar |

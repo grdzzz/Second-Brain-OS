@@ -32,6 +32,7 @@ app/widgets.js     desktop widgets (real data; each refreshes on its own deps)
 app/core/          shared services (no DOM ownership except ui.js helpers)
   store.js         persistence: backends, collections, writes, chunked text, migrations, export/import
   ai.js            Claude access: ask(), tiers, error copy, usage stats, prompt-injection framing
+  studylang.js     language of the generated study material (default Catalan, English subject → English; prompt rule + printed labels)
   usage.js         Claude usage meter: this app's calls in the 5 h session + weekly window (meta `aiUsage`), limit hits, personal caps
   docs.js          file ingestion: PDF/DOCX/images/text → text, dedupe (SHA-256), OCR on demand
   registry.js      module manager: enabled/hidden/order/settings, lazy load, purge

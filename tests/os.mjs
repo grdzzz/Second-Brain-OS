@@ -412,9 +412,21 @@ try {
   await page.evaluate((id) => window.__sbos.wm.open('exams', { id }), qid);
   await page.click('.win[data-app=exams] [data-a=start]');
   await page.click('[data-ans=q1][data-v="1"]'); await page.click('[data-ans=q2][data-v="false"]');
-  const exs = await ev(() => { const o = [...document.querySelectorAll('.win[data-app=exams] .opt')]; const bc = (e) => getComputedStyle(e).borderColor; return { sel: o.filter((x) => x.classList.contains('sel')).length, differs: bc(o[1]) !== bc(o[0]) && bc(o[5]) !== bc(o[4]), count: document.querySelector('.win[data-app=exams] .small.muted')?.textContent }; });
-  ok('Simulador: chosen answers are selected and highlighted', exs.sel === 2 && exs.differs && exs.count === '2/2', JSON.stringify(exs));
+  const exs = await ev(() => { const o = [...document.querySelectorAll('.win[data-app=exams] .opt')]; const bc = (e) => getComputedStyle(e).borderColor; return { sel: o.filter((x) => x.classList.contains('sel')).length, differs: bc(o[1]) !== bc(o[0]) && bc(o[5]) !== bc(o[4]), count: document.querySelector('.win[data-app=exams] .small.muted')?.textContent, tf: o.slice(4).map((x) => x.textContent.trim()).join('/') }; });
+  ok('Simulador: chosen answers are selected and highlighted', exs.sel === 2 && exs.differs && exs.count === '2/2' && exs.tf === 'Cert/Fals', JSON.stringify(exs));
   await ev(() => { window.__sbos.wm.closeAll(); });
+
+  // ---- 8f2. Study material language: Catalan by default, English subject in English
+  const lg = await ev(async () => {
+    const { rulesFor, DEFAULT_CONFIG, chatInput } = await import('./app/modules/sum-engine.js');
+    const en = window.__sbos.store.col('subjects').put({ name: 'Anglès', color: '#4c8dff' }).id;
+    const res = rulesFor('resumen', { ...DEFAULT_CONFIG }), cheat = rulesFor('chuleta', { ...DEFAULT_CONFIG });
+    const eng = rulesFor('resumen', { ...DEFAULT_CONFIG, subjectId: en }), forced = rulesFor('chuleta', { ...DEFAULT_CONFIG, language: 'es' });
+    const chat = chatInput({ conv: { mode: 'resumen', config: { ...DEFAULT_CONFIG } }, summaryPages: null, sources: [], history: [], message: 'hola' })[0].content;
+    window.__sbos.store.col('subjects').remove?.(en);
+    return { res: /TODO en catalán/.test(res) && /# Resum: <tema>/.test(res) && /Idea per recordar-ho/.test(res), cheat: /TODO en catalán/.test(cheat) && /tb=també/.test(cheat), eng: /TODO en inglés/.test(eng) && /# Summary/.test(eng), forced: /TODO en castellano/.test(forced), chat: /TODO en catalán/.test(chat), tf: document.querySelector('.win[data-app=exams]') ? 'open' : 'closed' };
+  });
+  ok('Idioma del material: catalán por defecto, Inglés en inglés, elección manual', lg.res && lg.cheat && lg.eng && lg.forced && lg.chat, JSON.stringify(lg));
 
   // ---- 8g. Claude usage pill (bottom-left): counts this app's calls, panel, caps, limit hit
   const us0 = await ev(async () => { const { ask } = await import('./app/core/ai.js'); const { usage } = await import('./app/core/usage.js'); const before = usage().sess.tok; await ask('hola uso', { task: 'light' }); const u = usage(); const r = document.querySelector('.usage').getBoundingClientRect(); return { before, after: u.sess.tok, live: u.sess.live, text: document.querySelector('.usage').textContent, left: Math.round(r.left), bottomGap: Math.round(innerHeight - r.bottom) }; });

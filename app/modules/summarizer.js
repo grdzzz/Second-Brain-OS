@@ -12,7 +12,8 @@ import { splitPages, splitResumen, plainText, HL, HL_RE, hlKey, stripHl, CHEAT_D
 import { addFiles, addPastedText, ACCEPT, touchDoc } from '../core/docs.js';
 import { subjectPairs, subjectChip } from '../core/subjects.js';
 import * as xp from '../core/xp.js';
-import { MODES, modeOf, DEFAULT_CONFIG, faces, validateAll, gatherSources, generate, fixOverflow, chatInput, mergePages, QUICK_ACTIONS } from './sum-engine.js';
+import { l10n, LANG_CHOICES } from '../core/studylang.js';
+import { MODES, modeOf, langOf, DEFAULT_CONFIG, faces, validateAll, gatherSources, generate, fixOverflow, chatInput, mergePages, QUICK_ACTIONS } from './sum-engine.js';
 import { exportCheatText, exportCheatPdf, exportSummaryPdf, exportSummaryHtml, exportMarkdown } from './sum-export.js';
 
 const convs = () => store.col('convs');
@@ -72,7 +73,7 @@ function parsePages(text) {
 
 // summary Markdown → HTML with colour-coded underlines (renderMarkdown escapes first)
 export const summaryHtml = (md) => renderMarkdown(md).replace(new RegExp(HL_RE.source, 'gi'), (_, k, t) => `<u class="hl hl-${hlKey(k)}">${t}</u>`);
-const legendHtml = () => `<div class="rs-legend">${Object.entries(HL).map(([k, l]) => `<span><i class="hl-${k}"></i>${esc(l)}</span>`).join('')}</div>`;
+const legendHtml = (lang) => `<div class="rs-legend">${Object.entries(l10n(lang).hl).map(([k, l]) => `<span><i class="hl-${k}"></i>${esc(l)}</span>`).join('')}</div>`;
 
 // ---------- rendering ----------
 function render() {
@@ -304,7 +305,7 @@ function renderSummaryPreview(box, { pages, notes, vinfo, live, s }) {
     <div class="pv-body" id="pv-body">
       ${versionBanner(s, vinfo)}
       ${editing ? `<textarea class="input page-edit rs-edit" id="page-edit" spellcheck="true">${esc(md)}</textarea><div class="small dim" style="max-width:760px;width:100%">Markdown: # título, ## sección, ### apartado, tablas, «> **Idea para recordarlo:** …». Subrayado: {{clave:…}} {{termino:…}} {{def:…}} {{ej:…}} {{dato:…}} {{ojo:…}}.</div>`
-        : `<article class="rs-doc">${legendHtml()}${summaryHtml(md)}</article>`}
+        : `<article class="rs-doc" lang="${l10n(langOf(cfgOf(conv()))).html}">${legendHtml(langOf(cfgOf(conv())))}${summaryHtml(md)}</article>`}
       ${notesBox(notes)}
     </div>`;
 }
@@ -482,7 +483,7 @@ async function configDialog() {
   const cfg = cfgOf(c);
   const res = isRes(c);
   const content = [
-    { id: 'language', label: 'Idioma', type: 'select', value: cfg.language, options: [['auto', 'Automático (el de los apuntes)'], ['es', 'Castellano'], ['ca', 'Catalán'], ['en', 'Inglés']] },
+    { id: 'language', label: 'Idioma del material', type: 'select', value: cfg.language || 'auto', options: LANG_CHOICES },
     { id: 'subjectId', label: 'Asignatura', type: 'select', value: cfg.subjectId, options: subjectPairs() },
     { id: 'priorities', label: 'Temas prioritarios', type: 'textarea', rows: 2, value: cfg.priorities, placeholder: 'p. ej. tema 3, cableado estructurado…' },
     { id: 'mandatory', label: 'Tiene que aparecer', type: 'textarea', rows: 2, value: cfg.mandatory },
@@ -549,13 +550,13 @@ function exportMenu(b, c) {
   const fail = (err) => toast('No se pudo crear el PDF: ' + (err?.message || err), 'error');
   const toNote = registry.enabled('notes') ? [{ icon: 'note', label: 'Guardar como nota', run: async () => {
     await store.load('notes');
-    const body = isRes(c) ? sv.v.pages[0].replace(new RegExp(HL_RE.source, 'gi'), '==$2==') : sv.v.pages.map((p, i) => `## Cara ${i + 1}\n\n${p.split('\n').join('  \n')}`).join('\n\n---\n\n');
+    const body = isRes(c) ? sv.v.pages[0].replace(new RegExp(HL_RE.source, 'gi'), '==$2==') : sv.v.pages.map((p, i) => `## ${l10n(langOf(cfgOf(c))).face} ${i + 1}\n\n${p.split('\n').join('  \n')}`).join('\n\n---\n\n');
     const n = store.col('notes').put({ title: s.title, body, tags: [isRes(c) ? 'resumen' : 'chuleta'], folder: '' });
     toast('Nota creada', 'ok', 2500, { label: 'Abrir', run: () => ctx.navigate('notes', { id: n.id }) });
   } }] : [];
   popMenu(b, isRes(c) ? [
-    { icon: 'file', label: 'PDF con formato', run: () => exportSummaryPdf(s.title, sv.v).catch(fail) },
-    { icon: 'globe', label: 'Página web (.html, para imprimir)', run: () => exportSummaryHtml(s.title, sv.v, summaryHtml(sv.v.pages[0]), legendHtml()) },
+    { icon: 'file', label: 'PDF con formato', run: () => exportSummaryPdf(s.title, sv.v, langOf(cfgOf(c))).catch(fail) },
+    { icon: 'globe', label: 'Página web (.html, para imprimir)', run: () => exportSummaryHtml(s.title, sv.v, summaryHtml(sv.v.pages[0]), legendHtml(langOf(cfgOf(c))), langOf(cfgOf(c))) },
     { icon: 'note', label: 'Markdown (.md)', run: () => exportMarkdown(s.title, sv.v.pages[0]) },
     '-',
     { icon: 'copy', label: 'Copiar texto', run: () => copyText(stripHl(mdToText(sv.v.pages[0]))) },

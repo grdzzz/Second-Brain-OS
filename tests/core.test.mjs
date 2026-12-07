@@ -134,3 +134,14 @@ test('usage meter: 5 h session, weekly window, limit hit', () => {
   assert.equal(view({ ...u, limitAt: t0 + 7 * 3600e3 }, t0 + 12 * 3600e3).limit, null);
   assert.equal(estTokens(400, 400), 200);
 });
+
+import { studyLang, langRule, l10n, ENGLISH_RE } from '../app/core/studylang.js';
+test('study material language: Catalan by default, English subject in English', () => {
+  assert.equal(studyLang('', 'auto', 'ca'), 'ca');
+  assert.equal(studyLang('', 'es', 'ca'), 'es');
+  assert.ok(ENGLISH_RE.test('Anglès') && ENGLISH_RE.test('Inglés') && ENGLISH_RE.test('English B1') && !ENGLISH_RE.test('Xarxes locals'));
+  assert.match(langRule('ca'), /TODO en catalán/);
+  assert.match(langRule('en'), /inglés/);
+  assert.equal(l10n('ca').hl.clave, 'Idea clau');
+  assert.equal(l10n('ca').true, 'Cert');
+});

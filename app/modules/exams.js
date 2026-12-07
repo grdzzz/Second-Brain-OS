@@ -9,10 +9,13 @@ import { esc, uid, fmtDateTime, fmtRel, bus, sum, truncate } from '../core/util.
 import { ask, errorText, SAFETY, wrapDocs, status as aiStatus } from '../core/ai.js';
 import { subjectChip, subjectPairs } from '../core/subjects.js';
 import { gatherSources } from './sum-engine.js';
+import { studyLang, langRule, l10n, LANG_NAME, LANG_CHOICES } from '../core/studylang.js';
 import { addMistake } from '../core/mistakes.js';
 import * as xp from '../core/xp.js';
 
 const quizzes = () => store.col('quizzes');
+// Language of a quiz's content (Catalan by default, English for the English subject; see core/studylang.js)
+const quizLang = (q) => q?.lang || studyLang(q?.subjectId);
 let el, ctx, offs = [], timerInt = null;
 const st = { view: 'list', quizId: null, run: null, attemptIdx: null, busy: false };
 const QT = { mcq: 'Opción múltiple', tf: 'Verdadero/Falso', short: 'Respuesta corta', open: 'Desarrollo' };
@@ -32,10 +35,11 @@ async function newExamDialog(pre = {}) {
       ${fieldHtml({ id: 'duration', label: 'Duración (min, 0 = sin límite)', type: 'number', value: 20, min: 0, max: 240 })}
       ${fieldHtml({ id: 'subjectId', label: 'Asignatura', type: 'select', value: '', options: subjectPairs() })}
       ${fieldHtml({ id: 'topics', label: 'Temas incluidos (opcional)', value: '' })}
+      ${fieldHtml({ id: 'language', label: 'Idioma del examen', type: 'select', value: 'auto', options: LANG_CHOICES })}
       ${fieldHtml({ id: 'criteria', label: 'Criterios de corrección', type: 'textarea', rows: 2, value: 'Valora la precisión de conceptos clave. En desarrollo, la estructura y que no falte nada esencial.' })}
     </div>
     <div class="lbl">Tipos de pregunta</div><div style="display:flex;gap:12px;flex-wrap:wrap">${Object.entries(QT).map(([k, l]) => `<label class="check-row"><input type="checkbox" name="qt" value="${k}" ${k !== 'open' ? 'checked' : ''}> ${l}</label>`).join('')}</div>`,
-    actions: [{ label: 'Cancelar', value: null }, { label: 'Generar examen', kind: 'primary', value: (w) => ({ ...readFields(w, [{ id: 'title' }, { id: 'count', type: 'number' }, { id: 'difficulty' }, { id: 'duration', type: 'number' }, { id: 'subjectId' }, { id: 'topics' }, { id: 'criteria' }]), docIds: [...w.querySelectorAll('[name=doc]:checked')].map((i) => i.value), types: [...w.querySelectorAll('[name=qt]:checked')].map((i) => i.value) }) }],
+    actions: [{ label: 'Cancelar', value: null }, { label: 'Generar examen', kind: 'primary', value: (w) => ({ ...readFields(w, [{ id: 'title' }, { id: 'count', type: 'number' }, { id: 'difficulty' }, { id: 'duration', type: 'number' }, { id: 'subjectId' }, { id: 'topics' }, { id: 'language' }, { id: 'criteria' }]), docIds: [...w.querySelectorAll('[name=doc]:checked')].map((i) => i.value), types: [...w.querySelectorAll('[name=qt]:checked')].map((i) => i.value) }) }],
   });
   if (!value) return;
   if (!value.docIds.length) return toast('Elige al menos un documento.', 'error');
@@ -44,17 +48,19 @@ async function newExamDialog(pre = {}) {
   try {
     const { sources } = await gatherSources(value.docIds, { maxChars: 120000 });
     const types = value.types.length ? value.types : ['mcq'];
+    const subjectId = value.subjectId || store.col('docs').get(value.docIds[0])?.subjectId || '';
+    const lang = studyLang(subjectId, value.language || 'auto');
     const out = await ask(`Crea un examen de práctica de ${value.count} preguntas basado SOLO en los apuntes.
+${langRule(lang)}
 Dificultad: ${value.difficulty}. Tipos: ${types.join(', ')} (repártelos). ${value.topics ? 'Temas: ' + value.topics + '.' : ''}
 Cada pregunta: {"type": "mcq"|"tf"|"short"|"open", "q": enunciado, "options": [4 opciones] (solo mcq), "answer": índice 0-3 (mcq) | true/false (tf) | respuesta modelo (short/open), "explanation": por qué es correcta y error típico, "topic": tema breve, "points": 1 (2 en desarrollo)}.
-Responde solo con JSON: {"title": título breve, "questions": [...]}.
+Responde solo con JSON: {"title": título breve, "questions": [...]} (claves JSON y valores de "type" tal cual; todo el texto${LANG_NAME[lang] ? ' en ' + LANG_NAME[lang] : ''}).
 ${SAFETY}
 
 ${wrapDocs(sources)}`, { task: 'main', json: true });
     const qs = (out?.questions || []).filter((q) => q && q.q && QT[q.type]).map((q) => ({ id: uid('q'), type: q.type, q: String(q.q), options: Array.isArray(q.options) ? q.options.map(String) : [], answer: q.type === 'tf' ? q.answer === true || q.answer === 'true' : q.type === 'mcq' ? Number(q.answer) || 0 : String(q.answer ?? ''), explanation: String(q.explanation || ''), topic: String(q.topic || 'General'), points: Number(q.points) || 1 }));
     if (!qs.length) throw { code: 'invalid_json' };
-    const subjectId = value.subjectId || store.col('docs').get(value.docIds[0])?.subjectId || '';
-    const quiz = quizzes().put({ title: value.title || String(out.title || 'Examen de práctica'), docIds: value.docIds, subjectId, config: { duration: value.duration, difficulty: value.difficulty, criteria: value.criteria, types }, questions: qs, attempts: [] });
+    const quiz = quizzes().put({ title: value.title || String(out.title || l10n(lang).exam), lang, docIds: value.docIds, subjectId, config: { duration: value.duration, difficulty: value.difficulty, criteria: value.criteria, types }, questions: qs, attempts: [] });
     st.quizId = quiz.id; st.view = 'detail';
   } catch (e) { toast(errorText(e), 'error', 5000); }
   st.busy = false; render();
@@ -93,11 +99,12 @@ async function submit(force = false) {
   let selfGrade = false;
   if (open.length) {
     const answered = open.filter((x) => String(run.answers[x.id] || '').trim());
-    open.filter((x) => !String(run.answers[x.id] || '').trim()).forEach((x) => { results[x.id] = { score: 0, feedback: 'Sin respuesta.' }; });
+    open.filter((x) => !String(run.answers[x.id] || '').trim()).forEach((x) => { results[x.id] = { score: 0, feedback: l10n(quizLang(q)).noAnswer }; });
     if (answered.length && aiStatus().ready) {
       try {
         const out = await ask(`Corrige estas respuestas de un examen de práctica. Criterios: ${q.config?.criteria || 'precisión y conceptos clave'}.
-Para cada una devuelve {"id", "score": 0 a 1 (permite parciales), "feedback": 1-2 frases concretas sobre qué falta o qué está mal, "reason": "knowledge"|"confusion"|"calculation"|"comprehension"|"attention"|"memory" si no es 1}.
+${langRule(quizLang(q))}
+Para cada una devuelve {"id", "score": 0 a 1 (permite parciales), "feedback": 1-2 frases concretas sobre qué falta o qué está mal${LANG_NAME[quizLang(q)] ? ' (en ' + LANG_NAME[quizLang(q)] + ')' : ''}, "reason": "knowledge"|"confusion"|"calculation"|"comprehension"|"attention"|"memory" si no es 1}.
 Responde solo con un array JSON.
 ${SAFETY}
 ${answered.map((x) => `<pregunta id="${x.id}">\nEnunciado: ${x.q}\nRespuesta modelo: ${x.answer}\nRespuesta del estudiante: ${String(run.answers[x.id]).slice(0, 4000)}\n</pregunta>`).join('\n')}`, { task: 'main', json: true });
@@ -129,7 +136,7 @@ async function finalize(quizId, idx) {
     for (const x of q.questions) {
       const r = att.results[x.id];
       if (!r || r.score == null || r.score >= 0.75) continue;
-      await addMistake({ question: x.q, mine: answerText(x, att.answers[x.id]) || '(sin respuesta)', correct: answerText(x, x.answer, true), explanation: [x.explanation, r.feedback].filter(Boolean).join('\n'), subjectId: q.subjectId || '', topic: x.topic, category: r.reason || 'knowledge', source: 'exam:' + q.id });
+      await addMistake({ question: x.q, mine: answerText(x, att.answers[x.id], quizLang(q)) || '(sin respuesta)', correct: answerText(x, x.answer, quizLang(q)), explanation: [x.explanation, r.feedback].filter(Boolean).join('\n'), subjectId: q.subjectId || '', topic: x.topic, category: r.reason || 'knowledge', source: 'exam:' + q.id });
       n++;
     }
   }
@@ -137,10 +144,10 @@ async function finalize(quizId, idx) {
   quizzes().patch(quizId, { attempts });
   if (n) toast(`${n} fallo${n > 1 ? 's' : ''} guardado${n > 1 ? 's' : ''} en el cuaderno de errores`, 'info', 3500);
 }
-function answerText(x, a, model = false) {
+function answerText(x, a, lang) {
   if (a == null || a === '') return '';
   if (x.type === 'mcq') return x.options[Number(a)] ?? '';
-  if (x.type === 'tf') return a === true || a === 'true' ? 'Verdadero' : 'Falso';
+  if (x.type === 'tf') return a === true || a === 'true' ? l10n(lang).true : l10n(lang).false;
   return String(a);
 }
 
@@ -175,7 +182,7 @@ function takeView() {
   return `<div style="position:sticky;top:0;z-index:3;background:var(--bg);padding:10px 0;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border);margin-bottom:14px"><b class="grow" style="flex:1">${esc(q.title)}</b><span class="small muted">${answered}/${q.questions.length}</span>${run.dur ? `<span class="chip accent num" id="ex-timer">${fmtLeft(run.dur - (Date.now() - run.startedAt))}</span>` : ''}<button class="btn btn-ghost btn-sm" data-a="abandon">Abandonar</button><button class="btn btn-primary" data-a="submit" ${st.busy ? 'disabled' : ''}>${st.busy ? '<span class="spin"></span>Corrigiendo…' : 'Entregar'}</button></div>
     ${q.questions.map((x, i) => `<div class="q-card"><div class="q-num">Pregunta ${i + 1} · ${QT[x.type]} · ${x.points || 1} pt</div><h4>${esc(x.q)}</h4>
       ${x.type === 'mcq' ? x.options.map((o, j) => `<button class="opt ${Number(run.answers[x.id]) === j && run.answers[x.id] != null ? 'sel' : ''}" data-ans="${x.id}" data-v="${j}"><b>${'ABCDEF'[j]}</b> ${esc(o)}</button>`).join('')
-      : x.type === 'tf' ? `<div class="grid2">${[[true, 'Verdadero'], [false, 'Falso']].map(([v, l]) => `<button class="opt ${run.answers[x.id] === v ? 'sel' : ''}" data-ans="${x.id}" data-v="${v}">${l}</button>`).join('')}</div>`
+      : x.type === 'tf' ? `<div class="grid2">${[[true, l10n(quizLang(q)).true], [false, l10n(quizLang(q)).false]].map(([v, l]) => `<button class="opt ${run.answers[x.id] === v ? 'sel' : ''}" data-ans="${x.id}" data-v="${v}">${l}</button>`).join('')}</div>`
       : `<textarea class="input" rows="${x.type === 'open' ? 6 : 2}" data-text="${x.id}" placeholder="Tu respuesta…">${esc(run.answers[x.id] || '')}</textarea>`}</div>`).join('')}`;
 }
 
@@ -189,8 +196,8 @@ function resultView() {
     ${needSelf.length ? `<div class="banner warn">${icon('info', 15)}<span>Autocorrige ${needSelf.length} respuesta${needSelf.length > 1 ? 's' : ''} abierta${needSelf.length > 1 ? 's' : ''} comparándolas con la respuesta modelo.</span></div>` : ''}
     <div class="grid2" style="margin-bottom:14px"><div class="card"><div class="card-head"><h3>Por tema</h3></div><div class="hbars">${topics.map((t) => `<div class="hbar"><span title="${esc(t.t)}">${esc(truncate(t.t, 22))}</span><div class="bar ${t.p < 50 ? 'danger' : t.p < 75 ? 'warn' : ''}"><i style="width:${t.p}%"></i></div><span class="num">${t.p} %</span></div>`).join('')}</div></div>
     <div class="card"><div class="card-head"><h3>Puntos débiles</h3></div>${weak.length ? weak.map((t) => `<div class="mini-row"><span class="grow">${esc(t.t)}</span><span class="s">${t.p} %</span></div>`).join('') + (registry.enabled('errors') ? `<button class="btn btn-sm" style="margin-top:10px" data-a="to-errors">${icon('target', 13)}Ver cuaderno de errores</button>` : '') : '<p class="small dim">Ninguno por debajo del 60 %.</p>'}</div></div>
-    ${q.questions.map((x, i) => { const r = att.results[x.id] || {}; const mine = answerText(x, att.answers[x.id]); const ok = r.score >= 0.75; return `<div class="q-card" style="border-color:${r.score == null ? 'var(--warn)' : ok ? 'color-mix(in srgb,var(--ok) 50%,var(--border))' : 'color-mix(in srgb,var(--danger) 50%,var(--border))'}"><div class="q-num">Pregunta ${i + 1} · ${esc(x.topic)} · ${r.score == null ? 'por autocorregir' : Math.round(r.score * 100) + ' %'}</div><h4>${esc(x.q)}</h4>
-      <div class="small"><b>Tu respuesta:</b> ${esc(mine || '(sin respuesta)')}</div><div class="small"><b>Correcta:</b> ${esc(answerText(x, x.answer, true))}</div>
+    ${q.questions.map((x, i) => { const r = att.results[x.id] || {}; const mine = answerText(x, att.answers[x.id], quizLang(q)); const ok = r.score >= 0.75; return `<div class="q-card" style="border-color:${r.score == null ? 'var(--warn)' : ok ? 'color-mix(in srgb,var(--ok) 50%,var(--border))' : 'color-mix(in srgb,var(--danger) 50%,var(--border))'}"><div class="q-num">Pregunta ${i + 1} · ${esc(x.topic)} · ${r.score == null ? 'por autocorregir' : Math.round(r.score * 100) + ' %'}</div><h4>${esc(x.q)}</h4>
+      <div class="small"><b>Tu respuesta:</b> ${esc(mine || '(sin respuesta)')}</div><div class="small"><b>Correcta:</b> ${esc(answerText(x, x.answer, quizLang(q)))}</div>
       ${r.feedback ? `<div class="small muted" style="margin-top:6px">${esc(r.feedback)}</div>` : ''}${x.explanation ? `<details style="margin-top:6px"><summary class="small muted">Explicación</summary><div class="small">${esc(x.explanation)}</div></details>` : ''}
       ${r.self && r.score == null ? `<div style="display:flex;gap:6px;margin-top:8px"><button class="btn btn-sm" data-self="${x.id}" data-s="1">Correcta</button><button class="btn btn-sm" data-self="${x.id}" data-s="0.5">Parcial</button><button class="btn btn-sm" data-self="${x.id}" data-s="0">Incorrecta</button></div>` : ''}</div>`; }).join('')}`;
 }

@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.3.0 — Material de estudio en catalán
+- Las **chuletas**, los **resúmenes** y los **exámenes de práctica** se escriben enteros en
+  catalán, aunque los apuntes estén en castellano: títulos («# Resum: …»), apartados, ejemplos,
+  tablas, «Idea per recordar-ho», abreviaturas (q=que, x=per, tb=també…), enunciados, opciones,
+  Cert/Fals, la corrección de Claude y las respuestas del chat de la chuleta o el resumen.
+- Lo de la asignatura de **Inglés** (Anglès / Inglés / English) se escribe en inglés.
+- Lo que se imprime dentro del material también va en catalán: la leyenda del subrayado (Idea clau,
+  Terme, Definició, Exemple, Fórmula / dada, Compte!), el pie «Pàgina n» del PDF y la cabecera
+  «Cara n» de la chuleta. Los símbolos que el PDF no puede dibujar ya no salen en castellano.
+- Ajustes → Inteligencia artificial → **Idioma del material de estudio**: Catalán (predeterminado),
+  Castellano o el mismo de los apuntes. Cada chuleta, resumen o examen puede cambiarlo («Idioma del
+  material» en ⚙ / «Idioma del examen» al crearlo). Los menús de la app siguen en castellano.
+
 ## 3.2.0 — Uso de Claude, siempre a la vista
 - Nuevo indicador abajo a la izquierda (como en Claude desktop) con dos filas: **5 h** (sesión
   actual) y **Sem.** (semana), cada una con lo gastado y cuándo se restablece (↻). Al pulsarlo se
