@@ -22,7 +22,7 @@ export const FX = {
   perf: { label: 'Rendimiento extremo', blur: 0, sat: 1, motion: 'reduced' },
 };
 export const WALLPAPERS = [
-  ['aurora', 'Aurora'], ['nebula', 'Nebulosa'], ['abyss', 'Abismo'], ['dusk', 'Crepúsculo'], ['ocean', 'Océano'], ['graphite', 'Grafito'],
+  ['dinamico', 'Dinámico'], ['aurora', 'Aurora'], ['nebula', 'Nebulosa'], ['abyss', 'Abismo'], ['dusk', 'Crepúsculo'], ['ocean', 'Océano'], ['graphite', 'Grafito'],
   ['lavanda', 'Lavanda'], ['amatista', 'Amatista'], ['galaxia', 'Galaxia'], ['synthwave', 'Synthwave'], ['iris', 'Iris'], ['sakura', 'Sakura'],
   ['boreal', 'Boreal'], ['medianoche', 'Medianoche'], ['ascuas', 'Ascuas'], ['bosque', 'Bosque'],
 ];
@@ -31,7 +31,7 @@ export const DEFAULT_APPEARANCE = {
   iconSize: 'm', iconGap: 'm', dockSize: 'm', dockAutohide: false,
   widgetsSide: 'right', widgetsCollapsed: false,
   hour12: false, showSeconds: false, dateStyle: 'long',
-  show: { clock: true, search: true, chats: true, week: true, quick: true, icons: true },
+  show: { clock: true, search: true, chats: true, week: true, quick: true, icons: true, menubar: true },
 };
 
 // Dark text on light accents, white on dark ones (WCAG relative luminance).
@@ -53,6 +53,9 @@ export function resetAppearance() {
   bus.emit('appearance', appearance());
 }
 
+// "Dinámico" wallpaper: amanecer · día · atardecer · noche from the local hour (3.7.0)
+export const wallPhase = (h = new Date().getHours()) => (h >= 6 && h < 10 ? 'dawn' : h >= 10 && h < 17 ? 'day' : h >= 17 && h < 21 ? 'dusk' : 'night');
+export function applyWallPhase() { const r = document.documentElement; const p = wallPhase(); if (r.dataset.wallPhase !== p) r.dataset.wallPhase = p; }
 export function applyTheme() {
   const p = prefs();
   const a = appearance();
@@ -62,6 +65,8 @@ export function applyTheme() {
   root.dataset.fx = FX[a.fx] ? a.fx : 'balanced';
   root.dataset.motion = a.motion;
   root.dataset.wall = a.wallpaper;
+  applyWallPhase();
+  root.dataset.mbar = a.show?.menubar === false ? '0' : '1';
   const s = root.style;
   const accent = p.accent || DEFAULT_SETTINGS.accent;
   s.setProperty('--accent', accent);

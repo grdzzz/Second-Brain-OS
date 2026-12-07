@@ -17,7 +17,36 @@ const nk = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '
 const gradeOf = (title) => { const g = store.meta('gradesCache', { subjects: [] }); const t = nk(title); const s = (g.subjects || []).find((x) => x.final != null && t.includes(nk(x.name))); return s ? ` · llevas un ${s.final.toLocaleString('es-ES', { maximumFractionDigits: 2 })} en ${esc(s.name)}` : ''; };
 const until = (t) => { const m = Math.round((t - Date.now()) / 60000); return m < 60 ? `en ${Math.max(0, m)} min` : m < 1440 ? `en ${Math.floor(m / 60)} h ${m % 60 ? (m % 60) + ' min' : ''}` : fmtDue(t); };
 
+// Apple-Watch-style rings from today's real activity (3.7.0)
+export const RING_GOALS = { focus: 50, study: 12, tasks: 3 };
+export function ringsToday() {
+  const t0 = startOfDay();
+  const focusMin = col('focus').filter((f) => f.at >= t0).reduce((a, f) => a + (f.minutes || 0), 0);
+  const study = (xp.state().activity || {})[dayKey()] || 0;
+  const tasks = col('tasks').filter((t) => t.status === 'done' && t.doneAt >= t0).length;
+  return [
+    { k: 'focus', label: 'Concentración', v: focusMin, goal: RING_GOALS.focus, unit: 'min', c1: 'var(--ring-1a)', c2: 'var(--ring-1b)' },
+    { k: 'study', label: 'Estudio', v: study, goal: RING_GOALS.study, unit: 'acciones', c1: 'var(--ring-2a)', c2: 'var(--ring-2b)' },
+    { k: 'tasks', label: 'Tareas', v: tasks, goal: RING_GOALS.tasks, unit: 'hechas', c1: 'var(--ring-3a)', c2: 'var(--ring-3b)' },
+  ];
+}
+export function ringsSvg(rings, size = 96) {
+  const sw = 10, gap = 2.5;
+  return `<svg class="rings" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true"><defs>${rings.map((r, i) => `<linearGradient id="rg${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:${r.c1}"/><stop offset="1" style="stop-color:${r.c2}"/></linearGradient>`).join('')}</defs>${rings.map((r, i) => {
+    const rad = size / 2 - sw / 2 - i * (sw + gap), C = 2 * Math.PI * rad, p = Math.min(r.v / r.goal, 1);
+    return `<circle class="rg-bg" cx="${size / 2}" cy="${size / 2}" r="${rad}" stroke-width="${sw}" style="stroke:${r.c1}"/><circle class="rg-v" cx="${size / 2}" cy="${size / 2}" r="${rad}" stroke-width="${sw}" stroke="url(#rg${i})" stroke-dasharray="${(p * C).toFixed(1)} ${C.toFixed(1)}" style="--len:${C.toFixed(1)}"/>`;
+  }).join('')}</svg>`;
+}
+
 export const OS_WIDGETS = [
+  {
+    id: 'rings', title: 'Anillos de hoy', deps: ['focus', 'tasks', 'xp:change'],
+    render() {
+      const R = ringsToday();
+      const all = R.every((r) => r.v >= r.goal);
+      return `<div class="wg-t"><span>Anillos de hoy</span><span>${all ? '¡Cerrados! 🎉' : ''}</span></div><div class="rings-wg">${ringsSvg(R)}<div class="rings-l">${R.map((r) => `<div class="rl rl-${r.k}"><span>${r.label}</span><b class="num">${r.v}<small>/${r.goal} ${r.unit}</small></b></div>`).join('')}</div></div>`;
+    },
+  },
   {
     id: 'next', title: 'Lo siguiente', deps: ['calendar:change', ...cal.KINDS],
     render() {
@@ -153,7 +182,7 @@ export const OS_WIDGETS = [
     },
   },
 ];
-export const DEFAULT_OS_WIDGETS = ['routine', 'next', 'exam', 'grades', 'today', 'due', 'urgent', 'notifs', 'projects', 'finance', 'quicknote', 'recent'];
+export const DEFAULT_OS_WIDGETS = ['rings', 'routine', 'next', 'exam', 'grades', 'today', 'due', 'urgent', 'notifs', 'projects', 'finance', 'quicknote', 'recent'];
 export const usableWidget = (w) => !w.module || registry.enabled(w.module);
 export const widgetKinds = () => [...new Set(OS_WIDGETS.flatMap((w) => w.deps).filter((d) => store.kinds.has(d)))];
 void dayKey;

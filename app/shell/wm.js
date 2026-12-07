@@ -22,8 +22,22 @@ const saveGeo = debounce(() => {
 }, 400);
 const rectOf = (el) => ({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight });
 
+// where the last click happened: new windows zoom out of it (3.7.0)
+let lastPt = null;
+const motionOff = () => document.documentElement.dataset.motion === 'off' || document.documentElement.dataset.fx === 'perf';
+// vector from the window centre to its dock icon, for the genie minimise / restore
+function toDock(w) {
+  const ic = document.querySelector(`.dock-it[data-app="${w.appId}"]`) || document.querySelector('[data-launch]');
+  if (!ic) return false;
+  const a = w.el.getBoundingClientRect(), b = ic.getBoundingClientRect();
+  w.el.style.setProperty('--gx', `${b.left + b.width / 2 - (a.left + a.width / 2)}px`);
+  w.el.style.setProperty('--gy', `${b.top + b.height / 2 - (a.top + a.height / 2)}px`);
+  w.el.style.setProperty('--gs', `${Math.max(0.04, b.width / a.width)}`);
+  return true;
+}
 export function initWM(container, makeCtx) {
   host = container; ctxFactory = makeCtx;
+  addEventListener('pointerdown', (e) => { lastPt = { x: e.clientX, y: e.clientY, t: Date.now() }; }, true);
   const mq = matchMedia('(max-width:1023px)');
   const setMode = () => { mode = mq.matches ? 'stack' : 'desktop'; document.documentElement.dataset.wm = mode; for (const w of wins.values()) applyMode(w); bus.emit('wm:change'); };
   mq.addEventListener('change', setMode); setMode();
@@ -64,7 +78,10 @@ export function focus(appId) {
   const w = wins.get(appId);
   if (!w) return;
   w.z = ++zTop; w.el.style.zIndex = w.z;
-  if (w.minimized) { w.minimized = false; notifyVis(w, true); }
+  if (w.minimized) {
+    w.minimized = false; notifyVis(w, true);
+    if (mode === 'desktop' && !motionOff()) { applyMode(w); if (toDock(w)) { w.el.classList.add('restoring'); setTimeout(() => { w.el.classList.remove('restoring'); w.el.classList.add('calm'); }, 420); } }
+  }
   for (const o of wins.values()) { o.el.classList.toggle('active', o === w); applyMode(o); }
   bus.emit('wm:change'); bus.emit('app:seen', appId); saveGeo();
 }
@@ -97,6 +114,13 @@ export async function open(appId, params = null) {
   const r = saved ? { ...saved } : defaultRect(appId);
   place(el, r);
   if (saved?.max) w.max = true;
+  if (lastPt && Date.now() - lastPt.t < 900 && mode === 'desktop' && !motionOff()) {
+    const hb = host.getBoundingClientRect();
+    el.style.transformOrigin = `${lastPt.x - hb.left - r.x}px ${lastPt.y - hb.top - r.y}px`;
+    el.classList.add('zoomin');
+    setTimeout(() => { el.classList.remove('zoomin'); el.classList.add('calm'); el.style.transformOrigin = ''; }, 520);
+  }
+  bus.emit('wm:launch', appId);
   wire(w);
   focus(appId);
   clampIntoView(w);
@@ -142,8 +166,9 @@ export function closeAll() { for (const id of [...wins.keys()]) close(id, true);
 export function minimize(appId) {
   const w = wins.get(appId);
   if (!w || w.minimized) return;
-  w.el.classList.add('minimizing');
-  setTimeout(() => { w.el.classList.remove('minimizing'); w.minimized = true; applyMode(w); notifyVis(w, false); const f = focusedId(); if (f) focus(f); bus.emit('wm:change'); }, document.documentElement.dataset.motion === 'off' ? 0 : 180);
+  const genie = mode === 'desktop' && !motionOff() && toDock(w);
+  w.el.classList.add(genie ? 'genie' : 'minimizing');
+  setTimeout(() => { w.el.classList.remove('genie'); w.el.classList.remove('minimizing'); w.minimized = true; applyMode(w); notifyVis(w, false); const f = focusedId(); if (f) focus(f); bus.emit('wm:change'); }, document.documentElement.dataset.motion === 'off' ? 0 : genie ? 380 : 180);
 }
 export function toggle(appId) {
   const w = wins.get(appId);

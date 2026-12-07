@@ -114,7 +114,7 @@ export async function formDialog(title, fields, { ok = 'Guardar', wide = false, 
 }
 
 // ---------- popover menu ----------
-export function popMenu(anchor, items) {
+export function popMenu(anchor, items, { align = 'right' } = {}) {
   document.querySelectorAll('.menu').forEach((m) => m.remove());
   const m = document.createElement('div');
   m.className = 'menu'; m.setAttribute('role', 'menu');
@@ -122,7 +122,7 @@ export function popMenu(anchor, items) {
   document.body.append(m);
   const r = anchor.getBoundingClientRect();
   const mw = m.offsetWidth, mh = m.offsetHeight;
-  m.style.left = Math.max(8, Math.min(innerWidth - mw - 8, r.right - mw)) + 'px';
+  m.style.left = Math.max(8, Math.min(innerWidth - mw - 8, align === 'left' ? r.left : r.right - mw)) + 'px';
   m.style.top = (r.bottom + mh + 8 > innerHeight ? Math.max(8, r.top - mh - 4) : r.bottom + 4) + 'px';
   const close = () => { m.remove(); removeEventListener('mousedown', out, true); removeEventListener('keydown', esck, true); };
   const out = (e) => { if (!m.contains(e.target)) close(); };

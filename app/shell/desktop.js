@@ -137,7 +137,7 @@ function renderChats() {
 
 // widgets: each rendered and refreshed independently
 // icon + tint per widget (shown in the widget's title row, iOS-style)
-const WG_LOOK = { next: ['clock', '#5ac8fa'], exam: ['graduation', '#f05d6c'], grades: ['chart', '#34c77b'], routine: ['sun', '#f59e0b'], today: ['calendar', '#fb7a45'], urgent: ['alert', '#f05d6c'], due: ['upload', '#e8b04b'], projects: ['briefcase', '#a78bfa'], notifs: ['bell', '#f472b6'], finance: ['wallet', '#34d399'], quicknote: ['note', '#facc15'], recent: ['history', '#8ea2ff'], focus: ['timer', '#f05d6c'] };
+const WG_LOOK = { rings: ['target', '#ff2d6f'], next: ['clock', '#5ac8fa'], exam: ['graduation', '#f05d6c'], grades: ['chart', '#34c77b'], routine: ['sun', '#f59e0b'], today: ['calendar', '#fb7a45'], urgent: ['alert', '#f05d6c'], due: ['upload', '#e8b04b'], projects: ['briefcase', '#a78bfa'], notifs: ['bell', '#f472b6'], finance: ['wallet', '#34d399'], quicknote: ['note', '#facc15'], recent: ['history', '#8ea2ff'], focus: ['timer', '#f05d6c'] };
 function decorateWidget(id, el) {
   const t = el.querySelector('.wg-t > span:first-child');
   const [ic, c] = WG_LOOK[id] || ['grid', '#8ea2ff'];
@@ -182,7 +182,7 @@ function renderWidgets() {
     return;
   }
   const fresh = OS_WIDGETS.map((w) => w.id).filter((id) => !(s.order || []).includes(id) && DEFAULT_OS_WIDGETS.includes(id));
-  const order = [...new Set([...fresh.filter((id) => id === 'routine'), ...(s.order || []), ...fresh])]; // Rutina goes first
+  const order = [...new Set([...fresh.filter((id) => id === 'rings' || id === 'routine'), ...(s.order || []), ...fresh])]; // new Anillos / Rutina go first
   const list = order.map((id) => OS_WIDGETS.find((w) => w.id === id)).filter((w) => w && usableWidget(w) && (editWidgets || !s.hidden[w.id]));
   box.querySelector('.wg-head').innerHTML = `<span>Widgets</span>${editWidgets ? `<button class="icon-btn" data-wgact="add" title="Añadir widget">${icon('plus', 15)}</button>` : ''}<button class="icon-btn" data-wgact="edit" title="${editWidgets ? 'Listo' : 'Personalizar widgets'}">${icon(editWidgets ? 'check' : 'sliders', 15)}</button><button class="icon-btn" data-wgact="collapse" title="Plegar panel" aria-expanded="true">${icon(a.widgetsSide === 'left' ? 'left' : 'right', 15)}</button>`;
   box.querySelector('.wg-list').innerHTML = list.map((w) => `<section class="wg glass-card" data-wg="${w.id}" style="${s.hidden[w.id] ? 'opacity:.45' : ''}">${editWidgets ? `<div class="wg-edit" style="justify-content:flex-end;margin:-4px -4px 4px"><button class="icon-btn" data-wgmv="-1" title="Subir">${icon('up', 14)}</button><button class="icon-btn" data-wgmv="1" title="Bajar">${icon('down', 14)}</button><button class="icon-btn" data-wghide title="${s.hidden[w.id] ? 'Mostrar' : 'Ocultar'}">${icon(s.hidden[w.id] ? 'eye' : 'eyeoff', 14)}</button></div>` : ''}<div class="wg-c"><div class="skel"></div></div></section>`).join('') || '<div class="wg-sub" style="padding:6px">Sin widgets. Pulsa ⚙ para añadir.</div>';
@@ -386,6 +386,7 @@ export function startLive() {
   const reWeek = debounce(() => root?.isConnected && renderWeek(), 250);
   bus.on('store:change', ({ kind }) => { if (!root?.isConnected) return; queue(kind); if (['homework', 'tasks', 'cards', 'exams', 'notifs'].includes(kind)) reIcons(); if (cal.KINDS.includes(kind)) reWeek(); });
   bus.on('calendar:change', () => { queue('calendar:change'); reWeek(); });
+  bus.on('xp:change', () => queue('xp:change'));
   bus.on('app:seen', (id) => { if (markSeen(id)) reIcons(); }); // opening/focusing an app clears its badge
   bus.on('notifs', () => { queue('notifs:bus'); reIcons(); const b = root?.querySelector('#mob-bell'); if (b) b.textContent = notify.unread() || ''; });
   bus.on('modules:change', () => { if (!root?.isConnected) return; renderIcons(); renderChats(); renderQuick(); renderWidgets(); });

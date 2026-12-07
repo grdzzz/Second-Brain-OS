@@ -1,5 +1,28 @@
 # Changelog
 
+## 3.7.0 — Más Apple: barra de menús, isla dinámica y Mission Control
+- **Barra de menús** arriba, como en macOS: logo (Acerca de, Ajustes, Módulos, Mission Control,
+  Mostrar escritorio, Cerrar todas), el nombre de la app activa con su menú (minimizar, maximizar,
+  mitad izquierda/derecha, cerrar), **Ir** (tus apps), **Ventana** (ventanas abiertas) y **Ayuda**
+  (atajos de teclado). A la derecha: estado de Claude, buscar, Mission Control, Centro de control y
+  la fecha y hora (abre las notificaciones). Se puede ocultar en Ajustes → «Barra de menús e isla».
+- **Isla dinámica** en el centro de la barra: muestra a Claude pensando (con segundos y ondas), el
+  Pomodoro en marcha (anillo y cuenta atrás) o el próximo evento si empieza en menos de 15 minutos.
+  Al pulsarla abre Concentración o el Calendario.
+- **Brillo de Claude**: mientras Claude trabaja, los bordes de la pantalla se iluminan con un
+  degradado de colores (no aparece en el modo rendimiento ni con animaciones desactivadas).
+- **Mission Control** (F3, Ctrl/⌘+↑ o el botón de la barra): todas las ventanas en mosaico con su
+  nombre; pulsa una para ir a ella o Esc para salir.
+- **Animaciones de ventanas**: se abren creciendo desde donde pulsaste, se minimizan con efecto
+  «genio» hacia su icono del dock y vuelven igual; el icono del dock da un saltito al abrir la app.
+- **Anillos de hoy** (widget nuevo, el primero): minutos de concentración, acciones de estudio y
+  tareas hechas hoy, en tres anillos de colores. Solo datos reales.
+- **Fondo «Dinámico»** (nuevo y primero de la lista): cambia con la hora del día (amanecer, día,
+  atardecer y noche estrellada).
+- Pulido general: foco de teclado visible, selección de texto con el color de acento, botones que
+  se hunden al pulsar y ventanas inactivas con el título atenuado.
+- Arreglado: la animación de entrada de una ventana ya no se repite al acabar el zoom o al restaurarla.
+
 ## 3.6.0 — Iconos nuevos y botón «Todas las aplicaciones»
 - **Iconos rediseñados** para todas las apps: cada una tiene su propio dibujo a color por capas
   (ya no un símbolo de línea) sobre un fondo de dos tonos con brillo de cristal. Calendario muestra

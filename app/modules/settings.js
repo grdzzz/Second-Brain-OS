@@ -15,7 +15,7 @@ import { STUDY_DEFAULTS, defaultStudyLang, setDefaultStudyLang } from '../core/s
 
 let el, ctx, offPrefs = null;
 const offs2 = [];
-export const APP_VERSION = '3.6.0';
+export const APP_VERSION = '3.7.0';
 
 function section(title, body, sub = '', id = '') { return `<div class="card" style="margin-bottom:14px;scroll-margin-top:12px" ${id ? `id="sec-${id}"` : ''}><div class="card-head"><h3>${title}</h3>${sub ? `<span class="act small muted">${sub}</span>` : ''}</div>${body}</div>`; }
 
@@ -70,7 +70,7 @@ function personalization(p) {
     <label class="check-row"><input type="checkbox" data-apc="dockAutohide" ${a.dockAutohide ? 'checked' : ''}> Ocultar el dock automáticamente</label>
     <label class="check-row"><input type="checkbox" data-apc="widgetsCollapsed" ${a.widgetsCollapsed ? 'checked' : ''}> Panel de widgets plegado</label>
     <div class="lbl" style="margin-top:8px">Elementos visibles en el escritorio</div>
-    <div style="display:flex;gap:14px;flex-wrap:wrap">${[['clock', 'Reloj'], ['search', 'Barra universal'], ['chats', 'Chats con Claude'], ['week', 'Semana'], ['quick', 'Accesos rápidos'], ['icons', 'Iconos']].map(([k, l]) => `<label class="check-row"><input type="checkbox" data-show="${k}" ${a.show[k] ? 'checked' : ''}> ${l}</label>`).join('')}</div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap">${[['clock', 'Reloj'], ['search', 'Barra universal'], ['chats', 'Chats con Claude'], ['week', 'Semana'], ['quick', 'Accesos rápidos'], ['icons', 'Iconos'], ['menubar', 'Barra de menús e isla']].map(([k, l]) => `<label class="check-row"><input type="checkbox" data-show="${k}" ${a.show[k] ? 'checked' : ''}> ${l}</label>`).join('')}</div>
     <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" data-a="reset-look">${icon('restore', 14)}Restablecer apariencia</button><button class="btn btn-ghost" data-a="reset-desk">${icon('grid', 14)}Restablecer distribución del escritorio</button></div>
     <p class="small dim" style="margin-top:6px">Restablecer no borra ningún dato: solo colores, efectos, tamaños y posiciones.</p>`;
 }

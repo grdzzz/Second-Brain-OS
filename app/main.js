@@ -11,6 +11,7 @@ import { toast } from './core/ui.js';
 import * as wm from './shell/wm.js';
 import * as desktop from './shell/desktop.js';
 import * as dock from './shell/dock.js';
+import * as menubar from './shell/menubar.js';
 import * as notify from './core/notify.js';
 import * as gcal from './core/gcal.js';
 
@@ -86,10 +87,11 @@ function fromHash() {
 
 function shell() {
   const app = document.getElementById('app');
-  app.innerHTML = `<div id="desk-root" style="position:absolute;inset:0"></div><div id="wins"></div><div id="dock-root"></div>`;
+  app.innerHTML = `<div id="desk-root" style="position:absolute;inset:0"></div><div id="wins"></div><div id="dock-root"></div><div id="mbar-root"></div>`;
   desktop.render(app.querySelector('#desk-root'));
   wm.initWM(app.querySelector('#wins'), makeCtx);
   dock.mount(app.querySelector('#dock-root'));
+  menubar.mount(app.querySelector('#mbar-root'));
   if (store.backend.name === 'local') {
     let seen = false; try { seen = sessionStorage.getItem('sb-local') === '1'; sessionStorage.setItem('sb-local', '1'); } catch {}
     if (!seen) toast('Modo local: los datos se guardan solo en este navegador (el almacenamiento privado de Claude no está disponible en esta vista). Haz copias desde Ajustes.', 'info', 7000);
@@ -99,7 +101,9 @@ function shell() {
 function wire() {
   addEventListener('keydown', (e) => {
     const mod = e.ctrlKey || e.metaKey;
+    const typing = /INPUT|TEXTAREA|SELECT/.test(e.target?.tagName) || e.target?.isContentEditable;
     if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); }
+    else if (e.key === 'F3' || (mod && !e.altKey && !e.shiftKey && e.key === 'ArrowUp' && !typing)) { if (wm.getMode() === 'desktop') { e.preventDefault(); import('./shell/mission.js').then((m) => m.toggleMission()); } }
     else if (mod && e.key === 'ArrowLeft' && e.altKey) { const f = wm.focusedId(); if (f) { e.preventDefault(); wm.snap(f, 'left'); } }
     else if (mod && e.key === 'ArrowRight' && e.altKey) { const f = wm.focusedId(); if (f) { e.preventDefault(); wm.snap(f, 'right'); } }
     else if (mod && e.key === 'ArrowUp' && e.altKey) { const f = wm.focusedId(); if (f) { e.preventDefault(); wm.toggleMax(f); } }

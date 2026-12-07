@@ -21,11 +21,13 @@ const pinned = () => (meta().pinned || DEFAULT_PINNED).filter((id) => registry.g
 export function togglePin(id) { const p = meta().pinned || DEFAULT_PINNED; store.setMeta('dock', { pinned: p.includes(id) ? p.filter((x) => x !== id) : [...p, id] }); render(); }
 
 let root, tipEl;
+const bounce = new Map(); // appId -> launch time: the icon hops while its window opens (3.7.0)
+const hop = (id) => { const t = bounce.get(id); if (!t) return ''; const ms = Date.now() - t; if (ms > 1000) { bounce.delete(id); return ''; } return ` bounce" style="--hop:-${ms}ms`; };
 const item = (id) => {
   const m = registry.get(id);
   const w = wm.list().find((x) => x.appId === id);
   const active = wm.focusedId() === id;
-  return `<button class="dock-it ${w ? 'open' : ''} ${active ? 'active' : ''} ${w?.minimized ? 'min' : ''}" data-app="${id}" draggable="true" aria-label="${esc(m.name)}" data-tip="${esc(m.name)}${w?.minimized ? ' (minimizada)' : ''}">${appTile(id, { color: appColor(id), fallback: icon(m.icon, 20) })}</button>`;
+  return `<button class="dock-it ${w ? 'open' : ''} ${active ? 'active' : ''} ${w?.minimized ? 'min' : ''}${hop(id)}" data-app="${id}" draggable="true" aria-label="${esc(m.name)}" data-tip="${esc(m.name)}${w?.minimized ? ' (minimizada)' : ''}">${appTile(id, { color: appColor(id), fallback: icon(m.icon, 20) })}</button>`;
 };
 export function render() {
   if (!root) return;
@@ -94,6 +96,12 @@ export function mount(container) {
   root.innerHTML = `<div class="dock-hot"></div><div class="dock-wrap"><nav class="dock glass" aria-label="Dock"></nav></div><div class="tray glass" role="toolbar" aria-label="Sistema"></div><button class="usage glass" data-usage aria-label="Uso de Claude"></button>`;
   render(); renderUsage();
   const dock = root.querySelector('.dock');
+  bus.on('wm:launch', (id) => {
+    if (document.documentElement.dataset.fx === 'perf') return;
+    bounce.set(id, Date.now());
+    const b = dock.querySelector(`.dock-it[data-app="${id}"]`);
+    if (b) { b.classList.remove('bounce'); void b.offsetWidth; b.classList.add('bounce'); b.style.setProperty('--hop', '0ms'); }
+  });
   on(root, 'click', '[data-usage]', () => { hideTip(); import('./panels.js').then((p) => p.toggleUsage()); });
   on(root, 'click', '[data-launch]', () => import('./panels.js').then((p) => p.toggleLauncher()));
   on(dock, 'click', '[data-app]', (e, b) => { hideTip(); wm.toggle(b.dataset.app); });

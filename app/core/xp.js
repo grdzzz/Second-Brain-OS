@@ -47,6 +47,7 @@ export function event(name, amount = 1, extra = {}) {
     if (level(patch.total) > before) bus.emit('toast', { kind: 'ok', text: `Nivel ${level(patch.total)}` });
   }
   store.setMeta('xp', patch);
+  bus.emit('xp:change');
 }
 
 // Consecutive active days ending today or yesterday (shown only if enabled by the user).

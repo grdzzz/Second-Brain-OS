@@ -71,19 +71,19 @@ try {
   await page.waitForSelector('.win[data-app=chat] #ch-ta');
   ok('two windows open simultaneously', (await page.locator('.win').count()) === 2);
   ok('active window highlighted', (await page.locator('.win.active[data-app=chat]').count()) === 1);
-  await page.waitForTimeout(350); // let the open animation finish before measuring
+  await page.waitForTimeout(650); // let the open (zoom) animation finish before measuring
   const before = await page.locator('.win[data-app=chat]').boundingBox();
   await page.mouse.move(before.x + 200, before.y + 20); await page.mouse.down(); await page.mouse.move(before.x + 320, before.y + 90, { steps: 6 }); await page.mouse.up();
   const after = await page.locator('.win[data-app=chat]').boundingBox();
   ok('drag moves window', Math.abs(after.x - before.x - 120) < 4 && Math.abs(after.y - before.y - 70) < 4, `${Math.round(after.x - before.x)},${Math.round(after.y - before.y)}`);
   await page.click('.win[data-app=chat] [data-w=min]');
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(500);
   ok('minimize hides window and keeps it in dock', (await page.locator('.win[data-app=chat].hidden-app').count()) === 1 && (await page.locator('.dock [data-app=chat].open').count()) === 1);
   await page.click('.dock [data-app=chat]');
-  await page.waitForTimeout(150);
+  await page.waitForTimeout(500);
   ok('dock restores minimized window', (await page.locator('.win[data-app=chat]:not(.hidden-app)').count()) === 1);
   await ev(() => window.__sbos.wm.split('chat', 'calendar'));
-  await page.waitForTimeout(250);
+  await page.waitForTimeout(500);
   const L = await page.locator('.win[data-app=chat]').boundingBox(), R = await page.locator('.win[data-app=calendar]').boundingBox();
   ok('split view side by side', Math.abs(L.width - R.width) < 3 && R.x >= L.x + L.width - 3, `${Math.round(L.x)}/${Math.round(L.width)} | ${Math.round(R.x)}/${Math.round(R.width)}`);
   await shot('os-split');
@@ -564,6 +564,18 @@ try {
   await page.waitForSelector('.launch .d-ico');
   ok('launcher lists apps', (await page.locator('.launch .d-ico').count()) >= 15);
   await page.keyboard.press('Escape');
+
+  // ---- 11b. menu bar, rings widget, Mission Control
+  ok('menu bar visible', await page.locator('.mbar').isVisible());
+  ok('menu bar shows focused app', (await page.locator('.mb-app').innerText()).trim().length > 0);
+  ok('rings widget renders', (await page.locator('svg.rings').count()) >= 1);
+  await page.click('.mbar [data-mb=go]').catch(() => {});
+  ok('Ir menu opens', (await page.locator('.menu[role=menu] .menu-item').count()) >= 5);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('F3'); await page.waitForTimeout(500);
+  ok('Mission Control opens', await ev(() => document.documentElement.classList.contains('mission') && document.querySelectorAll('.mc-label').length >= 1));
+  await page.keyboard.press('Escape'); await page.waitForTimeout(500);
+  ok('Mission Control closes', await ev(() => !document.documentElement.classList.contains('mission') && !document.querySelector('.win.mc')));
   await shot('os-final');
 } catch (e) { results.push('FAIL exception — ' + e.message.split('\n')[0]); await shot('os-failure'); }
 

@@ -345,3 +345,119 @@ html[data-sb-theme=light] .folder-tile i b.e{background:rgba(255,255,255,.5)}
 .ln-it.on .ln-grid i{animation:none}
 .ln-it.on .ln-grid i:nth-child(2),.ln-it.on .ln-grid i:nth-child(4),.ln-it.on .ln-grid i:nth-child(6),.ln-it.on .ln-grid i:nth-child(8){transform:scale(.25);opacity:.35}
 html[data-fx=perf] .ln-grid i{animation:none}
+
+/* ================= 3.7.0 · macOS touches ================= */
+/* menu bar (desktop mode only; no blur: a translucent gradient keeps data-fx=perf cheap) */
+html[data-wm=desktop]:not([data-mbar="0"]){--bar-h:30px}
+html[data-wm=desktop] #wins,html[data-wm=desktop] .desk{top:var(--bar-h)}
+html[data-wm=desktop] .toasts{top:calc(var(--bar-h) + 12px)}
+.mbar{display:none}
+html[data-wm=desktop]:not([data-mbar="0"]) .mbar{position:fixed;left:0;right:0;top:0;height:var(--bar-h);z-index:60;display:flex;align-items:center;justify-content:space-between;padding:0 8px;background:var(--mbar-bg);color:var(--mbar-fg);box-shadow:inset 0 -.5px 0 rgba(255,255,255,.08);font-size:13px;user-select:none}
+.mb-l,.mb-r{display:flex;align-items:center;gap:1px;min-width:0}
+.mb-b{height:24px;display:inline-flex;align-items:center;gap:6px;padding:0 10px;border:0;border-radius:7px;background:none;color:inherit;font:inherit;font-weight:500;letter-spacing:-.005em;cursor:default;white-space:nowrap}
+.mb-b:hover,.mb-b:focus-visible{background:var(--mbar-hover);outline:none}
+.mb-b b{font-weight:700}
+.mb-logo{padding:0 8px}.mb-logo img{width:19px;height:19px;object-fit:contain;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))}
+.mb-ico{width:17px;height:17px;border-radius:5px;display:grid;place-items:center;flex:none;box-shadow:inset 0 .5px 0 rgba(255,255,255,.4)}
+.mb-ico .ag{width:86%;height:86%;filter:none}
+.mb-ic{padding:0 8px;position:relative}
+.mb-ic .dot{position:absolute;right:4px;top:4px;width:6px;height:6px;border-radius:50%;background:var(--text3);box-shadow:0 0 0 1.5px rgba(8,10,20,.6)}
+.mb-ic .dot.ok{background:var(--ok)}.mb-ic .dot.off{background:var(--danger)}
+.mb-ic .dot.busy{background:var(--ai-2);animation:mbPulse 1s ease-in-out infinite}
+@keyframes mbPulse{50%{transform:scale(1.5);opacity:.6}}
+.mb-clock{font-variant-numeric:tabular-nums;font-weight:600;padding:0 10px}
+@media (max-width:1180px){.mb-hide-sm{display:none}}
+/* isla dinámica: black pill hanging from the bar, springs open for live activities */
+.island{position:absolute;left:50%;top:3px;height:30px;min-width:120px;max-width:min(520px,44vw);border-radius:999px;background:var(--island-bg);color:var(--island-fg);display:flex;align-items:center;padding:0 12px 0 9px;font-size:12.5px;box-shadow:0 8px 24px -6px rgba(0,0,0,.6),inset 0 0 0 .5px rgba(255,255,255,.08);transform:translateX(-50%) scale(.4,.5);opacity:0;pointer-events:none;transition:transform .5s var(--spring2),opacity .25s var(--ease)}
+.island.on{transform:translateX(-50%);opacity:1;pointer-events:auto}
+.island[data-isl]{cursor:pointer}
+.island:hover{transform:translateX(-50%) scale(1.04)}
+.isl-in{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;animation:islIn .45s var(--ease) both}
+@keyframes islIn{from{opacity:0;filter:blur(3px)}}
+.isl-l{display:flex;align-items:center;gap:7px;min-width:0;white-space:nowrap;overflow:hidden}
+.isl-l b{font-weight:650;overflow:hidden;text-overflow:ellipsis}
+.isl-dim{color:rgba(255,255,255,.6)}
+.isl-r{font-weight:650;font-variant-numeric:tabular-nums;color:#ffd0a8;white-space:nowrap}
+.island.rest .isl-r{color:#9ff0c4}.island.ev .isl-r{color:#9fd2ff}
+.isl-dot{width:9px;height:9px;border-radius:50%;flex:none;box-shadow:0 0 8px currentColor}
+.isl-ring{width:18px;height:18px;flex:none;transform:rotate(-90deg)}
+.isl-ring circle{fill:none;stroke:rgba(255,255,255,.18);stroke-width:2.6}
+.isl-ring .v{stroke:#ff8a4c;stroke-linecap:round;transition:stroke-dasharray .9s linear}
+.island.rest .isl-ring .v{stroke:#3ddc84}
+.isl-spark{display:grid;place-items:center;color:var(--ai-1)}
+.isl-spark .ic{animation:sparkSpin 2.4s linear infinite}
+@keyframes sparkSpin{50%{stroke:var(--ai-3);transform:rotate(180deg) scale(1.15)}to{transform:rotate(360deg)}}
+.isl-wave{display:flex;align-items:center;gap:2.5px;height:16px}
+.isl-wave i{width:3px;height:100%;border-radius:2px;background:linear-gradient(var(--ai-1),var(--ai-3));animation:wave 1s ease-in-out infinite;transform-origin:50% 50%}
+.isl-wave i:nth-child(2){animation-delay:-.8s}.isl-wave i:nth-child(3){animation-delay:-.6s}.isl-wave i:nth-child(4){animation-delay:-.4s}.isl-wave i:nth-child(5){animation-delay:-.2s}
+@keyframes wave{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
+@property --ga{syntax:'<angle>';inherits:false;initial-value:0deg}
+.island.ai::before{content:"";position:absolute;inset:-1.5px;border-radius:inherit;padding:1.5px;background:conic-gradient(from var(--ga),var(--ai-1),var(--ai-2),var(--ai-3),var(--ai-4),var(--ai-1));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:gaSpin 2.6s linear infinite;pointer-events:none}
+@keyframes gaSpin{to{--ga:360deg}}
+/* Claude working: soft moving colour along the screen edges (transforms only) */
+.ai-glow{position:fixed;inset:0;pointer-events:none;z-index:95;opacity:0;transition:opacity .7s var(--ease)}
+html.ai-busy .ai-glow{opacity:1}
+.ai-glow i{position:absolute;overflow:hidden}
+.ai-glow .t{left:0;right:0;top:0;height:5px}.ai-glow .b{left:0;right:0;bottom:0;height:5px}
+.ai-glow .l{top:0;bottom:0;left:0;width:5px}.ai-glow .r{top:0;bottom:0;right:0;width:5px}
+.ai-glow i::before{content:"";position:absolute;filter:blur(5px);background-repeat:repeat}
+.ai-glow .t::before,.ai-glow .b::before{left:0;top:-4px;bottom:-4px;width:200%;background-image:linear-gradient(90deg,var(--ai-1),var(--ai-2),var(--ai-3),var(--ai-4),var(--ai-1));background-size:50% 100%;animation:glowX 4s linear infinite}
+.ai-glow .b::before{animation-direction:reverse}
+.ai-glow .l::before,.ai-glow .r::before{top:0;left:-4px;right:-4px;height:200%;background-image:linear-gradient(180deg,var(--ai-1),var(--ai-2),var(--ai-3),var(--ai-4),var(--ai-1));background-size:100% 50%;animation:glowY 4s linear infinite}
+.ai-glow .l::before{animation-direction:reverse}
+@keyframes glowX{to{transform:translateX(-50%)}}
+@keyframes glowY{to{transform:translateY(-50%)}}
+html[data-fx=perf] .ai-glow,html[data-motion=off] .ai-glow{display:none}
+/* Mission Control */
+.mc-scrim{position:absolute;inset:calc(-1 * var(--bar-h)) 0 0;background:var(--mc-scrim);pointer-events:auto;animation:fin .3s var(--ease) both;z-index:0}
+.mc-scrim.out{animation:fout .3s var(--ease) forwards}
+@keyframes fout{to{opacity:0}}
+html .win.mc{transform:var(--mct)!important;transition:transform .48s var(--spring2),box-shadow .2s var(--ease);cursor:pointer}
+html.mission .win.mc *{pointer-events:none}
+html.mission .win.mc:hover{box-shadow:0 0 0 6px var(--accent),0 30px 70px rgba(0,0,0,.55)}
+.mc-label{position:absolute;transform:translateX(-50%);z-index:9999;padding:4px 12px;border-radius:999px;background:rgba(10,12,22,.72);color:#fff;font-size:12.5px;font-weight:600;white-space:nowrap;pointer-events:none;animation:fin .35s .18s var(--ease) both;box-shadow:0 6px 16px rgba(0,0,0,.35)}
+.mc-label.on{background:var(--accent);color:var(--accent-fg)}
+/* window motion: zoom out of the click, genie into the dock icon and back */
+/* .calm: a one-shot animation already ran; removing its class must not replay winIn3 */
+.win.calm{animation:none}
+.win.zoomin{animation:winZoom .5s var(--spring2)}
+@keyframes winZoom{from{opacity:0;transform:scale(.12)}40%{opacity:1}}
+.win.genie{animation:winGenie .38s cubic-bezier(.5,0,.75,.2) forwards;pointer-events:none}
+@keyframes winGenie{to{opacity:0;transform:translate(var(--gx),var(--gy)) scale(var(--gs),calc(var(--gs) * .7))}}
+.win.restoring{animation:winUngenie .42s cubic-bezier(.2,.8,.25,1)}
+@keyframes winUngenie{from{opacity:0;transform:translate(var(--gx),var(--gy)) scale(var(--gs),calc(var(--gs) * .7))}}
+/* dock: the icon hops while its app launches */
+.dock-it.bounce .app-tile{animation:dockHop 1s var(--ease) var(--hop,0ms) both}
+@keyframes dockHop{0%,100%{transform:none}18%{transform:translateY(-20px)}36%{transform:none}52%{transform:translateY(-10px)}68%{transform:none}}
+@media (prefers-reduced-motion:reduce){.island,.win.zoomin,.win.genie,.win.restoring,.dock-it.bounce .app-tile{animation:none!important;transition:none}}
+/* Acerca de / atajos */
+.about{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;padding:4px 0 2px}
+.about img{width:104px;height:104px;object-fit:contain;filter:drop-shadow(0 12px 22px rgba(0,0,0,.45));margin-bottom:6px}
+.about h2{font-size:22px;letter-spacing:-.02em;margin:0}
+.about dl{display:grid;grid-template-columns:auto auto;gap:6px 14px;margin:16px 0 12px;font-size:13px;text-align:left}
+.about dt{color:var(--text3);text-align:right;font-weight:600}.about dd{margin:0}
+.about-app{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px}
+.kb{display:flex;flex-direction:column;gap:2px}
+.kb-row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:7px 2px;border-bottom:1px solid var(--stroke)}
+.kb-row:last-child{border-bottom:0}
+kbd{display:inline-block;min-width:22px;padding:2px 7px;margin-left:4px;border-radius:6px;background:var(--fill-2);box-shadow:inset 0 -1px 0 var(--stroke),0 1px 0 rgba(0,0,0,.25);font:600 12px/1.4 inherit;text-align:center}
+/* Anillos de hoy */
+.rings-wg{display:flex;align-items:center;gap:16px}
+.rings{flex:none;transform:rotate(-90deg);filter:drop-shadow(0 4px 10px rgba(0,0,0,.35))}
+.rings circle{fill:none;stroke-linecap:round}
+.rings .rg-bg{opacity:.2}
+.rings .rg-v{animation:ringIn 1.2s var(--ease) both}
+@keyframes ringIn{from{stroke-dasharray:0 var(--len)}}
+.rings-l{display:flex;flex-direction:column;gap:5px;min-width:0}
+.rl span{display:block;font-size:11.5px;font-weight:650;letter-spacing:-.005em}
+.rl b{font-size:17px;font-weight:750;letter-spacing:-.02em;line-height:1.15}
+.rl small{font-size:11px;color:var(--text3);font-weight:550;margin-left:3px;letter-spacing:0}
+.rl-focus span{color:var(--ring-1a)}.rl-study span{color:var(--ring-2a)}.rl-tasks span{color:var(--ring-3a)}
+/* small macOS niceties: accent selection, focus ring, press feedback */
+::selection{background:color-mix(in srgb,var(--accent) 38%,transparent)}
+:where(button,a,[tabindex],summary):focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 55%,transparent);outline-offset:2px;border-radius:8px}
+:where(.icon-btn,.chip,.tray-b,.quick-btn,.chat-chip):active{transform:scale(.93);transition:transform .08s}
+.d-ico:active .app-tile,.d-ico:active .folder-tile{transform:scale(.92);filter:brightness(.88)}
+.d-ico:focus-visible>span{background:var(--accent);color:var(--accent-fg);border-radius:6px;padding:0 5px}
+.win:not(.active) .win-title{opacity:.55}
+.win:not(.active) .win-ico{filter:saturate(.4) opacity(.8)}

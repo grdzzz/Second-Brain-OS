@@ -25,7 +25,7 @@ html[data-sb-theme=light] body{background:#eef1f8;color:#141826}
 // apply saved appearance before first paint (per-device convenience; real prefs live in the store)
 try { var d = document.documentElement, t = localStorage.getItem('sb-theme'), a = localStorage.getItem('sb-accent');
   d.dataset.sbTheme = t === 'light' ? 'light' : 'dark';
-  d.dataset.fx = localStorage.getItem('sb-fx') || 'balanced'; d.dataset.wall = localStorage.getItem('sb-wall') || 'aurora';
+  d.dataset.fx = localStorage.getItem('sb-fx') || 'balanced'; d.dataset.wall = localStorage.getItem('sb-wall') || 'aurora'; var hh = new Date().getHours(); d.dataset.wallPhase = hh >= 6 && hh < 10 ? 'dawn' : hh >= 10 && hh < 17 ? 'day' : hh >= 17 && hh < 21 ? 'dusk' : 'night';
   if (a) d.style.setProperty('--accent', a);
 } catch (e) { document.documentElement.dataset.sbTheme = 'dark'; }
 </script>
