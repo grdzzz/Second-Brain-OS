@@ -5,6 +5,7 @@
 
 import { store } from './store.js';
 import { bus } from './util.js';
+import { record as recordUsage, limitHit } from './usage.js';
 
 let samplePromise = null;
 const state = { available: null, disabled: null, images: null, maxBytes: 262144, modelTiers: null };
@@ -85,6 +86,7 @@ export async function ask(input, opts = {}) {
     track(bytesOf(input), opts.json ? JSON.stringify(res).length : res.text.length, performance.now() - t0);
     return res;
   } catch (e) {
+    if (e?.code === 'rate_limited' && e?.reason === 'usage_limit') limitHit();
     if (PERMANENT.has(e?.code)) { state.disabled = e.code; bus.emit('ai:status', status()); }
     throw e;
   } finally { bus.emit('ai:busy', -1); }
@@ -93,6 +95,7 @@ export async function ask(input, opts = {}) {
 function track(inBytes, outChars, ms) {
   const s = store.meta('aiStats', { calls: 0, inBytes: 0, outChars: 0, ms: 0 });
   store.setMeta('aiStats', { calls: s.calls + 1, inBytes: s.inBytes + inBytes, outChars: s.outChars + outChars, ms: s.ms + ms, last: Date.now() });
+  recordUsage(inBytes, outChars); // 5 h / weekly meter (core/usage.js)
 }
 
 // Standard framing that keeps uploaded content as data, never as instructions.

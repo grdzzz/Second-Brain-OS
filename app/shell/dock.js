@@ -6,6 +6,7 @@ import { on, popMenu } from '../core/ui.js';
 import { esc, bus, fmtRel } from '../core/util.js';
 import { status as aiStatus } from '../core/ai.js';
 import { timer } from '../core/timer.js';
+import { usage, fmtTok, fmtIn, fmtAt } from '../core/usage.js';
 import * as gcal from '../core/gcal.js';
 import * as notify from '../core/notify.js';
 import { appearance } from '../core/prefs.js';
@@ -34,6 +35,26 @@ export function render() {
   root.querySelector('.dock').innerHTML = `<button class="dock-it" data-launch aria-label="Aplicaciones" data-tip="Aplicaciones"><div class="app-tile logo-tile"><img src="app/logo.webp" alt="" draggable="false"></div></button><span class="dock-sep"></span>${pin.map(item).join('')}${openOnly.length ? '<span class="dock-sep"></span>' + openOnly.map(item).join('') : ''}`;
   renderTray();
 }
+// Claude usage pill (bottom-left, always visible on desktop/tablet): this app's own use
+// in the 5 h session and the week — see core/usage.js for what is (and isn't) measurable.
+const usageRow = (lbl, w, when, limit) => {
+  const v = limit ? '<span></span><b class="us-lim">Límite</b>' : w.pct != null
+    ? `<span class="us-bar ${w.pct >= 90 ? 'danger' : w.pct >= 70 ? 'warn' : ''}"><i style="width:${w.pct}%"></i></span><b>${w.pct}%</b>`
+    : `<span></span><b>${w.live ? fmtTok(w.tok) + ' tok' : '—'}</b>`;
+  return `<span class="us-row"><span class="us-l">${lbl}</span>${v}<small>${when}</small></span>`;
+};
+export function renderUsage() {
+  const el = root?.querySelector('.usage');
+  if (!el) return;
+  const u = usage(), now = Date.now();
+  const sWhen = u.limit ? '↻ ' + fmtIn(u.limit.until - now) : u.sess.live ? '↻ ' + fmtIn(u.sess.reset - now) : 'sin usar';
+  const wWhen = u.week.reset ? '↻ ' + fmtAt(u.week.reset) : 'sin usar';
+  const html = usageRow('5 h', u.sess, sWhen, u.limit) + usageRow('Sem.', u.week, wWhen, null);
+  if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; }
+  el.classList.toggle('lim', !!u.limit);
+  el.dataset.tip = u.limit ? 'Has llegado a un límite de uso de Claude' : `Uso de Claude desde la app · sesión ${u.sess.live ? fmtTok(u.sess.tok) + ' tokens (estimado)' : 'sin empezar'}`;
+}
+
 export function renderTray() {
   const t = root?.querySelector('.tray');
   if (!t) return;
@@ -69,9 +90,10 @@ export function mount(container) {
   const m0 = meta();
   if (m0.pinned && !m0.routinePinned && !m0.pinned.includes('routine')) { const p = [...m0.pinned]; p.splice(Math.min(2, p.length), 0, 'routine'); store.setMeta('dock', { pinned: p, routinePinned: true }); }
   root = container;
-  root.innerHTML = `<div class="dock-hot"></div><div class="dock-wrap"><nav class="dock glass" aria-label="Dock"></nav></div><div class="tray glass" role="toolbar" aria-label="Sistema"></div>`;
-  render();
+  root.innerHTML = `<div class="dock-hot"></div><div class="dock-wrap"><nav class="dock glass" aria-label="Dock"></nav></div><div class="tray glass" role="toolbar" aria-label="Sistema"></div><button class="usage glass" data-usage aria-label="Uso de Claude"></button>`;
+  render(); renderUsage();
   const dock = root.querySelector('.dock');
+  on(root, 'click', '[data-usage]', () => { hideTip(); import('./panels.js').then((p) => p.toggleUsage()); });
   on(root, 'click', '[data-launch]', () => import('./panels.js').then((p) => p.toggleLauncher()));
   on(dock, 'click', '[data-app]', (e, b) => { hideTip(); wm.toggle(b.dataset.app); });
   on(dock, 'contextmenu', '[data-app]', (e, b) => {
@@ -117,6 +139,8 @@ export function mount(container) {
   bus.on('modules:change', render);
   bus.on('appearance', render);
   for (const ev of ['ai:status', 'gcal:status', 'notifs', 'clock', 'timer']) bus.on(ev, renderTray);
+  for (const ev of ['ai:usage', 'clock']) bus.on(ev, renderUsage);
+  bus.on('store:change', (c) => { if (c?.kind === 'meta' && c.id === 'aiUsage') renderUsage(); }); // other devices
   let ti = null;
   const runTimer = () => { clearInterval(ti); ti = null; if (timer.get().running) ti = setInterval(() => { timer.tick(); renderTray(); bus.emit('timer:tick'); }, 1000); };
   bus.on('timer', runTimer); runTimer();

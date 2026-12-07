@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.2.0 — Uso de Claude, siempre a la vista
+- Nuevo indicador abajo a la izquierda (como en Claude desktop) con dos filas: **5 h** (sesión
+  actual) y **Sem.** (semana), cada una con lo gastado y cuándo se restablece (↻). Al pulsarlo se
+  abre el panel «Uso de Claude» con el detalle (peticiones, tokens estimados, a qué hora empezó la
+  sesión y cuándo se restablece) y un enlace al uso oficial en claude.ai.
+- Claude no deja que las apps lean el porcentaje real de tu plan, así que se cuenta lo que gasta
+  esta app (≈ 4 caracteres = 1 token, lo enviado más lo recibido) en las mismas ventanas: una
+  sesión de 5 h que empieza con la primera petición y una semana de 7 días, o el día y la hora de
+  restablecimiento que pongas en «Ajustar el contador» (los ves en claude.ai → Ajustes → Uso).
+- Si pones un tope propio (por sesión o semanal), las filas muestran una barra con el %. Si Claude
+  devuelve de verdad «límite de uso alcanzado», el indicador se pone en rojo hasta que se restablece.
+- En pantallas de menos de 1024 px el indicador no cabe junto al dock: el uso sale en el Centro de
+  control («Uso de Claude», que abre el mismo panel).
+
 ## 3.1.1 — Logo nuevo
 - Nuevo logo: un cerebro de cristal con capas de notas dentro y un anillo de luz (`app/logo.webp`,
   favicon `app/favicon.png`, icono de iPhone `assets/iphone-icon.png`). Sale en la pantalla de carga

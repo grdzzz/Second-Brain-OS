@@ -199,6 +199,27 @@ html[data-sb-theme=light] .wk-day,html[data-sb-theme=light] .quick-btn{backgroun
 .tray-clock{flex-direction:column;align-items:flex-end;gap:0;line-height:1.15;font-variant-numeric:tabular-nums;color:var(--text)}
 .tray-clock b{font-size:13px}.tray-clock small{font-size:11px;color:var(--text3)}
 .tray .badge-n{top:1px;right:1px;min-width:16px;height:16px;line-height:16px;font-size:10px}
+.usage{position:absolute;left:12px;bottom:10px;z-index:41;height:calc(var(--dock-icon) + 14px);padding:0 14px;border-radius:22px;display:flex;flex-direction:column;justify-content:center;gap:3px;cursor:pointer;color:var(--text2);font:inherit;font-size:11.5px;font-variant-numeric:tabular-nums;text-align:left}
+.usage:hover{color:var(--text)}
+.usage{display:grid;grid-template-columns:auto auto auto auto;align-content:center;column-gap:7px;row-gap:3px}
+.us-row{display:contents;white-space:nowrap}
+.us-row .us-l{color:var(--text3);font-weight:600}
+.us-row b{color:var(--text);font-weight:600}
+.us-row small{color:var(--text3);font-size:11px}
+.us-bar{width:54px;height:5px;border-radius:var(--pill,99px);background:var(--fill-2,var(--panel2));overflow:hidden}
+.us-bar>i{display:block;height:100%;background:var(--accent);border-radius:inherit}
+.us-bar.warn>i{background:var(--warn)}.us-bar.danger>i{background:var(--danger)}
+.usage.lim .us-lim{color:var(--danger)}
+.usg{left:12px;bottom:calc(var(--dock-h) + 12px);width:min(380px,calc(100vw - 24px))}
+.us-head{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.us-card{padding:12px 14px;margin-bottom:8px;display:flex;flex-direction:column;gap:6px}
+.us-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.us-pct{display:flex;align-items:center;gap:10px}.us-pct .bar{flex:1}.us-pct b{font-variant-numeric:tabular-nums;min-width:44px;text-align:right}
+.us-big{font-size:22px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;line-height:1.1}.us-big small{font-size:12px;font-weight:500;color:var(--text3)}
+.us-set{margin-top:4px;font-size:13px}.us-set summary{cursor:pointer;color:var(--text2);padding:4px 2px}
+.us-f{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 10px;margin:8px 2px;color:var(--text2)}.us-f>span:first-child{flex:1 1 150px;min-width:0}.us-f .input{width:110px;height:32px}.us-f .us-h{width:84px}.us-f [data-us=resetDow]{width:170px}
+.banner.danger{border-color:color-mix(in srgb,var(--danger) 55%,var(--border));color:var(--text)}
+.cc-usage{width:100%;border:0;background:none;padding:0;font:inherit;cursor:pointer;text-align:left}.cc-usage:hover b{text-decoration:underline}
 .sync-spin{animation:spin 1s linear infinite}
 
 /* ---------- popovers: launcher, control center, notifications (GlassPopover) ---------- */
@@ -343,6 +364,7 @@ html[data-fx=perf] .modal,html[data-fx=perf] .menu,html[data-fx=perf] .toast,htm
   .win{animation:none}
   .win .rz{display:none}
   .tray .tray-hide-sm{display:none}
+  .usage{display:none}
 }
 @media (max-width:640px){
   :root{--dock-icon:42px}

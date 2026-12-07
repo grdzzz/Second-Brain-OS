@@ -108,3 +108,29 @@ test('parseWhen: Spanish dates and times', () => {
   assert.equal(d(r.start), '11/29 17:00');
   assert.equal(parseWhen('abre el calendario', now), null);
 });
+
+import { addCall, view, weekAnchor, SESSION_MS, WEEK_MS, estTokens } from '../app/core/usage.js';
+test('usage meter: 5 h session, weekly window, limit hit', () => {
+  const t0 = new Date(2026, 11, 7, 10, 0).getTime(); // Monday 10:00
+  let u = addCall({}, 100, t0);
+  u = addCall(u, 50, t0 + 3600e3);
+  let v = view(u, t0 + 2 * 3600e3);
+  assert.equal(v.sess.tok, 150); assert.equal(v.sess.calls, 2); assert.equal(v.sess.reset, t0 + SESSION_MS);
+  assert.equal(v.week.reset, t0 + WEEK_MS);
+  // after 5 h a new session starts with the next call; the week keeps adding
+  u = addCall(u, 30, t0 + 6 * 3600e3);
+  v = view(u, t0 + 6 * 3600e3);
+  assert.equal(v.sess.tok, 30); assert.equal(v.sess.start, t0 + 6 * 3600e3); assert.equal(v.week.tok, 180);
+  assert.equal(view(u, t0 + 12 * 3600e3).sess.live, false);
+  // fixed weekly reset (Thursday 09:00) and personal caps → percentages
+  u = { ...u, resetDow: 4, resetHour: 9, sessCap: 60, weekCap: 1000 };
+  const a = weekAnchor(u, t0);
+  assert.equal(new Date(a).getDay(), 4); assert.ok(a <= t0 && t0 - a < WEEK_MS);
+  v = view(u, t0 + 6 * 3600e3);
+  assert.equal(v.sess.pct, 50); assert.equal(v.week.pct, 18); assert.equal(new Date(v.week.reset).getDay(), 4);
+  // limit hit inside the session lasts until the session resets
+  v = view({ ...u, limitAt: t0 + 7 * 3600e3 }, t0 + 8 * 3600e3);
+  assert.equal(v.limit.until, t0 + 6 * 3600e3 + SESSION_MS);
+  assert.equal(view({ ...u, limitAt: t0 + 7 * 3600e3 }, t0 + 12 * 3600e3).limit, null);
+  assert.equal(estTokens(400, 400), 200);
+});

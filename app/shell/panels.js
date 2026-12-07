@@ -9,6 +9,7 @@ import { status as aiStatus, errorText } from '../core/ai.js';
 import * as gcal from '../core/gcal.js';
 import * as notify from '../core/notify.js';
 import { timer } from '../core/timer.js';
+import { usage, setUsagePrefs, fmtTok, fmtIn, fmtAt } from '../core/usage.js';
 import { appColor, tileCls } from './apps.js';
 import { togglePin } from './dock.js';
 import * as omni from './omnibox.js';
@@ -64,7 +65,7 @@ export function toggleLauncher() {
 // ---------- control center ----------
 export function toggleControl() {
   const html = () => {
-    const p = prefs(), a = appearance(), ai = aiStatus(), g = gcal.status(), np = notify.prefs(), tm = timer.get();
+    const p = prefs(), a = appearance(), ai = aiStatus(), g = gcal.status(), np = notify.prefs(), tm = timer.get(), us = usage();
     const focusOn = tm.running && document.documentElement.dataset.focus === '1';
     return `<h3>Centro de control</h3><div class="cc-grid">
       <button class="cc-tile glass-card ${p.theme !== 'light' ? 'on' : ''}" data-cc="theme">${icon(p.theme === 'light' ? 'sun' : 'moon')}<b>${p.theme === 'light' ? 'Modo claro' : 'Modo oscuro'}</b><span class="muted small">Toca para cambiar</span></button>
@@ -80,6 +81,7 @@ export function toggleControl() {
       <div class="cc-wide glass-card" style="padding:12px;display:flex;flex-direction:column;gap:8px">
         <div class="cc-stat"><span class="dot ${ai.available === null ? '' : ai.ready ? 'ok' : 'off'}"></span><b style="color:var(--text)">Claude</b><span style="margin-left:auto">${ai.available === null ? 'comprobando…' : ai.ready ? 'disponible' : esc(ai.disabled ? errorText({ code: ai.disabled }) : 'no disponible en esta vista')}</span></div>
         <div class="cc-stat"><span class="dot ${g.state === 'ok' ? 'ok' : g.state === 'error' || g.state === 'unavailable' ? 'off' : ''}"></span><b style="color:var(--text)">Google Calendar</b><span style="margin-left:auto;text-align:right">${esc(g.label)}${g.lastSync ? ' · ' + fmtRel(g.lastSync) : ''}</span></div>
+        <button class="cc-stat cc-usage" data-cc="usage"><span class="dot ${us.limit ? 'off' : us.sess.live ? 'ok' : ''}"></span><b style="color:var(--text)">Uso de Claude</b><span style="margin-left:auto">${us.limit ? 'límite alcanzado' : us.sess.live ? (us.sess.pct != null ? us.sess.pct + ' %' : fmtTok(us.sess.tok) + ' tokens') + ' · ↻ ' + fmtIn(us.sess.reset - Date.now()) : 'sin usar en esta sesión'}</span>${icon('right', 13)}</button>
         <div class="cc-stat"><span class="dot ${store.backend.name === 'cloud' ? 'ok' : ''}"></span><b style="color:var(--text)">Datos</b><span style="margin-left:auto">${store.backend.name === 'cloud' ? 'guardado privado en Claude' : 'solo en este navegador'}</span></div>
       </div>
       <button class="cc-tile glass-card cc-wide" data-cc="settings" style="min-height:0;flex-direction:row;align-items:center">${icon('settings')}<b>Ajustes generales</b></button>
@@ -98,6 +100,7 @@ export function toggleControl() {
         else if (registry.enabled('focus')) { timer.start({ mode: 'pomodoro', phase: 'work' }); toast('Modo concentración: avisos silenciados', 'ok'); }
       }
       if (c === 'settings') { close(); wm.open('settings'); return; }
+      if (c === 'usage') { close(); toggleUsage(); return; }
       redraw();
     });
     on(el, 'click', '[data-fx]', (e, b) => { const k = b.dataset.fx; setAppearance({ fx: k, blur: FX[k].blur, motion: FX[k].motion }); redraw(); });
@@ -105,7 +108,44 @@ export function toggleControl() {
     // sliders: live CSS variable while dragging, persisted on release
     on(el, 'input', '[data-range]', (e, r) => { const s = document.documentElement.style; if (r.dataset.range === 'blur') s.setProperty('--blur', r.value + 'px'); else s.setProperty('--win-alpha', r.value); });
     on(el, 'change', '[data-range]', (e, r) => setAppearance({ [r.dataset.range]: Number(r.value) }));
-    offs.push(bus.on('ai:status', redraw), bus.on('gcal:status', redraw));
+    offs.push(bus.on('ai:status', redraw), bus.on('gcal:status', redraw), bus.on('ai:usage', redraw));
+  });
+}
+
+// ---------- Claude usage (5 h session + week), opened from the bottom-left pill ----------
+const DOWS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+export function toggleUsage() {
+  const card = (title, sub, w, lines) => `<div class="us-card glass-card">
+      <div class="us-top"><b>${title}</b><span class="small dim">${sub}</span></div>
+      ${w.pct != null ? `<div class="us-pct"><div class="bar ${w.pct >= 90 ? 'danger' : w.pct >= 70 ? 'warn' : ''}"><i style="width:${w.pct}%"></i></div><b>${w.pct} %</b></div>` : ''}
+      <div class="us-big">${w.live ? fmtTok(w.tok) : '0'} <small>tokens (estimado)${w.cap ? ' de ' + fmtTok(w.cap) : ''}</small></div>
+      <div class="small muted">${lines}</div></div>`;
+  const html = () => {
+    const u = usage(), now = Date.now();
+    const sLines = u.sess.live ? `${u.sess.calls} ${u.sess.calls === 1 ? 'petición' : 'peticiones'} · empezó a las ${esc(new Date(u.sess.start).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }))} · se restablece en <b>${fmtIn(u.sess.reset - now)}</b>` : 'Empieza con tu próxima petición a Claude y dura 5 horas.';
+    const wLines = u.week.live || u.week.fixed ? `${u.week.calls} ${u.week.calls === 1 ? 'petición' : 'peticiones'} · se restablece el <b>${esc(fmtAt(u.week.reset))}</b>${u.week.fixed ? '' : ' (7 días desde la primera petición)'}` : 'Empieza con tu próxima petición a Claude.';
+    const opt = (v, l, cur) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${l}</option>`;
+    return `<div class="us-head"><h3 style="margin:4px 2px;flex:1">Uso de Claude</h3><a class="btn btn-sm btn-ghost" href="https://claude.ai/settings/usage" target="_blank" rel="noopener">${icon('link', 13)}Uso oficial</a></div>
+      ${u.limit ? `<div class="banner danger" style="margin:0 0 10px">${icon('alert', 15)}<span>Has llegado a un límite de uso de Claude (${esc(fmtAt(u.limit.at))}). Vuelve a probar en unas <b>${fmtIn(u.limit.until - now)}</b>; si es el límite semanal, el ${esc(u.week.reset ? fmtAt(u.week.reset) : 'día de restablecimiento')}.</span></div>` : ''}
+      ${card('Sesión actual', 'ventana de 5 h', u.sess, sLines)}
+      ${card('Esta semana', 'límite semanal', u.week, wLines)}
+      <details class="us-set"><summary>Ajustar el contador</summary>
+        <label class="us-f"><span>Día que se restablece tu límite semanal</span><span style="display:flex;gap:6px"><select class="input" data-us="resetDow">${opt('', 'Automático (7 días)', u.resetDow ?? '')}${DOWS.map((d, i) => opt(i, d, u.resetDow ?? '')).join('')}</select><select class="input us-h" data-us="resetHour" ${u.resetDow == null || u.resetDow === '' ? 'disabled' : ''}>${Array.from({ length: 24 }, (_, h) => opt(h, String(h).padStart(2, '0') + ':00', u.resetHour)).join('')}</select></span></label>
+        <label class="us-f"><span>Tope propio por sesión (miles de tokens)</span><input class="input" type="number" min="0" step="10" data-us="sessCap" value="${u.sess.cap ? Math.round(u.sess.cap / 1000) : ''}" placeholder="sin tope"></label>
+        <label class="us-f"><span>Tope propio semanal (miles de tokens)</span><input class="input" type="number" min="0" step="50" data-us="weekCap" value="${u.week.cap ? Math.round(u.week.cap / 1000) : ''}" placeholder="sin tope"></label>
+        <p class="small dim" style="margin:4px 0 0">Con un tope, las barras muestran el porcentaje sobre él. El día y la hora los ves en claude.ai → Ajustes → Uso.</p>
+      </details>
+      <p class="small dim" style="margin:10px 2px 0">Claude no deja que las apps lean el porcentaje real de tu plan. Aquí se cuenta lo que gasta esta app (≈ 4 caracteres = 1 token, lo enviado más lo recibido). El chat de claude.ai, Claude Code y otras apps gastan del mismo límite y no salen aquí. Si llegas al límite desde esta app, se marca en rojo.</p>`;
+  };
+  panel('usage', 'usg', html(), (el, close, offs) => {
+    const redraw = () => { const open = el.querySelector('.us-set')?.open; el.innerHTML = html(); if (open) el.querySelector('.us-set').open = true; };
+    on(el, 'change', '[data-us]', (e, f) => {
+      const k = f.dataset.us;
+      if (k === 'resetDow') setUsagePrefs({ resetDow: f.value === '' ? null : Number(f.value) });
+      else if (k === 'resetHour') setUsagePrefs({ resetHour: Number(f.value) });
+      else setUsagePrefs({ [k]: Math.max(0, Math.round(Number(f.value) || 0)) * 1000 });
+    });
+    offs.push(bus.on('ai:usage', redraw));
   });
 }
 

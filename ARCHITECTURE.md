@@ -23,7 +23,7 @@ app/main.js        boot, migrations, navigate(route) → window, hash sync, glob
 app/shell/         the desktop OS (owns the page)
   desktop.js       icons/folders (DnD, context menu), clock, omnibox, chat chips, week strip, widgets column
   wm.js            window manager: open/close/min/max/snap/split, z-order, geometry in meta 'windows'
-  dock.js          dock (pinned + open apps, launcher) and tray (timer, Claude, Google, bell, clock)
+  dock.js          dock (pinned + open apps, launcher), tray (timer, Claude, Google, bell, clock) and the bottom-left Claude usage pill
   panels.js        launcher, control center, notification center, Ctrl+K palette
   focusmode.js     Pomodoro work phase → DND, hidden widgets, Concentración + today's calendar split
   omnibox.js       universal search: local intents (open, agenda, create event, exams, conflicts) → Claude fallback
@@ -32,6 +32,7 @@ app/widgets.js     desktop widgets (real data; each refreshes on its own deps)
 app/core/          shared services (no DOM ownership except ui.js helpers)
   store.js         persistence: backends, collections, writes, chunked text, migrations, export/import
   ai.js            Claude access: ask(), tiers, error copy, usage stats, prompt-injection framing
+  usage.js         Claude usage meter: this app's calls in the 5 h session + weekly window (meta `aiUsage`), limit hits, personal caps
   docs.js          file ingestion: PDF/DOCX/images/text → text, dedupe (SHA-256), OCR on demand
   registry.js      module manager: enabled/hidden/order/settings, lazy load, purge
   budget.js        cheat-sheet line budget (52 lines × 72 chars w/o spaces), page/resumen markers (pure, unit-tested)
@@ -60,6 +61,7 @@ Module-level state survives closing, so reopening is instant. One window per app
 - **Desktop** (`shell/desktop.js`): items model in meta `desktop` (apps, folders, shortcuts, actions;
   new apps are appended automatically, nothing fake is ever added). Widgets order/hidden/collapsed in
   meta `osWidgets`. The clock is minute-aligned; widgets re-render individually on their deps.
+- **Usage pill** (`shell/dock.js` + `core/usage.js`, panel `toggleUsage()` in `shell/panels.js`): bottom-left on ≥1024 px, in the control center below that. The runtime does NOT expose the plan's real 5 h/weekly percentages, so it counts only this app's own calls (≈ 4 chars/token, sent + received) in the same windows, marks a real `rate_limited`/`usage_limit` error, and shows % only against a personal cap the user sets.
 - **Dock/tray** (`shell/dock.js`): pinned list in meta `dock`; tray shows only real statuses
   (focus timer, Claude availability, Google Calendar sync state, unread notifications).
 - **Design system**: tokens in `styles.css` (palette #0B0E17/#111827/#191D29/#8EA2FF/#A78BFA/#164E63/

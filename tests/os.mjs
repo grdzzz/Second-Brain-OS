@@ -416,6 +416,22 @@ try {
   ok('Simulador: chosen answers are selected and highlighted', exs.sel === 2 && exs.differs && exs.count === '2/2', JSON.stringify(exs));
   await ev(() => { window.__sbos.wm.closeAll(); });
 
+  // ---- 8g. Claude usage pill (bottom-left): counts this app's calls, panel, caps, limit hit
+  const us0 = await ev(async () => { const { ask } = await import('./app/core/ai.js'); const { usage } = await import('./app/core/usage.js'); const before = usage().sess.tok; await ask('hola uso', { task: 'light' }); const u = usage(); const r = document.querySelector('.usage').getBoundingClientRect(); return { before, after: u.sess.tok, live: u.sess.live, text: document.querySelector('.usage').textContent, left: Math.round(r.left), bottomGap: Math.round(innerHeight - r.bottom) }; });
+  ok('Uso de Claude: pill bottom-left counts the 5 h session and the week', us0.live && us0.after > us0.before && /5 h/.test(us0.text) && /Sem\./.test(us0.text) && /↻/.test(us0.text) && us0.left <= 16 && us0.bottomGap <= 16, JSON.stringify(us0));
+  await page.click('.usage');
+  await page.waitForSelector('.usg');
+  await page.click('.usg .us-set summary');
+  await page.selectOption('.usg [data-us=resetDow]', '4');
+  await page.fill('.usg [data-us=sessCap]', '1000'); await page.press('.usg [data-us=sessCap]', 'Tab');
+  const us1 = await ev(() => ({ panel: document.querySelector('.usg').textContent, pill: document.querySelector('.usage .us-bar') !== null }));
+  ok('Uso de Claude: panel explains the windows; weekly day and personal cap give a % bar', /Sesión actual/.test(us1.panel) && /se restablece el jue/.test(us1.panel) && /\d+ %/.test(us1.panel) && /no deja que las apps lean/.test(us1.panel) && us1.pill, us1.panel.slice(0, 300));
+  await shot('os-usage');
+  await page.keyboard.press('Escape');
+  const us2 = await ev(async () => { const { ask } = await import('./app/core/ai.js'); window.__mockFail = { code: 'rate_limited', reason: 'usage_limit', message: 'limit' }; try { await ask('x', { task: 'light' }); } catch {} return { lim: document.querySelector('.usage').classList.contains('lim'), text: document.querySelector('.usage').textContent }; });
+  ok('Uso de Claude: a real usage-limit error turns the pill red', us2.lim && /Límite/.test(us2.text), JSON.stringify(us2));
+  await ev(async () => (await import('./app/core/usage.js')).setUsagePrefs({ limitAt: 0, sessCap: 0, resetDow: null }));
+
   // ---- 9. control center: theme, effects profile, transparency
   await page.click('.tray [data-sys=cc]');
   await page.waitForSelector('.cc');
