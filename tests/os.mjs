@@ -407,6 +407,15 @@ try {
   await ev(() => { localStorage.removeItem('__hostbrowser'); window.__sbos.wm.closeAll(); });
   await page.reload(); await page.waitForSelector('#clk');
 
+  // ---- 8f. Simulador: picking an answer is visibly selected (3.0 card rule used to hide .opt.sel)
+  const qid = await ev(() => window.__sbos.store.col('quizzes').put({ title: 'T', docIds: [], subjectId: '', config: { duration: 0, types: ['mcq', 'tf'] }, questions: [{ id: 'q1', type: 'mcq', q: '2+2', options: ['3', '4', '5', '6'], answer: 1, explanation: '', topic: 'M', points: 1 }, { id: 'q2', type: 'tf', q: 'Sí', options: [], answer: true, explanation: '', topic: 'M', points: 1 }], attempts: [] }).id);
+  await page.evaluate((id) => window.__sbos.wm.open('exams', { id }), qid);
+  await page.click('.win[data-app=exams] [data-a=start]');
+  await page.click('[data-ans=q1][data-v="1"]'); await page.click('[data-ans=q2][data-v="false"]');
+  const exs = await ev(() => { const o = [...document.querySelectorAll('.win[data-app=exams] .opt')]; const bc = (e) => getComputedStyle(e).borderColor; return { sel: o.filter((x) => x.classList.contains('sel')).length, differs: bc(o[1]) !== bc(o[0]) && bc(o[5]) !== bc(o[4]), count: document.querySelector('.win[data-app=exams] .small.muted')?.textContent }; });
+  ok('Simulador: chosen answers are selected and highlighted', exs.sel === 2 && exs.differs && exs.count === '2/2', JSON.stringify(exs));
+  await ev(() => { window.__sbos.wm.closeAll(); });
+
   // ---- 9. control center: theme, effects profile, transparency
   await page.click('.tray [data-sys=cc]');
   await page.waitForSelector('.cc');

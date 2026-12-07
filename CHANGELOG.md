@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.0.3 — Arreglo: Simulador de exámenes
+- Las respuestas elegidas en los exámenes de práctica volvían a no verse: desde 3.0 la regla de superficie de tarjetas de `glass.css` (`.win-body :is(…,.opt,…)`) pisaba `.opt.sel/.right/.wrong`, así que la opción se guardaba pero no se resaltaba. Ahora la elegida se marca con el acento y la letra (A–D) en una pastilla de color; en Tarjetas se ven otra vez acierto/fallo en verde/rojo. También se restauran `.doc-card.sel` y `.wday.today` dentro de ventanas.
+- Test e2e nuevo (`tests/os.mjs` 8f) que comprueba que la selección se ve.
+
 ## 3.0.2 — Logo integrado
 - Nuevo logo de la app (`app/logo.svg`, el mismo que el icono de iPhone de `assets/`).
 - Pantalla de carga rediseñada: logo con brillo suave y ligera flotación, nombre «Second Brain», barra de progreso animada y el mensaje de estado (respeta «reducir movimiento»).

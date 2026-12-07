@@ -89,6 +89,15 @@ html.seg-anim .seg button.on,html.seg-anim .tabs button.on{animation:segIn .34s 
 /* ---------- surfaces ---------- */
 .card,.stat,.list-card,.q-card,.as-card,.mod-row,.doc-card,.fc,.y-m,.ach .a,.sum-notes{border-radius:var(--r-card)}
 .win-body :is(.card,.stat,.list-card,.q-card,.as-card,.mod-row,.doc-card,.fc,.y-m,.ach .a,.wday,.kcard,.opt,.sum-notes){background:var(--card-bg);border-color:var(--stroke);box-shadow:var(--card-shadow)}
+/* state variants must beat the card-surface rule above (same specificity, loaded later) */
+.win-body .opt.sel{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 1px var(--accent),var(--card-shadow)}
+.win-body .opt.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--card-bg))}
+.win-body .opt.wrong{border-color:var(--danger);background:color-mix(in srgb,var(--danger) 12%,var(--card-bg))}
+.win-body .doc-card.sel,.win-body .wday.today{border-color:var(--accent)}
+.opt b{display:inline-grid;place-items:center;min-width:24px;height:24px;border-radius:8px;background:var(--fill-1);font-size:12px;flex:none}
+.opt.sel b{background:var(--accent);color:#fff}
+.opt.right b{background:var(--ok);color:#fff}
+.opt.wrong b{background:var(--danger);color:#fff}
 .card{padding:18px}
 .card-head{margin-bottom:14px}
 .card-head h3{font-size:14.5px;font-weight:650;letter-spacing:-.012em}
