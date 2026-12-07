@@ -10,7 +10,7 @@
 | school | Notas y deberes | `#school` | homework, grades (+ meta `school` config) | Google Calendar/Sheets/Drive via `mcp`; see below |
 | grades | Calificaciones | `#grades` | — (meta `gradesCache`) | read-only Google Sheets grade book; `parseTab()`, `needed()` pure |
 | chat | Chat con Claude | `#chat` | chats | model + effort per message |
-| flashcards | Flashcards | `#flashcards` | cards, decks | local SM-2 |
+| flashcards | Flashcards | `#flashcards` | cards, decks | local SM-2; Mazos grouped by subject → topic (deck = `subjectId|topic`): subject filter chips (per-device), review a subject / one topic / several picked topics, rename or move a topic; card list filters by subject and topic |
 | exams | Simulador | `#exams` | quizzes | requires library; `quiz.lang` (questions, options, Cert/Fals, Claude feedback) from `core/studylang.js` |
 | errors | Errores | `#errors` | mistakes | |
 | notes | Notas | `#notes` | notes | |

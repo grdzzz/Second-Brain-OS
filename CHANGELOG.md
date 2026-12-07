@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.4.0 — Flashcards ordenadas por asignatura y tema
+- **Mazos** ahora agrupa las tarjetas por asignatura y, dentro, por tema. Arriba hay un filtro por
+  asignatura (Todas · cada asignatura · Sin asignatura) con cuántas tarjetas tiene y cuántas tocan
+  hoy; la app recuerda el último filtro en ese dispositivo.
+- Repasar como quieras: **una asignatura entera** («Repasar asignatura»), **un solo tema** (pulsa
+  su tarjeta) o **varios temas juntos** (márcalos con la casilla → «Repasar selección»). «Repasar
+  las que fallo» también respeta la asignatura elegida. Durante el repaso se ve qué estás repasando.
+- Para ordenarlas: en el «⋯» de cada tema, **Renombrar tema** (si pones el nombre de otro tema se
+  juntan), **Mover a otra asignatura** y **Ver sus tarjetas**.
+- En **Tarjetas** hay filtros por asignatura y tema, con «Repasar estas».
+
 ## 3.3.0 — Material de estudio en catalán
 - Las **chuletas**, los **resúmenes** y los **exámenes de práctica** se escriben enteros en
   catalán, aunque los apuntes estén en castellano: títulos («# Resum: …»), apartados, ejemplos,

@@ -428,6 +428,39 @@ try {
   });
   ok('Idioma del material: catalán por defecto, Inglés en inglés, elección manual', lg.res && lg.cheat && lg.eng && lg.forced && lg.chat, JSON.stringify(lg));
 
+  // ---- 8f3. Flashcards organized by subject and topic (review a subject, one topic or several)
+  const fcIds = await ev(() => {
+    const S = window.__sbos.store;
+    const a = S.col('subjects').put({ name: 'Xarxes FC', color: '#4c8dff' }).id, b = S.col('subjects').put({ name: 'Sistemes FC', color: '#e5559a' }).id;
+    const mk = (subjectId, topic, n) => Array.from({ length: n }, (_, i) => S.col('cards').put({ type: 'qa', front: `${topic} ${i}`, back: 'r', subjectId, topic, options: [] }));
+    mk(a, 'UF1 Cablejat', 3); mk(a, 'UF2 IP', 2); mk(b, 'Particions', 4);
+    return { a, b };
+  });
+  await ev(() => window.__sbos.wm.open('flashcards'));
+  await page.waitForSelector('.win[data-app=flashcards] .fc-scope');
+  const W = '.win[data-app=flashcards] ';
+  await page.click(W + `[data-scope="${fcIds.a}"]`);
+  const fc1 = await ev((W) => ({ decks: [...document.querySelectorAll(W + '.fc-deck h3')].map((h) => h.textContent), subj: document.querySelectorAll(W + '.fc-subj').length, btn: document.querySelector(W + '[data-a=review-scope]').textContent }), W);
+  await page.click(W + `.fc-deck[data-deck="${fcIds.a}|UF2 IP"] h3`);
+  const fc2 = await ev((W) => ({ n: document.querySelector(W + '.fc-stage .num')?.textContent, label: document.querySelector(W + '.fc-scope-chip')?.textContent }), W);
+  await page.click(W + '[data-a=back]');
+  await page.click(W + '[data-scope=""]');
+  await page.check(W + `[data-dpick="${fcIds.a}|UF1 Cablejat"]`); await page.check(W + `[data-dpick="${fcIds.b}|Particions"]`);
+  const fc3 = await ev((W) => document.querySelector(W + '.fc-picked')?.textContent, W);
+  await shot('os-flashcards');
+  await page.click(W + '[data-a=review-picked]');
+  const fc4 = await ev((W) => document.querySelector(W + '.fc-stage .num')?.textContent, W);
+  await page.click(W + '[data-a=back]'); await page.click(W + '[data-a=clear-picked]');
+  await page.click(W + `[data-rsubj="${fcIds.b}"]`);
+  const fc5 = await ev((W) => document.querySelector(W + '.fc-stage .num')?.textContent, W);
+  await page.click(W + '[data-a=back]');
+  ok('Flashcards: decks grouped by subject; review one subject, one topic or chosen topics', fc1.subj === 1 && fc1.decks.join() === 'UF1 Cablejat,UF2 IP' && /\(5\)/.test(fc1.btn) && fc2.n === '1/2' && /UF2 IP/.test(fc2.label) && /2 temas elegidos/.test(fc3) && fc4 === '1/7' && fc5 === '1/4', JSON.stringify({ fc1, fc2, fc3, fc4, fc5 }));
+  await page.click(W + '[data-tab=list]');
+  await page.selectOption(W + '[data-lf=subjectId]', fcIds.b);
+  const fc7 = await ev((W) => ({ count: [...document.querySelectorAll(W + '.lib-tools .small.muted')].map((x) => x.textContent).join(), rows: document.querySelectorAll(W + '#fc-list [data-card]').length }), W);
+  ok('Flashcards: card list filters by subject and topic', fc7.count === '4 tarjetas' && fc7.rows === 4, JSON.stringify(fc7));
+  await ev((ids) => { const S = window.__sbos.store; S.col('cards').all().filter((c) => c.subjectId === ids.a || c.subjectId === ids.b).forEach((c) => S.col('cards').remove(c.id)); S.col('subjects').remove(ids.a); S.col('subjects').remove(ids.b); window.__sbos.wm.closeAll(); }, fcIds);
+
   // ---- 8g. Claude usage pill (bottom-left): counts this app's calls, panel, caps, limit hit
   const us0 = await ev(async () => { const { ask } = await import('./app/core/ai.js'); const { usage } = await import('./app/core/usage.js'); const before = usage().sess.tok; await ask('hola uso', { task: 'light' }); const u = usage(); const r = document.querySelector('.usage').getBoundingClientRect(); return { before, after: u.sess.tok, live: u.sess.live, text: document.querySelector('.usage').textContent, left: Math.round(r.left), bottomGap: Math.round(innerHeight - r.bottom) }; });
   ok('Uso de Claude: pill bottom-left counts the 5 h session and the week', us0.live && us0.after > us0.before && /5 h/.test(us0.text) && /Sem\./.test(us0.text) && /↻/.test(us0.text) && us0.left <= 16 && us0.bottomGap <= 16, JSON.stringify(us0));

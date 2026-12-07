@@ -111,7 +111,7 @@ try {
   // flashcards: review demo cards
   await go('flashcards');
   await shot('flashcards');
-  await page.click('[data-a=review-all]');
+  await page.click('[data-a=review-scope]');
   await page.waitForSelector('.fc');
   await page.keyboard.press(' ');
   await page.waitForSelector('[data-grade]');
