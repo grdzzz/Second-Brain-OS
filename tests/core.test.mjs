@@ -1,71 +1,50 @@
 // Unit tests for pure logic: node --test tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pageCapacity, measure, validatePage, wrapLines, calibrateFromSample, applyFeedback, splitPages, joinPages, DEFAULT_PROFILE } from '../app/core/budget.js';
+import { measureCheat, cheatWrap, plainText, splitPages, joinPages, splitResumen, stripHl, CHEAT_DEFAULT } from '../app/core/budget.js';
 import { schedule, newSrs, isDue } from '../app/core/srs.js';
 import { buildPlan, topicNeed } from '../app/core/plan.js';
 import { renderMarkdown, toggleTask } from '../app/core/markdown.js';
 
-test('capacity: A4 default is a plausible handwritten page', () => {
-  const c = pageCapacity(DEFAULT_PROFILE, { paper: 'A4' });
-  assert.ok(c.charsPerLine > 50 && c.charsPerLine < 75, 'cpl ' + c.charsPerLine);
-  assert.ok(c.rawLines >= 28 && c.rawLines <= 36, 'lines ' + c.rawLines);
-  assert.ok(c.lines < c.rawLines, 'safety margin applied');
+test('cheat sheet defaults: 52 lines × 72 characters without spaces', () => {
+  assert.deepEqual(CHEAT_DEFAULT, { lines: 52, cpl: 72 });
 });
 
-test('capacity: A5, 2 columns, big letters and spacing shrink capacity', () => {
-  const a4 = pageCapacity(DEFAULT_PROFILE, { paper: 'A4' });
-  const a5 = pageCapacity(DEFAULT_PROFILE, { paper: 'A5' });
-  const big = pageCapacity(DEFAULT_PROFILE, { paper: 'A4', letterSize: 'large', spacing: 1.3 });
-  const cols = pageCapacity(DEFAULT_PROFILE, { paper: 'A4', columns: 2 });
-  assert.ok(a5.chars < a4.chars * 0.6);
-  assert.ok(big.chars < a4.chars * 0.7);
-  assert.ok(cols.charsPerLine < a4.charsPerLine / 1.8 && cols.lines > a4.lines * 1.8);
+test('cheatWrap counts characters without spaces', () => {
+  assert.deepEqual(cheatWrap('', 10), []);
+  assert.deepEqual(cheatWrap('hola', 10), ['hola']);
+  // 3 words of 4 = 12 non-space chars > 10 → wraps after two words (8 chars)
+  assert.deepEqual(cheatWrap('aaaa bbbb cccc', 10), ['aaaa bbbb', 'cccc']);
+  // spaces do not count: 10 one-letter words fit in a 10-char line
+  assert.equal(cheatWrap('a b c d e f g h i j', 10).length, 1);
+  assert.equal(cheatWrap('a b c d e f g h i j k', 10).length, 2);
+  assert.deepEqual(cheatWrap('x'.repeat(25), 10), ['x'.repeat(10), 'x'.repeat(10), 'x'.repeat(5)]);
+  assert.deepEqual(cheatWrap('uno\n\ndos\n\n', 10), ['uno', '', 'dos'], 'inner blank lines count, trailing do not');
 });
 
-test('wrapLines greedy wrap', () => {
-  assert.equal(wrapLines('', 10), 0);
-  assert.equal(wrapLines('hola', 10), 1);
-  assert.equal(wrapLines('aaaa bbbb cccc', 9), 2);
-  assert.equal(wrapLines('x'.repeat(25), 10), 3);
+test('measureCheat: budget, overflow and status', () => {
+  const line = 'x'.repeat(72);
+  const full = Array.from({ length: 52 }, () => line).join('\n');
+  const v = measureCheat(full);
+  assert.equal(v.lines, 52); assert.equal(v.overflow, false); assert.equal(v.status, 'full');
+  const over = measureCheat(full + '\n' + 'y');
+  assert.equal(over.overflow, true); assert.equal(over.overBy, 1); assert.equal(over.status, 'over');
+  const loose = measureCheat('poco texto', { lines: 52, cpl: 72 });
+  assert.equal(loose.status, 'loose'); assert.equal(loose.free, 51);
+  assert.equal(measureCheat('a b', { lines: 10, cpl: 20 }).chars, 2);
 });
 
-test('measure: headings, formulas, tables and drawings cost more', () => {
-  const cap = pageCapacity(DEFAULT_PROFILE, { paper: 'A4' });
-  const plain = measure('Texto corto', cap).lines;
-  const head = measure('# Texto corto', cap).lines;
-  const formula = measure('E = m·c^2', cap).lines;
-  const draw = measure('[dibujo: ciclo celular | 6 líneas]', cap).lines;
-  const table = measure('| a | b |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |', cap).lines;
-  assert.ok(head > plain && formula > plain);
-  assert.equal(draw, 6);
-  assert.ok(table > 2.5);
+test('plainText strips Markdown so cheat sheets stay unformatted', () => {
+  assert.equal(plainText('# Título\n- **Rack:** 19 pulgadas\n> nota\n| a | b |\n|---|---|\n| 1 | 2 |'), 'Título\n- Rack: 19 pulgadas\nnota\na | b\n1 | 2');
 });
 
-test('validatePage flags overflow and reserved space', () => {
-  const cap = pageCapacity(DEFAULT_PROFILE, { paper: 'A5' });
-  const long = Array.from({ length: 80 }, (_, i) => `- Punto número ${i} con algo de texto explicativo`).join('\n');
-  const v = validatePage(long, cap, DEFAULT_PROFILE);
-  assert.equal(v.overflow, true);
-  assert.ok(v.overBy > 0);
-  const short = validatePage('- uno\n- dos', cap, DEFAULT_PROFILE, 3);
-  assert.equal(short.overflow, false);
-  assert.equal(short.budget, cap.lines - 3);
-});
-
-test('calibration from a sample round-trips to similar capacity', () => {
-  const cal = calibrateFromSample({ layout: { paper: 'A4' }, linesWritten: 30, words: 330 });
-  const cap = pageCapacity({ ...DEFAULT_PROFILE, ...cal, safety: 0 }, { paper: 'A4' });
-  assert.equal(cap.rawLines, 30);
-  const words = (cap.chars * 0.92) / 6.6;
-  assert.ok(Math.abs(words - 330) / 330 < 0.1, 'words ' + words);
-});
-
-test('feedback adjusts density with damping', () => {
-  const p = applyFeedback(DEFAULT_PROFILE, { estimatedLines: 30, actualLines: 36 });
-  assert.ok(p.charWidthMm > DEFAULT_PROFILE.charWidthMm);
-  assert.ok(p.charWidthMm < DEFAULT_PROFILE.charWidthMm * 1.2);
-  assert.equal(p.feedback.length, 1);
+test('splitResumen and colour marks', () => {
+  const r = splitResumen('blah\n=== RESUMEN ===\n# Resumen: X\n## A\n- **{{dato:19 pulgadas}}** {{termino:rack}}\n=== NOTAS ===\n- nota');
+  assert.equal(r.body.startsWith('# Resumen: X'), true);
+  assert.equal(r.notes, '- nota');
+  assert.equal(splitResumen('Solo una respuesta normal', { requireMarker: true }), null);
+  assert.equal(splitResumen('Solo una respuesta normal'), null);
+  assert.equal(stripHl('**{{dato:19 pulgadas}}** {{Término:rack}}'), '**19 pulgadas** rack');
 });
 
 test('splitPages parses page markers and notes', () => {

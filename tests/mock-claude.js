@@ -4,7 +4,8 @@
 (() => {
   const calls = [];
   window.__mockCalls = calls;
-  const summary = (n) => Array.from({ length: n }, (_, i) => `=== PÁGINA ${i + 1} DE ${n} ===\n# Tema ${i + 1}\n- **Concepto ${i + 1}**: definición breve y compacta (p.${i + 1})\n- Relación → consecuencia importante\nE = m·c^2\n| Fase | Dato |\n|---|---|\n| G1 | crece |\n[esquema: ciclo | 4 líneas]`).join('\n') + '\n=== NOTAS ===\n- Abreviaturas: → = produce.';
+  const summary = (n) => Array.from({ length: n }, (_, i) => `=== PÁGINA ${i + 1} DE ${n} ===\nTEMA ${i + 1}: concepto ${i + 1} = definición breve y compacta (p.${i + 1}) · relación → consecuencia importante\nDATOS: rack 19 pulgadas · 42U ≈ 1,8 m · 1U = 4,445 cm · cable UTP máx. 100 m (90 + 10)\nFASES: 1 cableado · 2 equipos de red · 3 software · 4 documentación\nE = m·c^2`).join('\n') + '\n=== NOTAS ===\n- Abreviaturas: → = produce.';
+  const resumen = (tag = '') => `=== RESUMEN ===\n# Resumen: M5 Redes locales${tag}\n*UF1 Introducción a las redes locales · NF2*\n## PDF 1: Elementos de la instalación\n**Proyecto de instalación.** Instalar una red es seguir un orden.\n### Elementos físicos\n- **Rack (armario):** estantería metálica de **{{dato:19 pulgadas}}** de ancho; la altura se cuenta en {{termino:unidades U}}.\n- **Patch panel:** como la regleta de la pared, pero para la red. {{ojo:No confundir con el switch.}}\n### Subsistemas\n| Subsistema | Equivalente |\n|---|---|\n| Campus | Conecta edificios |\n| Vertical | La cañería principal |\n| Horizontal | Los ramales de cada planta |\n### Fases de un proyecto\n1. **Cableado:** poner el rack y tirar cables.\n2. **Equipos de red:** instalar y configurar.\n> **Idea para recordarlo:** el cableado estructurado es el plano que organiza los {{clave:carriles}} de la red.\n=== NOTAS ===\n- Errata en los apuntes corregida.`;
   async function sample(input, opts = {}) {
     const text0 = typeof input === 'string' ? input : input.map((m) => m.content).join('\n');
     calls.push({ input: text0.slice(0, 4000), len: text0.length, opts: { modelTier: opts.modelTier, model: opts.model, effort: opts.effort, images: opts.images?.length || 0 } });
@@ -27,9 +28,10 @@
     else if (/Condensa estos apuntes/.test(text0)) out = 'Texto condensado.';
     else if (/MODO CONVERSACIÓN/.test(text0)) {
       const last = typeof input === 'string' ? input : input[input.length - 1].content;
-      out = /preguntas|compara|omitid/i.test(last) ? '1. ¿Qué es el concepto 1?\n   - Respuesta breve.' : summary(Number((text0.match(/=== PÁGINA 1 DE (\d+)/) || [])[1]) || 2);
-    } else if (/superan su presupuesto/.test(text0)) out = '=== PÁGINA 1 DE 2 ===\n# Comprimido\n- ok\n=== NOTAS ===';
-    else if (/Genera ahora el resumen en (\d+)/.test(text0)) out = summary(Number(text0.match(/Genera ahora el resumen en (\d+)/)[1]));
+      out = /preguntas|compara|omitid|qué falta/i.test(last) ? '1. ¿Qué es el concepto 1?\n   - Respuesta breve.' : /RESÚMENES DE ESTUDIO/.test(text0) ? resumen(' (v2)') : summary(Number((text0.match(/=== PÁGINA 1 DE (\d+)/) || [])[1]) || 2);
+    } else if (/se pasan de líneas/.test(text0)) out = '=== PÁGINA 1 DE 2 ===\nCOMPRIMIDO: ok\n=== NOTAS ===';
+    else if (/Genera ahora la chuleta en (\d+)/.test(text0)) out = summary(Number(text0.match(/Genera ahora la chuleta en (\d+)/)[1]));
+    else if (/Escribe ahora el resumen completo/.test(text0)) out = resumen();
     else if (/Clasifica su mensaje/.test(text0)) out = JSON.stringify(mockClassify(text0));
     else if (/JSON/.test(text0)) out = JSON.stringify(window.__mockJson || []);
     else out = 'Respuesta de prueba.';

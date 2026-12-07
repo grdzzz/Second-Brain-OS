@@ -6,8 +6,7 @@ import { registry } from './registry.js';
 import { dayKey, bus } from './util.js';
 
 export const ACHIEVEMENTS = [
-  { id: 'first-summary', name: 'Primer resumen', desc: 'Genera tu primer resumen manuscrito', test: (c) => c.summaries >= 1 },
-  { id: 'calibrated', name: 'A medida', desc: 'Calibra tu escritura', test: (c) => c.calibrations >= 1 },
+  { id: 'first-summary', name: 'Primera hoja de estudio', desc: 'Genera tu primera chuleta o resumen', test: (c) => c.summaries >= 1 },
   { id: 'reviews-100', name: 'Constancia', desc: '100 repasos de flashcards', test: (c) => c.reviews >= 100 },
   { id: 'reviews-1000', name: 'Memoria de elefante', desc: '1000 repasos de flashcards', test: (c) => c.reviews >= 1000 },
   { id: 'focus-10h', name: 'Concentración', desc: '10 horas de foco registradas', test: (c) => c.focusMin >= 600 },
@@ -18,8 +17,8 @@ export const ACHIEVEMENTS = [
   { id: 'notes-25', name: 'Segundo cerebro', desc: 'Escribe 25 notas', test: (c) => c.notes >= 25 },
   { id: 'tasks-50', name: 'Al día', desc: 'Completa 50 tareas', test: (c) => c.tasks >= 50 },
 ];
-const POINTS = { review: 2, focusMin: 1, summary: 20, exam: 25, note: 3, task: 5, errorMastered: 8, calibration: 10 };
-const COUNTER = { review: 'reviews', focusMin: 'focusMin', summary: 'summaries', exam: 'exams', note: 'notes', task: 'tasks', errorMastered: 'errorsMastered', calibration: 'calibrations' };
+const POINTS = { review: 2, focusMin: 1, summary: 20, exam: 25, note: 3, task: 5, errorMastered: 8 };
+const COUNTER = { review: 'reviews', focusMin: 'focusMin', summary: 'summaries', exam: 'exams', note: 'notes', task: 'tasks', errorMastered: 'errorsMastered' };
 
 export function enabled() {
   return registry.enabled('focus') && registry.settings('focus').gamification !== false;

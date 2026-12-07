@@ -19,7 +19,7 @@ const D = () => store.meta('desktop', { items: null, known: [], quick: null, hid
 const setD = (p) => { store.setMeta('desktop', p); };
 export const QUICK = [
   { id: 'event', icon: 'calendar', label: 'Nuevo evento', run: () => wm.open('calendar', { create: { start: nextHour(), end: nextHour() + 3600000 } }) },
-  { id: 'summary', icon: 'feather', label: 'Nuevo resumen', run: () => wm.open('summarizer', { action: 'new' }), app: 'summarizer' },
+  { id: 'summary', icon: 'feather', label: 'Nueva chuleta', run: () => wm.open('summarizer', { action: 'new', mode: 'chuleta' }), app: 'summarizer' },
   { id: 'note', icon: 'note', label: 'Nueva nota', run: () => wm.open('notes', { action: 'new' }), app: 'notes' },
   { id: 'task', icon: 'check2', label: 'Nueva tarea', run: () => wm.open('planner', { action: 'newTask' }), app: 'planner' },
   { id: 'school', icon: 'graduation', label: 'Nota o deberes', run: () => wm.open('school'), app: 'school' },

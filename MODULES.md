@@ -4,7 +4,7 @@
 |---|---|---|---|---|
 | calendar | Calendario | `#calendar` | events, gcal (+ meta `calendar`, `gcal`) | provider `core/calendar.js`, Google adapter `core/gcal.js` |
 | dashboard | Panel clásico | `#panel` | — (meta `dashboard`) | the 1.x grid dashboard, kept as an app |
-| summarizer | Resúmenes | `#summaries` | convs, summaries, profiles | requires library |
+| summarizer | Chuletas y resúmenes | `#summaries` | convs, summaries, profiles (legacy, kept) | requires library; `conv.mode` = chuleta \| resumen |
 | library | Biblioteca | `#library` | docs, folders | + chunked `texts` |
 | planner | Planificador | `#planner` | tasks, events, exams, sessions | local study-plan algorithm |
 | school | Notas y deberes | `#school` | homework, grades (+ meta `school` config) | Google Calendar/Sheets/Drive via `mcp`; see below |
@@ -131,7 +131,7 @@ back. Colors: created `colorId '5'` (yellow), done `'8'` (graphite) + `✅ ` tit
 - Navigate with `ctx.navigate(route, params)` (opens/focuses that app's window); modules read
   `params.action`, `params.id`, etc. Existing entry points:
   `calendar {date, view:'day'|'week'|'month'|'year'|'agenda'|'upcoming', action:'new', create:{start,end,allDay,title}}`,
-  `chat {profile, text}` (text is sent automatically), `summaries {action:'new'|'calibrate', conv, docIds}`,
+  `chat {profile, text}` (text is sent automatically), `summaries {action:'new'|'home', mode:'chuleta'|'resumen', conv, docIds, pages}`,
   `library {action:'upload', id}`, `planner {action:'newTask'|'newExam', view:'plan'|'month', task}`,
   `flashcards {action:'review'|'newCard'|'generate', summaryId, docId, doc, fromMistakes}`,
   `exams {action:'new', docIds, id}`, `notes {action:'new', id}`, `focus {action:'start', minutes, label}`,

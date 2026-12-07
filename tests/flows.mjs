@@ -77,7 +77,7 @@ try {
 
   // summarizer from library docs + screenshot
   await go('summaries');
-  await page.click('[data-a=new]');
+  await page.click('[data-a=new][data-mode=chuleta]');
   await page.click('[data-a=pick]');
   await page.click('#lib-l input >> nth=0');
   await page.click('.modal-foot .btn-primary');
@@ -88,18 +88,13 @@ try {
   await page.click('[data-a=config]');
   await page.waitForSelector('#cfg-cap');
   await shot('summarizer-config');
+  ok('cheat config shows faces × lines × characters', /52.*líneas.*72.*caracteres/s.test(await page.locator('#cfg-cap').textContent()));
   await page.keyboard.press('Escape');
-  await page.click('[data-a=calibrate]');
-  await page.fill('#f-c_words', '320');
-  await page.click('[data-cal=compute]');
-  ok('calibration computes', /caracteres/.test(await page.locator('#cal-res').textContent()));
-  await shot('calibration');
-  await page.click('.modal-foot .btn-primary');
   await page.waitForTimeout(200);
   // export menu (fallback download in local mode)
   await page.click('[data-a=export]');
-  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }), page.click('.menu-item:has-text("Markdown")')]);
-  ok('export markdown', /\.md$/.test(dl.suggestedFilename()));
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }), page.click('.menu-item:has-text("Texto")')]);
+  ok('export cheat sheet as plain text', /\.txt$/.test(dl.suggestedFilename()));
   await page.click('[data-a=export]');
   const [dl2] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.click('.menu-item:has-text("PDF")')]).catch(() => [null]);
   ok('export pdf (jsPDF from cdnjs)', dl2 && /\.pdf$/.test(dl2.suggestedFilename()), dl2 ? '' : 'CDN not reachable from this sandbox?');
@@ -236,7 +231,8 @@ try {
   const parts = await page.evaluate(async () => { const { store } = await import('./app/core/store.js'); const d = store.col('docs').all().find((x) => x.name === 'libro-grande.txt'); store.textCache.clear(); const t = await store.getText(d.id); return { len: t.length, parts: Math.ceil(t.length / 60000) }; });
   ok('large text stored in chunks and reassembled', parts.len === big.length, `${parts.parts} chunks`);
   await go('summaries');
-  await page.click('[data-a=new]');
+  await page.evaluate(() => window.__sbos.wm.open('summarizer', { action: 'new', mode: 'chuleta' }));
+  await page.waitForSelector('[data-a=pick]');
   await page.click('[data-a=pick]');
   await page.fill('#lib-q', 'libro');
   await page.click('#lib-l label:not([hidden]) input');
@@ -255,13 +251,12 @@ try {
 
   // ---- many pages: 12-page summary validated per page
   await page.click('[data-a=config]');
-  await page.fill('#f-pages', '6');
-  await page.selectOption('#f-sided', 'sheets');
+  await page.fill('#f-pages', '12');
   await page.click('.modal-foot .btn-primary');
   await page.fill('#ta', 'Regenera');
   await page.click('[data-a=send]');
   await page.waitForFunction(() => document.querySelectorAll('.pv-pages button').length === 12, null, { timeout: 15000 });
-  ok('6 sheets double-sided = 12 validated pages', true);
+  ok('12-face cheat sheet, every face validated', true);
 
   // ---- 2000 documents: virtualized library list
   await page.evaluate(async () => { const { store } = await import('./app/core/store.js'); for (let i = 0; i < 2000; i++) store.col('docs').put({ name: `Doc ${i}.txt`, kind: 'text', status: 'ready', words: 10, chars: 60, tags: [], hash: 'h' + i }); await store.flush(); });

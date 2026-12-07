@@ -61,7 +61,7 @@ try {
   // Summarizer flow with pasted text
   await openApp(page, 'summaries');
   await page.waitForTimeout(200);
-  await page.click('[data-a=new]');
+  await page.click('[data-a=new][data-mode=chuleta]');
   await page.click('[data-a=paste]');
   await page.fill('#pd-in', 'Tema 1. La célula es la unidad básica de la vida. '.repeat(40));
   await page.click('.modal-foot .btn-primary');
@@ -69,17 +69,18 @@ try {
   ok('paste creates attachment', (await page.locator('.att').count()) === 1);
   await page.click('[data-a=generate]');
   await page.waitForSelector('.version-card', { timeout: 15000 });
-  ok('summary generated', true);
+  await page.waitForTimeout(300);
+  ok('cheat sheet generated', true);
   const pages = await page.locator('.pv-pages button').count();
-  ok('summary split into requested pages', pages === 2, `${pages} pages`);
-  ok('paper preview rendered', (await page.locator('.paper .pc h1').count()) === 1);
-  const occ = await page.locator('.occ-row b').first().textContent();
-  ok('occupancy indicator', /%/.test(occ), occ);
+  ok('cheat sheet split into requested faces', pages === 2, `${pages} faces`);
+  const sheet = await page.evaluate(() => ({ rows: document.querySelectorAll('.cheat-sheet li').length, text: document.querySelector('.cheat-sheet').textContent, occ: document.querySelector('.occ-row').textContent }));
+  ok('face shows 52 numbered lines, plain text (no Markdown)', sheet.rows === 52 && !/[#*|]/.test(sheet.text) && /TEMA 1:/.test(sheet.text), JSON.stringify(sheet).slice(0, 160));
+  ok('line counter (lines of 52, chars without spaces)', /de 52 líneas/.test(sheet.occ) && /sin espacios/.test(sheet.occ), sheet.occ);
   // chat follow-up
   await page.fill('#ta', 'Haz que todo esto me quepa en tres páginas');
   await page.click('[data-a=send]');
   await page.waitForFunction(() => document.querySelectorAll('.version-card').length >= 2, null, { timeout: 15000 });
-  ok('chat follow-up creates version with 3 pages', (await page.locator('.pv-pages button').count()) === 3);
+  ok('chat follow-up creates version with 3 faces', (await page.locator('.pv-pages button').count()) === 3);
   // question → chat answer, not a new version
   await page.click('[data-a=qa][data-id=questions]');
   await page.waitForFunction(() => document.querySelectorAll('.msg.assistant .bubble.prose').length >= 1, null, { timeout: 15000 });
@@ -95,6 +96,27 @@ try {
   await page.click('[data-a=send]');
   await page.waitForSelector('[data-a=retry]', { timeout: 10000 });
   ok('error shows retry', true);
+
+  // study summary (resumen): formatted, no page limit
+  await page.click('[data-a=toggle-list]').catch(() => {});
+  await page.evaluate(() => document.querySelector('[data-a=home]')?.click());
+  await page.waitForSelector('[data-a=new][data-mode=resumen]');
+  await page.click('[data-a=new][data-mode=resumen]');
+  await page.click('[data-a=paste]');
+  await page.fill('#pd-in', 'Tema 1. El rack mide 19 pulgadas. '.repeat(40));
+  await page.click('.modal-foot .btn-primary');
+  await page.waitForSelector('.att');
+  await page.click('[data-a=generate]');
+  await page.waitForSelector('.rs-doc h2', { timeout: 15000 });
+  const rs = await page.evaluate(() => ({ h1: document.querySelector('.rs-doc h1')?.textContent, bands: document.querySelectorAll('.rs-doc h2').length, hl: [...document.querySelectorAll('.rs-doc u.hl')].map((u) => u.className), table: !!document.querySelector('.rs-doc table th'), callout: /Idea para recordarlo/.test(document.querySelector('.rs-doc blockquote')?.textContent || ''), legend: document.querySelectorAll('.rs-legend i').length, faces: document.querySelectorAll('.pv-pages button').length, braces: /\{\{/.test(document.querySelector('.rs-doc').textContent) }));
+  ok('resumen rendered in the PDF style (title, bands, table, callout, colour underlines, legend)', /Resumen: M5/.test(rs.h1) && rs.bands === 1 && rs.table && rs.callout && rs.hl.includes('hl hl-dato') && rs.hl.includes('hl hl-ojo') && rs.legend === 6 && rs.faces === 0 && !rs.braces, JSON.stringify(rs));
+  await page.fill('#ta', 'Explica mejor el patch panel');
+  await page.click('[data-a=send]');
+  await page.waitForFunction(() => document.querySelectorAll('.version-card').length === 2, null, { timeout: 15000 });
+  ok('resumen chat edit creates a new version', /\(v2\)/.test(await page.locator('.rs-doc h1').textContent()));
+  await page.click('[data-a=qa][data-id=questions]');
+  await page.waitForFunction(() => document.querySelectorAll('.msg.assistant .bubble.prose').length >= 1, null, { timeout: 15000 });
+  ok('resumen question answered in chat (no new version)', (await page.locator('.version-card').count()) === 2);
 
   // persistence across reload
   await page.waitForTimeout(800);

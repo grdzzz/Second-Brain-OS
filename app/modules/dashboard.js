@@ -51,11 +51,11 @@ export const WIDGETS = [
     },
   },
   {
-    id: 'summaries', title: 'Últimos resúmenes', icon: 'feather', size: 'm', module: 'summarizer', kinds: ['summaries'],
+    id: 'summaries', title: 'Chuletas y resúmenes', icon: 'feather', size: 'm', module: 'summarizer', kinds: ['summaries'],
     render: () => {
       const list = store.col('summaries').all().sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 5);
-      if (!list.length) return none('Genera tu primer resumen manuscrito.') + `<div><button class="btn btn-sm btn-primary" data-go="summaries" data-p="new">${icon('feather', 13)}Nuevo resumen</button></div>`;
-      return list.map((s) => { const v = s.versions?.at(-1); return li(`<span class="grow">${esc(s.title)}</span><span class="s">${v ? v.pages.length + ' pág.' : ''} · ${fmtRel(s.updatedAt)}</span>`, `data-go="summaries" data-conv="${s.convId}"`); }).join('');
+      if (!list.length) return none('Crea tu primera chuleta o resumen.') + `<div><button class="btn btn-sm btn-primary" data-go="summaries" data-p="new">${icon('feather', 13)}Nueva</button></div>`;
+      return list.map((s) => { const v = s.versions?.at(-1); return li(`<span class="grow">${esc(s.title)}</span><span class="s">${v ? (s.mode === 'resumen' ? 'resumen' : v.pages.length + (v.pages.length === 1 ? ' cara' : ' caras')) : ''} · ${fmtRel(s.updatedAt)}</span>`, `data-go="summaries" data-conv="${s.convId}"`); }).join('');
     },
   },
   {

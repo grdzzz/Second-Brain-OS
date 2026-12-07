@@ -1,5 +1,25 @@
 # Changelog
 
+## 3.1.0 — Chuletas y resúmenes, separados
+La app «Resúmenes» pasa a llamarse **Chuletas y resúmenes** y ofrece dos herramientas distintas:
+- **Chuleta**: texto plano, sin ningún formato, para copiar a mano. Tú eliges las caras; cada cara
+  tiene como máximo 52 líneas y cada línea 72 caracteres **sin contar espacios** (las tres cifras
+  se pueden cambiar en ⚙ y guardar como predeterminadas). Claude la llena al 95-100 % con la máxima
+  información. La vista previa muestra cada cara línea a línea, numerada, tal como se cuenta
+  (lo que se pasa sale en rojo y las líneas libres quedan a la vista), con «Ajustar con Claude» si
+  no cabe y «Llenar con más información» si sobra sitio. Exporta a PDF (una cara por página) y TXT.
+- **Resumen**: documento de estudio con el estilo de los PDF del estudiante: título y subtítulo,
+  secciones en banda azul, apartados, viñetas con el término en negrita, analogías, tablas con
+  cabecera azul y filas alternas, pasos numerados, recuadro «Idea para recordarlo» y subrayado
+  por colores (idea clave, término, definición, ejemplo, fórmula/dato, ¡ojo!) con su leyenda.
+  Sin límite de páginas: las palabras necesarias para entender todos los conceptos y métodos.
+  Exporta a PDF con formato, página web (.html imprimible) y Markdown.
+- Pantalla de inicio con las dos opciones explicadas, lista filtrable (Todo / Chuletas /
+  Resúmenes), acciones rápidas propias de cada tipo y «Hacer chuleta/resumen de estos apuntes».
+- Biblioteca: «Crear chuleta» y «Crear resumen». Claude (`open_summarizer`) recibe `mode`.
+- Se elimina la calibración de letra manuscrita (el espacio ahora es el que indica el estudiante).
+  Los datos anteriores se conservan y se abren como chuletas.
+
 ## 3.0.3 — Arreglo: Simulador de exámenes
 - Las respuestas elegidas en los exámenes de práctica volvían a no verse: desde 3.0 la regla de superficie de tarjetas de `glass.css` (`.win-body :is(…,.opt,…)`) pisaba `.opt.sel/.right/.wrong`, así que la opción se guardaba pero no se resaltaba. Ahora la elegida se marca con el acento y la letra (A–D) en una pastilla de color; en Tarjetas se ven otra vez acierto/fallo en verde/rojo. También se restauran `.doc-card.sel` y `.wday.today` dentro de ventanas.
 - Test e2e nuevo (`tests/os.mjs` 8f) que comprueba que la selección se ve.

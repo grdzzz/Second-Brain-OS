@@ -17,11 +17,13 @@ repaso y herramientas de IA en una sola app que funciona como **Artifact de Clau
   son tus calendarios de Google (los nuevos aparecen solos). Reúne
   clases, exámenes, tareas, sesiones de estudio, deberes, hitos de proyectos y **Google Calendar
   sincronizado en ambos sentidos** (Ajustes → Integraciones).
-- **Resúmenes manuscritos (función principal)**: chat con Claude que convierte PDF, Word, fotos de
-  apuntes, capturas, TXT/MD o texto pegado en hojas que **caben a mano** en el número de páginas
-  elegido. Perfil de escritura calibrable, presupuesto de espacio por página, validación página a
-  página, corrección automática limitada, vista previa de hoja física con ocupación estimada,
-  editor, versiones, acciones rápidas y exportación PDF/Markdown/TXT.
+- **Chuletas y resúmenes (función principal)**, dos herramientas distintas a partir de PDF, Word,
+  fotos de apuntes, capturas, TXT/MD o texto pegado:
+  - **Chuleta**: texto plano para copiar a mano, con la máxima información en las caras que elijas
+    (cada cara ≈ 52 líneas de ≈ 72 caracteres sin contar espacios, configurable). Vista línea a
+    línea, contador por cara, ajuste automático si no cabe, exportación PDF/TXT.
+  - **Resumen**: documento de estudio con formato (secciones, tablas, «Idea para recordarlo» y
+    subrayado por colores), sin límite de páginas. Exportación PDF con formato, HTML y Markdown.
 - **Biblioteca**: carpetas, asignaturas, etiquetas, favoritos, papelera, previsualización,
   duplicados, relaciones con resúmenes/flashcards/exámenes. Cada archivo se procesa una sola vez.
 - **Planificador**: tareas Kanban/lista con subtareas, calendario semanal/mensual, exámenes con
@@ -39,12 +41,12 @@ repaso y herramientas de IA en una sola app que funciona como **Artifact de Clau
 ## Uso
 1. Abre el enlace del artifact dentro de Claude. La primera vez que uses la IA, Claude te pedirá
    permiso (usa tu propio plan).
-2. Recomendado: **Resúmenes → Calibrar mi escritura** con una página que ya hayas escrito.
-3. Adjunta apuntes, revisa la configuración (páginas, papel, márgenes…) y pulsa **Generar resumen**.
-   Después pide cambios en el chat: «la página 2 tiene demasiado texto», «hazlo en dos páginas»…
-4. Tras copiar una página a mano, pulsa **Ya la he copiado** para afinar la estimación.
+2. Abre **Chuletas y resúmenes** y elige **Nueva chuleta** o **Nuevo resumen**.
+3. Adjunta apuntes y pulsa **Generar**. En chuletas, elige antes cuántas caras en ⚙.
+   Después pide cambios en el chat: «la cara 2 se pasa», «mete más datos del tema 3»…
 
-La estimación de espacio es **aproximada y calibrable**, no exacta.
+Las líneas de una chuleta se cuentan como tú las escribes: cada salto de línea es una línea y una
+línea con más de 72 caracteres (sin contar espacios) ocupa dos.
 
 ## Datos y privacidad
 Los datos se guardan en el almacenamiento privado del artifact (subárbol por usuario: nadie más

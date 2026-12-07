@@ -23,14 +23,14 @@ export const MANIFESTS = [
     load: () => import('./dashboard.js'), kinds: [], deps: [],
   },
   {
-    id: 'summarizer', name: 'Resúmenes', icon: 'feather', version: '1.0.0', route: 'summaries', group: 'main', category: 'estudios', color: '#38bdf8',
-    description: 'Chat con Claude que convierte tus apuntes en resúmenes que caben a mano en N páginas.',
+    id: 'summarizer', name: 'Chuletas y resúmenes', icon: 'feather', version: '2.0.0', route: 'summaries', group: 'main', category: 'estudios', color: '#38bdf8',
+    description: 'Chuletas para copiar a mano (texto plano, máxima información en las caras que elijas) y resúmenes de estudio con formato, sin límite de páginas.',
     load: () => import('./summarizer.js'), kinds: ['convs', 'summaries', 'profiles'], deps: ['library'], claudeActions: ['open_summarizer'],
     settings: [
-      { id: 'autoFix', label: 'Correcciones automáticas por desbordamiento (máx.)', type: 'select', default: '1', options: [['0', 'Ninguna'], ['1', '1 intento'], ['2', '2 intentos']] },
+      { id: 'autoFix', label: 'Correcciones automáticas si una chuleta no cabe (máx.)', type: 'select', default: '1', options: [['0', 'Ninguna'], ['1', '1 intento'], ['2', '2 intentos']] },
       { id: 'maxSourceChars', label: 'Máximo de caracteres de apuntes por petición', type: 'number', default: 150000, min: 20000, max: 220000, step: 10000 },
     ],
-    commands: [{ label: 'Nuevo resumen manuscrito', icon: 'feather', params: { action: 'new' } }, { label: 'Calibrar mi escritura', icon: 'ruler', params: { action: 'calibrate' } }],
+    commands: [{ label: 'Nueva chuleta', icon: 'feather', params: { action: 'new', mode: 'chuleta' } }, { label: 'Nuevo resumen', icon: 'note', params: { action: 'new', mode: 'resumen' } }],
   },
   {
     id: 'library', name: 'Biblioteca', icon: 'folder', version: '1.0.0', route: 'library', group: 'main', category: 'estudios', color: '#5b8cff',

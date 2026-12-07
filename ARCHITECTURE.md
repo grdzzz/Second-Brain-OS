@@ -34,7 +34,7 @@ app/core/          shared services (no DOM ownership except ui.js helpers)
   ai.js            Claude access: ask(), tiers, error copy, usage stats, prompt-injection framing
   docs.js          file ingestion: PDF/DOCX/images/text → text, dedupe (SHA-256), OCR on demand
   registry.js      module manager: enabled/hidden/order/settings, lazy load, purge
-  budget.js        handwriting space estimator + calibration (pure, unit-tested)
+  budget.js        cheat-sheet line budget (52 lines × 72 chars w/o spaces), page/resumen markers (pure, unit-tested)
   srs.js plan.js   spaced repetition & adaptive study plan (pure, unit-tested)
   markdown.js      safe Markdown renderer · search.js global search · timer.js xp.js prefs.js …
   calendar.js      CalendarProvider: one event model over all sources, recurrence, layers, conflicts
@@ -153,21 +153,30 @@ writes return the full event, delete returns `{status:'cancelled'}`.
 Only the Chat module exposes this (the user asked for it); a named model falls back to its tier
 when unavailable and the reply records `modelApplied` / `modelTierApplied` so the UI can say so.
 
-## Core feature: handwritten summaries
+## Core feature: chuletas y resúmenes (3.1)
+Two different products share one module (`summarizer.js`), chosen per conversation (`conv.mode`):
+- **Chuleta** (cheat sheet, default for old data): plain text the student copies by hand. Budget is
+  the student's own measure: N faces × `lines` (52) × `cpl` (72) characters **not counting spaces**.
+- **Resumen** (study summary): formatted Markdown in the student's PDF style, no page limit.
+
 1. **Sources** (`sum-engine.gatherSources`): reuse stored text; OCR images/scanned PDFs once with
    Claude vision; if total > limit (150k chars, configurable) condense the largest docs once into
    cached digests (`dg_<docId>`), reused by later generations.
-2. **Budget** (`budget.js`): profile (line height mm, avg char width mm, costs of headings/
-   formulas/table rows, safety %) × layout (paper, margins, columns, spacing, letter size) →
-   per-page capacity in lines and chars/line. Per-page reserved lines are subtracted.
-3. **Prompt** tells Claude the per-page budget and costs, and a strict `=== PÁGINA n DE N ===` format.
-4. **Validation**: each page is measured with a greedy word-wrap simulation (headings, formulas,
-   tables, drawing boxes cost extra). Overflowing pages get at most N (setting, default 1)
-   automatic correction calls that return only the changed pages.
-5. **Iteration**: chat turns send the current pages + occupancy; replies with page markers become
-   new versions (merged by page number), other replies are plain chat. Versions are kept (max 15).
-6. **Calibration**: from a handwritten sample (lines + words or exact text), optional photo analysis
-   by Claude, and feedback after copying a page (damped adjustment of char width).
+2. **Chuleta budget** (`budget.js`, pure + unit-tested): `cheatWrap` wraps each line greedily counting
+   only non-space characters; `measureCheat` returns the wrapped rows, lines used vs budget and a
+   status (over/full/ok/loose). `plainText` strips any Markdown the model leaks. The preview shows
+   exactly the counted rows, numbered, with the free lines of the face.
+3. **Prompts** (`rulesFor(mode)`): chuleta = maximum information, fill every face to 95-100 %, no
+   formatting, strict `=== PÁGINA n DE N ===` markers; resumen = title + italic subtitle, `##` section
+   bands, `###` headings, bold-term bullets, numbered steps, tables, `> **Idea para recordarlo:**`
+   callouts and colour underlines `{{clave|termino|def|ej|dato|ojo:texto}}` after `=== RESUMEN ===`.
+4. **Validation** (chuletas): overflowing faces get at most N (setting, default 1) automatic
+   correction calls that return only the changed faces. Under-filled faces offer «Llenar».
+5. **Iteration**: chat turns send the current faces (or the whole resumen); replies with markers
+   become new versions, other replies are plain chat. Versions are kept (max 15).
+6. **Export** (`sum-export.js`): chuleta → PDF with one face per page (the counted rows) and TXT;
+   resumen → styled PDF drawn with jsPDF (bands, tables, callouts, coloured underlines, legend),
+   printable standalone HTML and Markdown. PDF colours are read from the CSS tokens `--rs-*`/`--hl-*`.
 
 ## Security & privacy
 All data stays in the viewer-private subtree or the local browser. No tracking/analytics. All

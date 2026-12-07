@@ -128,7 +128,7 @@ async function openDoc(id) {
   if (!d) return;
   await store.load(['summaries', 'cards', 'quizzes'].filter((k) => store.kinds.has(k)));
   const rel = [
-    ...(registry.enabled('summarizer') ? store.col('summaries').all().filter((s) => (s.docIds || []).includes(id)).map((s) => ({ ic: 'feather', t: 'Resumen: ' + s.title, go: () => ctx.navigate('summaries', { conv: s.convId }) })) : []),
+    ...(registry.enabled('summarizer') ? store.col('summaries').all().filter((s) => (s.docIds || []).includes(id)).map((s) => ({ ic: 'feather', t: (s.mode === 'resumen' ? 'Resumen: ' : 'Chuleta: ') + s.title, go: () => ctx.navigate('summaries', { conv: s.convId }) })) : []),
     ...(registry.enabled('flashcards') ? [store.col('cards').all().filter((c) => c.sourceDocId === id)].filter((a) => a.length).map((a) => ({ ic: 'cards', t: `${a.length} flashcards`, go: () => ctx.navigate('flashcards', { doc: id }) })) : []),
     ...(registry.enabled('exams') ? store.col('quizzes').all().filter((q) => (q.docIds || []).includes(id)).map((q) => ({ ic: 'exam', t: 'Examen: ' + q.title, go: () => ctx.navigate('exams', { id: q.id }) })) : []),
   ];
@@ -144,7 +144,7 @@ async function openDoc(id) {
       ${rel.length ? `<h4 style="margin:14px 0 6px;font-size:13px">Relacionado</h4><div class="rows">${rel.map((r, i) => `<div class="row" data-rel="${i}">${icon(r.ic, 15)}<span class="grow">${esc(r.t)}</span>${icon('right', 14)}</div>`).join('')}</div>` : ''}
       <div id="ocr-out" class="small muted" style="margin-top:8px"></div>`,
     actions: [
-      ...(registry.enabled('summarizer') && d.status !== 'needs_ocr' ? [{ label: 'Crear resumen', kind: 'primary', value: 'sum' }] : registry.enabled('summarizer') ? [{ label: 'Crear resumen', value: 'sum' }] : []),
+      ...(registry.enabled('summarizer') ? [{ label: 'Crear chuleta', kind: d.status !== 'needs_ocr' ? 'primary' : undefined, value: 'cheat' }, { label: 'Crear resumen', value: 'sum' }] : []),
       ...(d.status === 'needs_ocr' ? [{ label: 'Transcribir con Claude', kind: 'primary', value: 'ocr' }] : []),
       ...(registry.enabled('flashcards') && d.status !== 'needs_ocr' ? [{ label: 'Flashcards', value: 'cards' }] : []),
       ...(registry.enabled('exams') && d.status !== 'needs_ocr' ? [{ label: 'Examen', value: 'exam' }] : []),
@@ -153,7 +153,7 @@ async function openDoc(id) {
     onMount: (w, close) => on(w, 'click', '[data-rel]', (e, r) => { close(null); rel[+r.dataset.rel].go(); }),
   });
   if (imgUrl) setTimeout(() => URL.revokeObjectURL(imgUrl), 1000);
-  if (value === 'sum') ctx.navigate('summaries', { docIds: [id] });
+  if (value === 'sum' || value === 'cheat') ctx.navigate('summaries', { docIds: [id], mode: value === 'sum' ? 'resumen' : 'chuleta' });
   if (value === 'cards') ctx.navigate('flashcards', { action: 'generate', docId: id });
   if (value === 'exam') ctx.navigate('exams', { action: 'new', docIds: [id] });
   if (value === 'more') docMenu(el.querySelector(`[data-open="${id}"] [data-a=menu]`) || el.querySelector('#lib-main .page-head'), id);

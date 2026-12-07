@@ -77,7 +77,8 @@ function defaults() {
   return [
     { icon: 'calendar', label: 'Abrir el calendario', sub: 'Calendario', run: () => wm.open('calendar') },
     { icon: 'chat', label: 'Nuevo chat con Claude', sub: 'Chats', run: () => wm.open('chat', { action: 'new' }) },
-    { icon: 'feather', label: 'Nuevo resumen manuscrito', sub: 'Resúmenes', run: () => wm.open('summarizer', { action: 'new' }) },
+    { icon: 'feather', label: 'Nueva chuleta', sub: 'Chuletas y resúmenes', run: () => wm.open('summarizer', { action: 'new', mode: 'chuleta' }) },
+    { icon: 'note', label: 'Nuevo resumen', sub: 'Chuletas y resúmenes', run: () => wm.open('summarizer', { action: 'new', mode: 'resumen' }) },
     { icon: 'graduation', label: 'Apuntar nota o deberes', sub: 'Notas y deberes', run: () => wm.open('school') },
   ].filter((x) => !x.sub || true);
 }

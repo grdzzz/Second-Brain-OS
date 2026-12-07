@@ -3,11 +3,12 @@
 import { store } from './store.js';
 import { registry } from './registry.js';
 import { norm, fmtRel, truncate } from './util.js';
+import { stripHl } from './budget.js';
 
 const PROVIDERS = {
   notes: { kind: 'notes', label: 'Notas', icon: 'note', title: (x) => x.title || 'Sin título', text: (x) => x.body, sub: (x) => fmtRel(x.updatedAt), params: (x) => ({ id: x.id }) },
   library: { kind: 'docs', label: 'Documentos', icon: 'file', title: (x) => x.name, text: (x) => (x.tags || []).join(' '), sub: (x) => x.kind.toUpperCase(), params: (x) => ({ id: x.id }) },
-  summarizer: { kind: 'summaries', label: 'Resúmenes', icon: 'feather', title: (x) => x.title, text: (x) => x.versions?.[x.versions.length - 1]?.pages?.join(' ') || '', sub: (x) => fmtRel(x.updatedAt), params: (x) => ({ conv: x.convId }) },
+  summarizer: { kind: 'summaries', label: 'Chuletas y resúmenes', icon: 'feather', title: (x) => x.title, text: (x) => stripHl(x.versions?.[x.versions.length - 1]?.pages?.join(' ') || ''), sub: (x) => (x.mode === 'resumen' ? 'Resumen · ' : 'Chuleta · ') + fmtRel(x.updatedAt), params: (x) => ({ conv: x.convId }) },
   flashcards: { kind: 'cards', label: 'Flashcards', icon: 'cards', title: (x) => x.front, text: (x) => x.back, sub: () => '', params: (x) => ({ id: x.id }) },
   planner: { kind: 'tasks', label: 'Tareas', icon: 'check2', title: (x) => x.title, text: (x) => x.notes || '', sub: (x) => x.status === 'done' ? 'Hecha' : '', params: (x) => ({ task: x.id }) },
   errors: { kind: 'mistakes', label: 'Errores', icon: 'target', title: (x) => x.question, text: (x) => (x.correct || '') + ' ' + (x.explanation || ''), sub: (x) => x.topic || '', params: (x) => ({ id: x.id }) },

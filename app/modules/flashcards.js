@@ -9,6 +9,7 @@ import { schedule, previewInterval, isDue, mastery, isWeak, newSrs, GRADES } fro
 import { renderMarkdown } from '../core/markdown.js';
 import { ask, errorText, SAFETY, wrapDocs, status as aiStatus } from '../core/ai.js';
 import { docText } from '../core/docs.js';
+import { stripHl } from '../core/budget.js';
 import { subjectChip, subjectPairs, subjectName, subjects } from '../core/subjects.js';
 import * as xp from '../core/xp.js';
 
@@ -166,7 +167,7 @@ async function generateDialog(pre = {}) {
   });
   if (!value) return;
   let source = value.text, name = 'Texto', srcRef = {};
-  if (value.src.startsWith('s:')) { const s = store.col('summaries').get(value.src.slice(2)); const v = s.versions[s.current ?? s.versions.length - 1]; source = v.pages.join('\n\n'); name = s.title; srcRef = { sourceSummaryId: s.id }; if (!value.subjectId) value.subjectId = s.subjectId || ''; }
+  if (value.src.startsWith('s:')) { const s = store.col('summaries').get(value.src.slice(2)); const v = s.versions[s.current ?? s.versions.length - 1]; source = stripHl(v.pages.join('\n\n')); name = s.title; srcRef = { sourceSummaryId: s.id }; if (!value.subjectId) value.subjectId = s.subjectId || ''; }
   if (value.src.startsWith('d:')) { const d = store.col('docs').get(value.src.slice(2)); source = (await docText(d.id)).slice(0, 120000); name = d.name; srcRef = { sourceDocId: d.id }; if (!value.subjectId) value.subjectId = d.subjectId || ''; }
   if (!source?.trim()) return toast('No hay texto de origen.', 'error');
   const types = value.types.length ? value.types : ['qa'];
