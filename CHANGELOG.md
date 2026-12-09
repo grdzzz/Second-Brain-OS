@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.7.3 — Ventanas más fluidas y chat «Todo el SO» arreglado
+- **Arreglado «Chats con Claude» → Todo el SO**: fallaba con «at most 16 tools per call (got 22)»
+  porque le pasaba todas las herramientas del sistema y Claude acepta como mucho 16 por mensaje.
+  Ahora se eligen hasta 16 según lo que preguntas (calendario, tareas, estudio, avisos, notas o
+  finanzas) más las básicas (fecha, buscar, abrir app). El simulador de pruebas aplica el mismo límite.
+- **Maximizar, restaurar y encajar con animación** suave (antes la ventana saltaba de golpe).
+- **Mosaico en cuartos**: arrastra una ventana a una esquina de la pantalla para ocupar un cuarto,
+  a un lado para la mitad o arriba del todo para llenar la pantalla. La vista previa sale de la
+  propia ventana y se desliza a su sitio.
+- **Botón verde como en macOS**: deja el ratón encima y aparece «Mover y redimensionar» con mitades,
+  llenar y los cuatro cuartos, y «Volver al tamaño anterior».
+- Al arrastrar, la ventana se eleva con una sombra más profunda. Cerrar tiene una animación más
+  suave (y ya no se la saltan las ventanas que acababan de abrirse).
+- Nuevo atajo **Ctrl+Alt+↓**: volver al tamaño anterior. También en el menú de la app de la barra.
+  Las ventanas encajadas se recolocan solas si cambia el tamaño de la pantalla.
+
 ## 3.7.2 — Dock nítido y con nombres
 - **Iconos del dock nítidos al ampliarse**: cada icono se dibuja al tamaño máximo y se reduce (antes
   se dibujaba pequeño y se estiraba, por eso se veía borroso).

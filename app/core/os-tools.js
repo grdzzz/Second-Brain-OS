@@ -87,9 +87,29 @@ export const TOOLS = {
     exec: async ({ unread_only }) => { await need('notifs'); return store.col('notifs').all().filter((n) => !unread_only || !n.read).sort((a, b) => b.at - a.at).slice(0, 30).map((n) => ({ title: n.title, body: truncate(n.body || '', 120), when: iso(n.at), read: n.read })); } },
 };
 
-// Build the `tools` array for sample() restricted to a specialist's allow-list.
-export function toolsFor(allow, onCall) {
-  const names = allow === '*' ? Object.keys(TOOLS) : allow.filter((n) => TOOLS[n]);
+// The runtime accepts at most MAX_TOOLS tools per call. «Todo el SO» allows every tool, so for it we
+// keep the essentials plus the groups the message talks about, then fill by default priority.
+export const MAX_TOOLS = 16;
+const GROUPS = [ // [tools, keywords] in default priority order
+  [['list_events', 'check_conflicts', 'create_event', 'move_event', 'delete_event'], /calend|agenda|evento|cita|reuni|clase|horari|hora|hoy|mañana|pasado|semana|lunes|martes|miércoles|miercoles|jueves|viernes|sábado|sabado|domingo|mueve|cambia|borra|quedar|plan/i],
+  [['list_tasks', 'create_task', 'complete_task'], /tarea|deber|entrega|pendiente|hecho|terminad|apunta|recuérdame|recuerdame|to-?do/i],
+  [['list_exams', 'list_study_sessions', 'replan_study', 'list_documents', 'open_summarizer'], /examen|estudi|repas|plan|sesi|apunte|document|pdf|chuleta|resumen|temari|asignatura/i],
+  [['list_notifications'], /aviso|notific|alerta|qué tengo|que tengo|pendiente/i],
+  [['create_note', 'list_projects', 'add_milestone'], /nota|idea|apunta|guarda|proyecto|hito/i],
+  [['finance_summary', 'add_movement'], /dinero|gast|ingres|pag|sueldo|finanz|ahorr|€|euro|saldo|compr/i],
+];
+export function pickTools(allow, text = '', max = MAX_TOOLS) {
+  const all = allow === '*' ? Object.keys(TOOLS) : allow.filter((n) => TOOLS[n]);
+  if (all.length <= max) return all;
+  const order = ['now', 'search', 'open_app'];
+  for (const [names, re] of GROUPS) if (re.test(text)) order.push(...names);
+  for (const [names] of GROUPS) order.push(...names);
+  order.push(...all);
+  return [...new Set(order)].filter((n) => all.includes(n)).slice(0, max);
+}
+// Build the `tools` array for sample() restricted to a specialist's allow-list (and the per-call cap).
+export function toolsFor(allow, onCall, text = '', maxCount) {
+  const names = pickTools(allow, text, Math.min(MAX_TOOLS, maxCount > 0 ? maxCount : MAX_TOOLS));
   return names.map((name) => ({
     name, description: TOOLS[name].description, ...(TOOLS[name].schema ? { inputSchema: TOOLS[name].schema } : {}),
     execute: async (input) => { onCall?.(name); return TOOLS[name].exec(input && typeof input === 'object' ? input : {}); },

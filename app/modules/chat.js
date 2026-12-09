@@ -135,7 +135,7 @@ async function send(text) {
       hist.unshift({ role: m.role, content });
     }
     const turns = [{ role: 'user', content: head }, { role: 'assistant', content: 'De acuerdo.' }, ...hist];
-    const tools = canTools ? toolsFor(sp.tools, (name) => { st.running.status = 'Usando ' + name.replace(/_/g, ' ') + '…'; const b = el.querySelector('#ch-msgs .thinking'); if (b) b.lastChild.textContent = st.running.status; }) : undefined;
+    const tools = canTools ? toolsFor(sp.tools, (name) => { st.running.status = 'Usando ' + name.replace(/_/g, ' ') + '…'; const b = el.querySelector('#ch-msgs .thinking'); if (b) b.lastChild.textContent = st.running.status; }, messages.filter((m) => m.role === 'user').slice(-2).map((m) => m.content).join('\n'), aiStatus().tools?.maxCount) : undefined;
     const res = await ask(turns, { ...optsFor(model, effort), cache: false, signal: ctl.signal, tools, images: images.length ? images : undefined, onText: ({ text: t }) => { st.running.text = t; if (el.isConnected && st.id === c0.id) { const b = el.querySelector('#ch-msgs'); if (b) { b.innerHTML = msgsHtml(chats().get(c0.id)); b.scrollTop = b.scrollHeight; } } } });
     messages = [...messages, { id: uid('m'), role: 'assistant', content: res.text, at: Date.now(), model, effort, modelApplied: res.modelApplied || null, tierApplied: res.modelTierApplied || null, truncated: res.truncated || undefined }];
   } catch (e) {

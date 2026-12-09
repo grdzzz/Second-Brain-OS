@@ -107,6 +107,7 @@ function wire() {
     else if (mod && e.key === 'ArrowLeft' && e.altKey) { const f = wm.focusedId(); if (f) { e.preventDefault(); wm.snap(f, 'left'); } }
     else if (mod && e.key === 'ArrowRight' && e.altKey) { const f = wm.focusedId(); if (f) { e.preventDefault(); wm.snap(f, 'right'); } }
     else if (mod && e.key === 'ArrowUp' && e.altKey) { const f = wm.focusedId(); if (f) { e.preventDefault(); wm.toggleMax(f); } }
+    else if (mod && e.key === 'ArrowDown' && e.altKey) { const f = wm.focusedId(); if (f) { e.preventDefault(); wm.restore(f); } }
     else if (e.altKey && e.key.toLowerCase() === 'w') { const f = wm.focusedId(); if (f) { e.preventDefault(); wm.close(f); } }
   });
   bus.on('wm:change', syncHash);

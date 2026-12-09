@@ -11,6 +11,7 @@
     calls.push({ input: text0.slice(0, 4000), len: text0.length, opts: { modelTier: opts.modelTier, model: opts.model, effort: opts.effort, images: opts.images?.length || 0 } });
     let out;
     if (window.__mockFail) { const f = window.__mockFail; window.__mockFail = null; throw f; }
+    if ((opts.tools?.length || 0) > 16) throw Object.assign(new Error(`at most 16 tools per call (got ${opts.tools.length})`), { code: 'invalid_request' }); // real runtime limit
     if (opts.tools?.length && typeof input === 'string' && opts.tools.some((x) => x.name === 'buscar_en_google')) {
       const t = (n) => opts.tools.find((x) => x.name === n);
       const serp = await t('buscar_en_google').execute({ consulta: 'fotosíntesis' }, { signal: opts.signal });
@@ -46,7 +47,7 @@
     return res;
   }
   sample.json = async (input, opts) => { const r = await sample(input, opts); const m = r.text.match(/[[{][\s\S]*[\]}]/); return JSON.parse(m ? m[0] : r.text); };
-  sample.limits = async () => ({ maxPromptBytes: 262144, images: { maxCount: 5, maxInputBytes: 20e6, mediaTypes: ['image/jpeg', 'image/png'] }, ...(localStorage.getItem('notools') === '1' ? {} : { tools: { maxCount: 32 } }) });
+  sample.limits = async () => ({ maxPromptBytes: 262144, images: { maxCount: 5, maxInputBytes: 20e6, mediaTypes: ['image/jpeg', 'image/png'] }, ...(localStorage.getItem('notools') === '1' ? {} : { tools: { maxCount: 16 } }) });
   // Optional in-memory `db` + `user` (enable with localStorage 'mockdb'='1'), enforcing the
   // documented path grammar, 256 KiB bodies and the 1-1000 limit, persisted in localStorage.
   let mockDb;

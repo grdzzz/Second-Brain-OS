@@ -151,6 +151,7 @@ async function act(id, b) {
       { icon: 'resize', label: 'Maximizar / restaurar', run: () => wm.toggleMax(f) },
       { icon: 'left', label: 'Mitad izquierda', run: () => wm.snap(f, 'left') },
       { icon: 'right', label: 'Mitad derecha', run: () => wm.snap(f, 'right') },
+      ...(wm.state(f)?.max || wm.state(f)?.snap ? [{ icon: 'resize', label: 'Volver al tamaño anterior', run: () => wm.restore(f) }] : []),
       '-',
       { icon: 'x', label: `Cerrar ${m.name}`, danger: true, run: () => wm.close(f) },
     ], { align: 'left' });
@@ -193,7 +194,7 @@ function shortcuts() {
   const k = (a, b) => `<div class="kb-row"><span>${esc(b)}</span><span>${a.split('+').map((x) => `<kbd>${esc(x)}</kbd>`).join('')}</span></div>`;
   modal({
     title: 'Atajos de teclado',
-    body: `<div class="kb">${k('Ctrl+K', 'Buscar y comandos')}${k('F3', 'Mission Control')}${k('Ctrl+↑', 'Mission Control')}${k('Ctrl+Alt+←', 'Ventana a la izquierda')}${k('Ctrl+Alt+→', 'Ventana a la derecha')}${k('Ctrl+Alt+↑', 'Maximizar / restaurar')}${k('Alt+W', 'Cerrar la ventana')}${k('Esc', 'Cerrar paneles y menús')}</div>`,
+    body: `<div class="kb">${k('Ctrl+K', 'Buscar y comandos')}${k('F3', 'Mission Control')}${k('Ctrl+↑', 'Mission Control')}${k('Ctrl+Alt+←', 'Ventana a la izquierda')}${k('Ctrl+Alt+→', 'Ventana a la derecha')}${k('Ctrl+Alt+↑', 'Maximizar / restaurar')}${k('Ctrl+Alt+↓', 'Volver al tamaño anterior')}${k('Alt+W', 'Cerrar la ventana')}${k('Esc', 'Cerrar paneles y menús')}</div>`,
     actions: [{ label: 'Cerrar', kind: 'primary', value: null }],
   });
 }

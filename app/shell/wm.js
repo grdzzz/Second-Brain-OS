@@ -35,13 +35,35 @@ function toDock(w) {
   w.el.style.setProperty('--gs', `${Math.max(0.04, b.width / a.width)}`);
   return true;
 }
+// Smooth geometry changes (3.7.3): FLIP with the individual `translate`/`scale` properties, so it
+// composes with (and is not cancelled by) `.win.max{transform:none!important}`.
+function morph(w, change) {
+  const el = w.el;
+  if (mode !== 'desktop' || motionOff() || w.minimized || !el.isConnected) { change(); return; }
+  const a = el.getBoundingClientRect();
+  change();
+  const b = el.getBoundingClientRect();
+  if (!b.width || !b.height || (Math.abs(a.left - b.left) < 1 && Math.abs(a.top - b.top) < 1 && Math.abs(a.width - b.width) < 1 && Math.abs(a.height - b.height) < 1)) return;
+  el.classList.remove('morph');
+  el.style.transformOrigin = '0 0';
+  el.style.translate = `${a.left - b.left}px ${a.top - b.top}px`;
+  el.style.scale = `${a.width / b.width} ${a.height / b.height}`;
+  void el.offsetWidth;
+  el.classList.add('morph');
+  el.style.translate = '0px 0px'; el.style.scale = '1 1';   // explicit identity: `none` does not interpolate everywhere
+  clearTimeout(w.mt);
+  w.mt = setTimeout(() => { el.classList.remove('morph'); el.style.translate = el.style.scale = el.style.transformOrigin = ''; }, 420);
+}
+// tiling layouts: [x, y, w, h] as fractions of the desktop area
+export const LAYOUTS = { left: [0, 0, .5, 1], right: [.5, 0, .5, 1], tl: [0, 0, .5, .5], tr: [.5, 0, .5, .5], bl: [0, .5, .5, .5], br: [.5, .5, .5, .5] };
+const layoutRect = (side, inset = 0) => { const { W, H } = area(); const [x, y, w, h] = side === 'max' ? [0, 0, 1, 1] : LAYOUTS[side]; return { x: x * W + inset, y: y * H + inset, w: w * W - inset * 2, h: h * H - inset * 2 }; };
 export function initWM(container, makeCtx) {
   host = container; ctxFactory = makeCtx;
   addEventListener('pointerdown', (e) => { lastPt = { x: e.clientX, y: e.clientY, t: Date.now() }; }, true);
   const mq = matchMedia('(max-width:1023px)');
   const setMode = () => { mode = mq.matches ? 'stack' : 'desktop'; document.documentElement.dataset.wm = mode; for (const w of wins.values()) applyMode(w); bus.emit('wm:change'); };
   mq.addEventListener('change', setMode); setMode();
-  addEventListener('resize', debounce(() => { for (const w of wins.values()) clampIntoView(w); }, 150));
+  addEventListener('resize', debounce(() => { for (const w of wins.values()) { if (w.snap && mode === 'desktop') place(w.el, layoutRect(w.snap)); else clampIntoView(w); } }, 150));
 }
 export const getMode = () => mode;
 export const list = () => [...wins.values()];
@@ -155,10 +177,11 @@ export function close(appId, instant = false) {
   const w = wins.get(appId);
   if (!w) return;
   wins.delete(appId);
+  if (popEl) closeTilePop();
   try { w.mod?.unmount?.(); } catch (e) { console.error(e); }
   const done = () => w.el.remove();
   if (instant || document.documentElement.dataset.motion === 'off') done();
-  else { w.el.classList.add('closing'); setTimeout(done, 140); }
+  else { w.el.classList.add('closing'); setTimeout(done, 190); }
   const f = focusedId(); if (f) focus(f);
   bus.emit('wm:change'); saveGeo();
 }
@@ -178,20 +201,38 @@ export function toggle(appId) {
 export function toggleMax(appId) {
   const w = wins.get(appId);
   if (!w || mode === 'stack') return;
-  if (w.snap) { w.snap = null; w.max = true; }
-  else { w.max = !w.max; const rects = { ...geo().rects, [appId]: { ...(geo().rects[appId] || rectOf(w.el)), max: w.max } }; store.setMeta('windows', { rects }); }
-  applyMode(w); bus.emit('wm:change');
+  morph(w, () => {
+    if (w.snap) { w.snap = null; w.max = true; }
+    else { w.max = !w.max; const rects = { ...geo().rects, [appId]: { ...(geo().rects[appId] || rectOf(w.el)), max: w.max } }; store.setMeta('windows', { rects }); }
+    applyMode(w);
+  });
+  bus.emit('wm:change');
 }
+// side: max | left | right | tl | tr | bl | br
 export function snap(appId, side) {
   const w = wins.get(appId);
   if (!w || mode === 'stack') return;
-  const { W, H } = area();
-  if (side === 'max') { w.max = true; w.snap = null; applyMode(w); return; }
-  w.max = false; w.snap = side;
-  if (!w.preSnap) w.preSnap = rectOf(w.el);
-  place(w.el, { x: side === 'left' ? 0 : W / 2, y: 0, w: W / 2, h: H });
-  applyMode(w); focus(appId);
+  if (side === 'max') { if (!w.max) toggleMax(appId); return; }
+  if (!LAYOUTS[side]) return;
+  morph(w, () => {
+    if (!w.snap && !w.max) w.preSnap = rectOf(w.el);
+    w.max = false; w.snap = side;
+    place(w.el, layoutRect(side));
+    applyMode(w); focus(appId);
+  });
 }
+// back to the free-floating size it had before maximising/tiling
+export function restore(appId) {
+  const w = wins.get(appId);
+  if (!w || mode === 'stack' || (!w.max && !w.snap)) return;
+  morph(w, () => {
+    if (w.snap) { place(w.el, w.preSnap || geo().rects[appId] || defaultRect(appId)); w.snap = null; w.preSnap = null; }
+    if (w.max) { w.max = false; store.setMeta('windows', { rects: { ...geo().rects, [appId]: { ...(geo().rects[appId] || rectOf(w.el)), max: false } } }); }
+    applyMode(w); clampIntoView(w);
+  });
+  bus.emit('wm:change'); saveGeo();
+}
+export const state = (appId) => { const w = wins.get(appId); return w ? { max: w.max, snap: w.snap } : null; };
 export function split(a, b) { if (!wins.has(b)) open(b).then(() => { snap(a, 'left'); snap(b, 'right'); }); else { snap(a, 'left'); snap(b, 'right'); } }
 export function home() { for (const w of wins.values()) if (!w.minimized) { w.minimized = true; applyMode(w); notifyVis(w, false); } bus.emit('wm:change'); }
 
@@ -205,6 +246,11 @@ function wire(w) {
     if (b.dataset.w === 'min') mode === 'stack' ? home() : minimize(w.appId);
     if (b.dataset.w === 'max') toggleMax(w.appId);
   });
+  const mx = el.querySelector('[data-w=max]');
+  let tipT = 0;
+  mx.addEventListener('pointerenter', (e) => { if (mode === 'desktop' && e.pointerType === 'mouse') { clearTimeout(tipT); tipT = setTimeout(() => tilePop(w, mx), 520); } });
+  mx.addEventListener('pointerleave', () => clearTimeout(tipT));
+  mx.addEventListener('pointerdown', () => clearTimeout(tipT));
   const bar = el.querySelector('.win-bar');
   bar.addEventListener('dblclick', (e) => { if (!e.target.closest('button')) toggleMax(w.appId); });
   bar.addEventListener('contextmenu', (e) => {
@@ -240,15 +286,22 @@ function wire(w) {
       el.style.transform = `translate3d(${dx}px,${dy}px,0)`;
       const px = ev.clientX - hostR.left, py = ev.clientY - hostR.top;
       const { W, H } = area();
-      target = py < 6 ? 'max' : px < 8 ? 'left' : px > W - 8 ? 'right' : null;
-      if (target && !ghost) { ghost = document.createElement('div'); ghost.className = 'snap-ghost'; host.append(ghost); }
-      if (!target && ghost) { ghost.remove(); ghost = null; }
-      if (ghost) Object.assign(ghost.style, target === 'max' ? { left: '6px', top: '6px', width: W - 12 + 'px', height: H - 12 + 'px' } : { left: (target === 'left' ? 6 : W / 2 + 3) + 'px', top: '6px', width: W / 2 - 9 + 'px', height: H - 12 + 'px' });
+      // edges tile to halves, corners to quarters, the top edge fills the screen
+      const E = 10, C = Math.min(90, H / 5), atL = px < E, atR = px > W - E, atT = py < 8;
+      target = atL ? (py < C ? 'tl' : py > H - C ? 'bl' : 'left') : atR ? (py < C ? 'tr' : py > H - C ? 'br' : 'right') : atT ? (px < C ? 'tl' : px > W - C ? 'tr' : 'max') : null;
+      if (target && !ghost) { // the preview grows out of the window itself
+        ghost = document.createElement('div'); ghost.className = 'snap-ghost';
+        const cur = { x: r.x + dx, y: r.y + dy, w: r.w, h: r.h };
+        Object.assign(ghost.style, { left: cur.x + 'px', top: cur.y + 'px', width: cur.w + 'px', height: cur.h + 'px', opacity: '0' });
+        host.append(ghost); void ghost.offsetWidth; ghost.style.opacity = '';
+      }
+      if (!target && ghost) { const g = ghost; g.classList.add('out'); setTimeout(() => g.remove(), 180); ghost = null; }
+      if (ghost) { const g = layoutRect(target, 6); Object.assign(ghost.style, { left: g.x + 'px', top: g.y + 'px', width: g.w + 'px', height: g.h + 'px' }); }
     };
     const up = (ev) => {
       bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up);
       el.classList.remove('dragging');
-      ghost?.remove();
+      if (ghost) { const g = ghost; g.classList.add('out'); setTimeout(() => g.remove(), 180); ghost = null; }
       if (!moved) return;
       const dx = ev.clientX - start.x, dy = ev.clientY - start.y;
       const { H } = area();
@@ -280,6 +333,37 @@ function wire(w) {
     const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); el.classList.remove('resizing'); w.snap = null; saveGeo(); bus.emit('wm:resize', w.appId); };
     h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up);
   }));
+}
+
+let popEl = null;
+function closeTilePop() { if (!popEl) return; const p = popEl; popEl = null; p.classList.add('out'); setTimeout(() => p.remove(), 140); }
+function tilePop(w, anchor) {
+  closeTilePop();
+  if (!wins.has(w.appId) || w.minimized) return;
+  const opt = (side, label) => `<button class="tp-o" data-side="${side}" aria-label="${label}" title="${label}"><i class="tp-m tp-${side}"></i></button>`;
+  const p = document.createElement('div');
+  p.className = 'tile-pop'; p.setAttribute('role', 'menu');
+  p.innerHTML = `<div class="tp-h">Mover y redimensionar</div>
+    <div class="tp-row">${opt('left', 'Mitad izquierda')}${opt('right', 'Mitad derecha')}${opt('max', 'Llenar la pantalla')}</div>
+    <div class="tp-row">${opt('tl', 'Arriba a la izquierda')}${opt('tr', 'Arriba a la derecha')}${opt('bl', 'Abajo a la izquierda')}${opt('br', 'Abajo a la derecha')}</div>
+    ${w.max || w.snap ? '<button class="tp-back" data-side="restore">Volver al tamaño anterior</button>' : ''}`;
+  document.body.append(p);
+  const r = anchor.getBoundingClientRect();
+  p.style.left = Math.max(8, Math.min(innerWidth - p.offsetWidth - 8, r.left - 10)) + 'px';
+  p.style.top = r.bottom + 10 + 'px';
+  popEl = p;
+  let leaveT = 0;
+  const stay = () => clearTimeout(leaveT), go = () => { clearTimeout(leaveT); leaveT = setTimeout(() => { if (popEl === p) closeTilePop(); }, 260); };
+  p.addEventListener('pointerenter', stay); p.addEventListener('pointerleave', go);
+  anchor.addEventListener('pointerenter', stay); anchor.addEventListener('pointerleave', go);
+  p.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-side]'); if (!b) return;
+    closeTilePop();
+    const side = b.dataset.side;
+    if (side === 'restore') restore(w.appId); else snap(w.appId, side);
+  });
+  const off = (e) => { if (popEl !== p) { removeEventListener('pointerdown', off, true); removeEventListener('keydown', off, true); return; } if (e.type === 'keydown' ? e.key === 'Escape' : !p.contains(e.target)) closeTilePop(); };
+  addEventListener('pointerdown', off, true); addEventListener('keydown', off, true);
 }
 
 export function restoreSession(limit = 4) {
