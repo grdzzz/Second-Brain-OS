@@ -189,8 +189,10 @@ html[data-sb-theme=light] .wk-day,html[data-sb-theme=light] .quick-btn{backgroun
 .dock-sep{width:1px;align-self:stretch;margin:6px 3px;background:rgba(255,255,255,.12)}
 .dock-it{position:relative;width:var(--dock-icon);height:var(--dock-icon);border:0;padding:0;background:none;cursor:pointer;transition:transform var(--t) var(--spring)}
 /* hover zoom moves the TILE only: the button (hit area) never moves, so the pointer can't fall off it and loop */
-.dock-it .app-tile{transform-origin:50% 100%;transition:transform var(--t) var(--spring);will-change:transform}
-.dock-it .app-tile{--icon:var(--dock-icon);width:100%;height:100%;border-radius:calc(var(--dock-icon) * .27)}
+/* dock tiles are drawn at the PEAK magnified size and scaled DOWN (--dk-max must match MAX in
+   dock.js): a downscaled raster stays sharp, an upscaled one goes soft */
+.dock{--dk-max:1.62}
+.dock-it .app-tile{--icon:calc(var(--dock-icon) * var(--dk-max));position:absolute;left:50%;bottom:0;width:var(--icon);height:var(--icon);margin-left:calc(var(--icon) / -2);border-radius:calc(var(--icon) * .27);transform-origin:50% 100%;transition:transform var(--t) var(--spring)}
 .dock-it.open::after{content:"";position:absolute;left:50%;bottom:-6px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--text2)}
 .dock-it.active::after{width:14px;margin-left:-7px;border-radius:3px;background:var(--accent)}
 .dock-it.min .app-tile{opacity:.7}

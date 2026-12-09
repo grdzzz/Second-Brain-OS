@@ -96,9 +96,10 @@ const hideTip = () => { tipEl?.remove(); tipEl = null; };
 // and the dock widens by the same amount (padding grows symmetrically, so resting centres stay put).
 // transform/padding only, one rAF loop that stops itself; mouse only; off with motion off.
 const mag = (() => {
-  const MAX = 1.62, REACH = 2.7;                     // peak scale; influence radius in tile widths
+  const MAX = 1.62, REACH = 2.7;                     // peak scale (= --dk-max in os.css); influence radius in tile widths
   let dock, items = [], basePad = 0, w = 0, dirty = true, raf = 0, last = 0;
   let px = 0, ex = 0, amt = 0, goal = 0, inside = false, padSet = false;
+  let lbl, lblText = '', lblW = 0, lblH = 0, bottom = 0, quiet = false;
   const reduced = () => document.documentElement.dataset.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches;
   function measure() {
     // resting centres: dock left + offsetLeft. The dock is centred and its padding grows by the same
@@ -106,6 +107,7 @@ const mag = (() => {
     const base = dock.getBoundingClientRect().left + dock.clientLeft;
     items = [...dock.children].map((el) => ({ el, tile: el.classList.contains('dock-it'), c: base + el.offsetLeft + el.offsetWidth / 2 }));
     const t = items.find((i) => i.tile); w = t ? t.el.offsetWidth : 46;
+    bottom = t ? t.el.getBoundingClientRect().bottom : 0;
     dirty = false;
   }
   function apply() {
@@ -119,15 +121,30 @@ const mag = (() => {
       }
       it.s = s; total += (s - 1) * w;
     }
-    let run = -total / 2;
+    let run = -total / 2, hov = null;
     for (const it of items) {
-      const grow = (it.s - 1) * w;
-      it.el.style.setProperty('--tx', (run + grow / 2).toFixed(2) + 'px');
-      if (it.tile) it.el.style.setProperty('--ms', it.s.toFixed(4));
+      const grow = (it.s - 1) * w, tx = run + grow / 2;
+      it.el.style.setProperty('--tx', tx.toFixed(2) + 'px');
+      if (it.tile) {
+        it.el.style.setProperty('--ms', it.s.toFixed(4));
+        if (Math.abs(px - (it.c + tx)) <= (w * it.s) / 2 + 4) hov = { it, x: it.c + tx };
+      }
       run += grow;
     }
+    label(goal === 1 && !quiet && amt > 0.15 ? hov : null);
     if (total > 0.05) { dock.style.paddingLeft = dock.style.paddingRight = (basePad + total / 2).toFixed(2) + 'px'; padSet = true; }
     else if (padSet) { dock.style.paddingLeft = dock.style.paddingRight = ''; padSet = false; }
+  }
+  // the app's name floats above the tile under the pointer and moves with it (no flicker between
+  // tiles: the text swaps while the label stays visible)
+  function label(h) {
+    if (!h) { lbl.classList.remove('on'); return; }
+    const text = h.it.el.getAttribute('aria-label') || '';
+    if (text !== lblText) { lbl.textContent = lblText = text; lblW = lbl.offsetWidth; lblH = lbl.offsetHeight; }
+    const x = Math.round(Math.max(6, Math.min(innerWidth - lblW - 6, h.x - lblW / 2)));
+    const y = Math.round(bottom - w * h.it.s - 12 - lblH);
+    lbl.style.transform = `translate3d(${x}px,${y}px,0)`;
+    lbl.classList.add('on');
   }
   function frame(t) {
     const dt = Math.min(48, t - (last || t)); last = t;
@@ -139,7 +156,7 @@ const mag = (() => {
   }
   const run = () => { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } };
   function reset() {
-    raf = 0; dock.classList.remove('mag');
+    raf = 0; dock.classList.remove('mag'); lbl.classList.remove('on'); quiet = false;
     for (const it of items) { it.el.style.removeProperty('--tx'); it.el.style.removeProperty('--ms'); }
     dock.style.paddingLeft = dock.style.paddingRight = ''; padSet = false;
   }
@@ -159,18 +176,22 @@ const mag = (() => {
   return {
     init(el) {
       dock = el;
+      lbl = Object.assign(document.createElement('div'), { className: 'dock-label', role: 'presentation' });
+      lbl.setAttribute('aria-hidden', 'true');
+      document.body.append(lbl);
       dock.addEventListener('pointerenter', (e) => {
         if (e.pointerType !== 'mouse' || reduced()) return;
         if (!raf) { basePad = parseFloat(getComputedStyle(dock).paddingLeft) || 0; dirty = true; }
         if (!inside) { inside = true; addEventListener('pointermove', onMove, { passive: true }); }
         dock.classList.add('mag');
-        if (amt < 0.05) ex = e.clientX;  // fresh entry: start under the pointer, don't slide in
+        if (amt < 0.05) { ex = e.clientX; quiet = false; }  // fresh entry: start under the pointer, don't slide in
         px = e.clientX; goal = 1; run();
       });
       addEventListener('blur', leave);
       document.documentElement.addEventListener('mouseleave', leave);
       addEventListener('resize', () => { dirty = true; });
     },
+    quiet() { quiet = true; lbl?.classList.remove('on'); },   // a context menu is open: no label over it
     relayout() { if (!dock) return; dirty = true; if (raf || amt > 0) apply(); },   // tiles were re-rendered
     stop() { if (!dock) return; inside = false; goal = 0; amt = 0; removeEventListener('pointermove', onMove); cancelAnimationFrame(raf); if (items.length) reset(); raf = 0; },
   };
@@ -195,7 +216,7 @@ export function mount(container) {
   on(root, 'click', '[data-launch]', () => import('./panels.js').then((p) => p.toggleLauncher()));
   on(dock, 'click', '[data-app]', (e, b) => { hideTip(); wm.toggle(b.dataset.app); });
   on(dock, 'contextmenu', '[data-app]', (e, b) => {
-    e.preventDefault(); hideTip();
+    e.preventDefault(); hideTip(); mag.quiet();
     const id = b.dataset.app; const w = wm.list().find((x) => x.appId === id);
     popMenu(b, [
       { icon: 'right', label: w ? 'Mostrar' : 'Abrir', run: () => wm.open(id) },

@@ -252,9 +252,12 @@ html[data-sb-theme=light] .folder-tile i b.e{background:rgba(255,255,255,.5)}
 /* continuous magnification driven by dock.js (--ms scale, --tx spread); no transitions while the
    rAF loop drives it, so nothing lags behind the pointer */
 .dock-it,.dock-sep{transform:translateX(var(--tx,0px))}
-.dock-it .app-tile{transform:scale(var(--ms,1));will-change:transform}
+.dock-it .app-tile{transform:scale(calc(var(--ms,1) / var(--dk-max)))}
 .dock.mag .dock-it,.dock.mag .dock-sep,.dock.mag .app-tile{transition:none}
-.dock-it:active .app-tile{transform:scale(calc(var(--ms,1) * .9));filter:brightness(.82);transition:transform .12s var(--ease),filter .12s}
+.dock-it:active .app-tile{transform:scale(calc(var(--ms,1) / var(--dk-max) * .9));filter:brightness(.82);transition:transform .12s var(--ease),filter .12s}
+/* app name above the hovered (magnified) tile, positioned every frame by dock.js */
+.dock-label{position:fixed;left:0;top:0;z-index:45;padding:4px 11px 5px;border-radius:9px;background:var(--dock-label-bg);color:var(--dock-label-fg);box-shadow:0 0 0 .5px var(--dock-label-line),0 6px 18px -4px rgba(0,0,0,.4);font-size:12.5px;font-weight:600;letter-spacing:-.005em;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .14s var(--ease)}
+.dock-label.on{opacity:1}
 .dock-it:hover{z-index:2}
 .dock-it.open::after{bottom:-7px;width:4px;height:4px;margin-left:-2px;background:var(--text)}
 .dock-it.active::after{width:4px;margin-left:-2px;border-radius:50%;background:var(--text);box-shadow:0 0 6px color-mix(in srgb,var(--text) 60%,transparent)}

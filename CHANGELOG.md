@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.7.2 — Dock nítido y con nombres
+- **Iconos del dock nítidos al ampliarse**: cada icono se dibuja al tamaño máximo y se reduce (antes
+  se dibujaba pequeño y se estiraba, por eso se veía borroso).
+- **Vuelve el nombre de la app**, ahora como en macOS: una etiqueta encima del icono ampliado que se
+  mueve con él. Al pasar de un icono a otro solo cambia el texto (no parpadea). Se oculta al abrir
+  el menú contextual de un icono y al salir del dock.
+
 ## 3.7.1 — Dock mucho más fluido
 - **Ampliación del dock como en macOS**: los iconos crecen de forma continua según lo cerca que
   esté el ratón (no a saltos), siguiéndolo con suavidad. Los vecinos se apartan para no taparse y el
