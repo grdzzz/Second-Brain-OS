@@ -249,10 +249,12 @@ html[data-sb-theme=light] .folder-tile i b.e{background:rgba(255,255,255,.5)}
 .wg-dots{display:none}
 /* dock: macOS magnification */
 .dock{gap:7px;padding:8px 10px;border-radius:28px}
-.dock-it:hover .app-tile{transform:translateY(-12px) scale(1.32)}
-.dock-it:hover + .dock-it .app-tile,.dock-it:has(+ .dock-it:hover) .app-tile{transform:translateY(-5px) scale(1.13)}
-.dock-it:hover + .dock-it + .dock-it .app-tile,.dock-it:has(+ .dock-it + .dock-it:hover) .app-tile{transform:translateY(-1px) scale(1.03)}
-.dock-it:active .app-tile{transform:translateY(-8px) scale(1.2)}
+/* continuous magnification driven by dock.js (--ms scale, --tx spread); no transitions while the
+   rAF loop drives it, so nothing lags behind the pointer */
+.dock-it,.dock-sep{transform:translateX(var(--tx,0px))}
+.dock-it .app-tile{transform:scale(var(--ms,1));will-change:transform}
+.dock.mag .dock-it,.dock.mag .dock-sep,.dock.mag .app-tile{transition:none}
+.dock-it:active .app-tile{transform:scale(calc(var(--ms,1) * .9));filter:brightness(.82);transition:transform .12s var(--ease),filter .12s}
 .dock-it:hover{z-index:2}
 .dock-it.open::after{bottom:-7px;width:4px;height:4px;margin-left:-2px;background:var(--text)}
 .dock-it.active::after{width:4px;margin-left:-2px;border-radius:50%;background:var(--text);box-shadow:0 0 6px color-mix(in srgb,var(--text) 60%,transparent)}
@@ -428,7 +430,7 @@ html.mission .win.mc:hover{box-shadow:0 0 0 6px var(--accent),0 30px 70px rgba(0
 @keyframes winUngenie{from{opacity:0;transform:translate(var(--gx),var(--gy)) scale(var(--gs),calc(var(--gs) * .7))}}
 /* dock: the icon hops while its app launches */
 .dock-it.bounce .app-tile{animation:dockHop 1s var(--ease) var(--hop,0ms) both}
-@keyframes dockHop{0%,100%{transform:none}18%{transform:translateY(-20px)}36%{transform:none}52%{transform:translateY(-10px)}68%{transform:none}}
+@keyframes dockHop{0%,100%{translate:0 0}18%{translate:0 -20px}36%{translate:0 0}52%{translate:0 -10px}68%{translate:0 0}}
 @media (prefers-reduced-motion:reduce){.island,.win.zoomin,.win.genie,.win.restoring,.dock-it.bounce .app-tile{animation:none!important;transition:none}}
 /* Acerca de / atajos */
 .about{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;padding:4px 0 2px}

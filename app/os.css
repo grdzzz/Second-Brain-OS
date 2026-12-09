@@ -191,9 +191,6 @@ html[data-sb-theme=light] .wk-day,html[data-sb-theme=light] .quick-btn{backgroun
 /* hover zoom moves the TILE only: the button (hit area) never moves, so the pointer can't fall off it and loop */
 .dock-it .app-tile{transform-origin:50% 100%;transition:transform var(--t) var(--spring);will-change:transform}
 .dock-it .app-tile{--icon:var(--dock-icon);width:100%;height:100%;border-radius:calc(var(--dock-icon) * .27)}
-.dock-it:hover .app-tile{transform:translateY(-6px) scale(1.16)}
-.dock-it:hover + .dock-it .app-tile,.dock-it:has(+ .dock-it:hover) .app-tile{transform:translateY(-2px) scale(1.06)}
-.dock-it:active .app-tile{transform:scale(.92)}
 .dock-it.open::after{content:"";position:absolute;left:50%;bottom:-6px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--text2)}
 .dock-it.active::after{width:14px;margin-left:-7px;border-radius:3px;background:var(--accent)}
 .dock-it.min .app-tile{opacity:.7}
@@ -387,7 +384,6 @@ html[data-fx=perf] .modal,html[data-fx=perf] .menu,html[data-fx=perf] .toast,htm
   .wk-day.is-exam .ev1{background:var(--danger)}.wk-day.is-due .ev1{background:var(--warn)}
   .chat-chips{grid-template-columns:repeat(2,minmax(0,1fr))}
   .dock{gap:4px;padding:6px 8px}
-  .dock-it:hover .app-tile,.dock-it:hover + .dock-it .app-tile,.dock-it:has(+ .dock-it:hover) .app-tile{transform:none}
   .win-bar{height:48px;padding-top:env(safe-area-inset-top,0px)}
   .cc,.nc{left:12px;right:12px;width:auto;bottom:calc(var(--dock-h) + 8px)}
 }

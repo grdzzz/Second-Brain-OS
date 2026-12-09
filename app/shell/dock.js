@@ -27,7 +27,7 @@ const item = (id) => {
   const m = registry.get(id);
   const w = wm.list().find((x) => x.appId === id);
   const active = wm.focusedId() === id;
-  return `<button class="dock-it ${w ? 'open' : ''} ${active ? 'active' : ''} ${w?.minimized ? 'min' : ''}${hop(id)}" data-app="${id}" draggable="true" aria-label="${esc(m.name)}" data-tip="${esc(m.name)}${w?.minimized ? ' (minimizada)' : ''}">${appTile(id, { color: appColor(id), fallback: icon(m.icon, 20) })}</button>`;
+  return `<button class="dock-it ${w ? 'open' : ''} ${active ? 'active' : ''} ${w?.minimized ? 'min' : ''}${hop(id)}" data-app="${id}" draggable="true" aria-label="${esc(m.name)}${w?.minimized ? ' (minimizada)' : ''}">${appTile(id, { color: appColor(id), fallback: icon(m.icon, 20) })}</button>`;
 };
 export function render() {
   if (!root) return;
@@ -35,7 +35,8 @@ export function render() {
   const openOnly = wm.list().map((w) => w.appId).filter((id) => !pin.includes(id) && registry.get(id));
   const a = appearance();
   root.querySelector('.dock-wrap').classList.toggle('autohide', !!a.dockAutohide);
-  root.querySelector('.dock').innerHTML = `<button class="dock-it ln-it ${document.querySelector('.osp.launch') ? 'on' : ''}" data-launch aria-label="Todas las aplicaciones" data-tip="Todas las aplicaciones">${launcherTile(registry.all().filter((m) => m.enabled).map((m) => m.id))}</button><span class="dock-sep"></span>${pin.map(item).join('')}${openOnly.length ? '<span class="dock-sep"></span>' + openOnly.map(item).join('') : ''}`;
+  root.querySelector('.dock').innerHTML = `<button class="dock-it ln-it ${document.querySelector('.osp.launch') ? 'on' : ''}" data-launch aria-label="Todas las aplicaciones">${launcherTile(registry.all().filter((m) => m.enabled).map((m) => m.id))}</button><span class="dock-sep"></span>${pin.map(item).join('')}${openOnly.length ? '<span class="dock-sep"></span>' + openOnly.map(item).join('') : ''}`;
+  mag.relayout();
   renderTray();
 }
 // Claude usage pill (bottom-left, always visible on desktop/tablet): this app's own use
@@ -84,9 +85,96 @@ function showTip(el) {
   document.body.append(tipEl);
   const r = el.getBoundingClientRect();
   tipEl.style.left = Math.max(6, Math.min(innerWidth - tipEl.offsetWidth - 6, r.left + r.width / 2 - tipEl.offsetWidth / 2)) + 'px';
-  tipEl.style.top = r.top - tipEl.offsetHeight - (el.classList.contains('dock-it') ? 30 : 10) + 'px'; // dock tiles zoom up on hover
+  tipEl.style.top = r.top - tipEl.offsetHeight - 10 + 'px';
 }
 const hideTip = () => { tipEl?.remove(); tipEl = null; };
+
+
+// macOS-style magnification (3.7.1). Every frame, each tile's scale is a smooth cosine of its
+// distance to the (eased) pointer, measured on the tiles' RESTING positions — so growing never
+// moves what is measured and there is no hover feedback loop. Neighbours slide apart (translateX)
+// and the dock widens by the same amount (padding grows symmetrically, so resting centres stay put).
+// transform/padding only, one rAF loop that stops itself; mouse only; off with motion off.
+const mag = (() => {
+  const MAX = 1.62, REACH = 2.7;                     // peak scale; influence radius in tile widths
+  let dock, items = [], basePad = 0, w = 0, dirty = true, raf = 0, last = 0;
+  let px = 0, ex = 0, amt = 0, goal = 0, inside = false, padSet = false;
+  const reduced = () => document.documentElement.dataset.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function measure() {
+    // resting centres: dock left + offsetLeft. The dock is centred and its padding grows by the same
+    // amount on both sides, so that sum (a tile's untransformed position) is the same at any zoom
+    const base = dock.getBoundingClientRect().left + dock.clientLeft;
+    items = [...dock.children].map((el) => ({ el, tile: el.classList.contains('dock-it'), c: base + el.offsetLeft + el.offsetWidth / 2 }));
+    const t = items.find((i) => i.tile); w = t ? t.el.offsetWidth : 46;
+    dirty = false;
+  }
+  function apply() {
+    if (dirty) measure();
+    let total = 0;
+    for (const it of items) {
+      let s = 1;
+      if (it.tile && amt > 0.001) {
+        const d = Math.abs(ex - it.c) / (w * REACH);
+        if (d < 1) s = 1 + (MAX - 1) * amt * (Math.cos(Math.PI * d) + 1) / 2;
+      }
+      it.s = s; total += (s - 1) * w;
+    }
+    let run = -total / 2;
+    for (const it of items) {
+      const grow = (it.s - 1) * w;
+      it.el.style.setProperty('--tx', (run + grow / 2).toFixed(2) + 'px');
+      if (it.tile) it.el.style.setProperty('--ms', it.s.toFixed(4));
+      run += grow;
+    }
+    if (total > 0.05) { dock.style.paddingLeft = dock.style.paddingRight = (basePad + total / 2).toFixed(2) + 'px'; padSet = true; }
+    else if (padSet) { dock.style.paddingLeft = dock.style.paddingRight = ''; padSet = false; }
+  }
+  function frame(t) {
+    const dt = Math.min(48, t - (last || t)); last = t;
+    const k = 1 - Math.exp(-dt / 70), kx = 1 - Math.exp(-dt / 38);   // easing time constants (ms)
+    amt += (goal - amt) * k; ex += (px - ex) * kx;
+    if (goal === 0 && amt < 0.004) { amt = 0; apply(); reset(); return; }
+    apply();
+    raf = requestAnimationFrame(frame);
+  }
+  const run = () => { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } };
+  function reset() {
+    raf = 0; dock.classList.remove('mag');
+    for (const it of items) { it.el.style.removeProperty('--tx'); it.el.style.removeProperty('--ms'); }
+    dock.style.paddingLeft = dock.style.paddingRight = ''; padSet = false;
+  }
+  function onMove(e) {
+    if (e.pointerType && e.pointerType !== 'mouse') return;
+    if (dirty) measure();
+    const r = dock.getBoundingClientRect();
+    // zone: the dock plus the space the magnified tiles grow into (above it)
+    const over = e.clientY <= r.bottom + 4 && e.clientY >= r.top - (MAX - 1) * w - 6 && e.clientX >= r.left - 4 && e.clientX <= r.right + 4;
+    if (over) { px = e.clientX; goal = 1; }
+    else leave();
+  }
+  function leave() {
+    if (!inside) return;
+    inside = false; goal = 0; removeEventListener('pointermove', onMove); run();
+  }
+  return {
+    init(el) {
+      dock = el;
+      dock.addEventListener('pointerenter', (e) => {
+        if (e.pointerType !== 'mouse' || reduced()) return;
+        if (!raf) { basePad = parseFloat(getComputedStyle(dock).paddingLeft) || 0; dirty = true; }
+        if (!inside) { inside = true; addEventListener('pointermove', onMove, { passive: true }); }
+        dock.classList.add('mag');
+        if (amt < 0.05) ex = e.clientX;  // fresh entry: start under the pointer, don't slide in
+        px = e.clientX; goal = 1; run();
+      });
+      addEventListener('blur', leave);
+      document.documentElement.addEventListener('mouseleave', leave);
+      addEventListener('resize', () => { dirty = true; });
+    },
+    relayout() { if (!dock) return; dirty = true; if (raf || amt > 0) apply(); },   // tiles were re-rendered
+    stop() { if (!dock) return; inside = false; goal = 0; amt = 0; removeEventListener('pointermove', onMove); cancelAnimationFrame(raf); if (items.length) reset(); raf = 0; },
+  };
+})();
 
 export function mount(container) {
   // one-time: pin the Rutina app for people who already had a dock (easy daily access)
@@ -96,6 +184,7 @@ export function mount(container) {
   root.innerHTML = `<div class="dock-hot"></div><div class="dock-wrap"><nav class="dock glass" aria-label="Dock"></nav></div><div class="tray glass" role="toolbar" aria-label="Sistema"></div><button class="usage glass" data-usage aria-label="Uso de Claude"></button>`;
   render(); renderUsage();
   const dock = root.querySelector('.dock');
+  mag.init(dock);
   bus.on('wm:launch', (id) => {
     if (document.documentElement.dataset.fx === 'perf') return;
     bounce.set(id, Date.now());
@@ -128,7 +217,7 @@ export function mount(container) {
   });
   // drag to reorder pinned apps
   let dragId = null;
-  on(dock, 'dragstart', '[data-app]', (e, b) => { dragId = b.dataset.app; hideTip(); });
+  on(dock, 'dragstart', '[data-app]', (e, b) => { dragId = b.dataset.app; hideTip(); mag.stop(); });
   on(dock, 'dragover', '[data-app]', (e, b) => { if (dragId && pinned().includes(b.dataset.app)) { e.preventDefault(); b.classList.add('drop'); } });
   on(dock, 'dragleave', '[data-app]', (e, b) => b.classList.remove('drop'));
   on(dock, 'drop', '[data-app]', (e, b) => {

@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.7.1 — Dock mucho más fluido
+- **Ampliación del dock como en macOS**: los iconos crecen de forma continua según lo cerca que
+  esté el ratón (no a saltos), siguiéndolo con suavidad. Los vecinos se apartan para no taparse y el
+  dock se ensancha con ellos. Al salir, todo vuelve a su tamaño con suavidad.
+- Ya no aparece la etiqueta con el nombre de la app al pasar el ratón por el dock.
+- El saltito al abrir una app se suma al aumento (ya no «salta» de tamaño al terminar).
+- Sin tirones: los iconos se miden en su posición de reposo, así que crecer no cambia lo que se
+  mide. Solo con ratón; con animaciones desactivadas no se amplía.
+
 ## 3.7.0 — Más Apple: barra de menús, isla dinámica y Mission Control
 - **Barra de menús** arriba, como en macOS: logo (Acerca de, Ajustes, Módulos, Mission Control,
   Mostrar escritorio, Cerrar todas), el nombre de la app activa con su menú (minimizar, maximizar,
