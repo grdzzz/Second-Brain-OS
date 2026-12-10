@@ -572,6 +572,23 @@ try {
   ok('Claude tool call created a real event', created2);
   ok('chat profile is the specialist', (await page.inputValue('.win[data-app=chat] #ch-profile')) === 'calendario');
 
+  // ---- 10b. Jarvis: local answers from real data, validated writes, memory guard, ZERO Claude calls
+  {
+    const c0 = await ev(() => window.__mockCalls.length);
+    await ev(() => window.__sbos.wm.open('jarvis')); await page.waitForSelector('#jv-q');
+    const jask = async (q) => { await page.fill('#jv-q', q); await page.press('#jv-q', 'Enter'); await page.waitForTimeout(400); return page.evaluate(() => [...document.querySelectorAll('.jv-msg.ai .jv-b')].at(-1)?.innerText || ''); };
+    const r1 = await jask('apunta una tarea de Xarxes para el viernes');
+    const made = await ev(async () => { const { store } = await import('./app/core/store.js'); return store.col('tasks').all().some((t) => t.title === 'Tarea de Xarxes' && t.due); });
+    const r2 = await jask('qué me queda pendiente');
+    const r3 = await jask('recuerda que mi contraseña es 1234');
+    const r4 = await jask('recuerda que me gusta estudiar por la noche');
+    const memOk = await ev(async () => { const { store } = await import('./app/core/store.js'); await store.load(['jmemory']); const a = store.col('jmemory').all(); return a.some((m) => /estudiar por la noche/.test(m.text)) && !a.some((m) => /1234/.test(m.text)); });
+    const r5 = await jask('estoy agobiado');
+    const calls = (await ev(() => window.__mockCalls.length)) - c0;
+    ok('Jarvis: task created + listed, sensitive memory refused, mood check-in, zero Claude calls', made && /Tarea de Xarxes/.test(r1) && /Tarea de Xarxes/.test(r2) && /no lo guardo/.test(r3) && /recordaré/.test(r4) && memOk && /cómo estás/i.test(r5) && calls === 0, JSON.stringify({ made, memOk, calls }));
+    await ev(() => window.__sbos.wm.close('jarvis', true));
+  }
+
   // ---- 11. launcher + module toggle keeps data
   await page.click('.dock [data-launch]');
   await page.waitForSelector('.launch .d-ico');

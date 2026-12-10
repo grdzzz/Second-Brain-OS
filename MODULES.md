@@ -19,6 +19,7 @@
 | finance | Finanzas | `#finance` | money, recurring | `summary()` feeds the desktop widget; recurring rules → `occurrences()` / `applyRecurring()` |
 | assistants | Asistentes IA | `#assistants` | assistants, achats | |
 | routine | Rutina | `#rutina` | habits, habitlog | logic in `core/routine.js` (slots, seeded reminder times, streaks); widget `routine` |
+| jarvis | Jarvis | `#jarvis` | jmemory (+ meta `jarvisChat`, `jarvisProfile`) | LOCAL assistant, never calls Claude: `core/jarvis-brain.js` = pure intent parser (unit-tested in `tests/jarvis.test.mjs`); reads via `core/calendar.js`/store, writes via `os-tools` (`create_task`, `complete_task`, `search`) and `cal.createLocal`; memory refuses passwords/banking/health (`isSensitive`), forgetting asks first; «Preguntar a Claude (usa tokens)» only on an explicit click |
 | browser | Navegador | `#navegador` | browse (`hist` + `research` docs) | desktop app → `host:claude_browser` + `sample` agent with page tools; elsewhere Google tab / `claude.ai/new?q=` fallback |
 | workout | Entreno | `#entreno` | workouts (+ meta `workoutRest`) | routines are data in `workout.js` (`ROUTINES`); doc `cur_<routine>` = session in progress |
 | focus | Concentración | `#focus` | focus | timer service in `core/timer.js`; focus mode in `shell/focusmode.js`; Pomodoros logged as `sessions` (source `focus`) |

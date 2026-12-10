@@ -121,6 +121,12 @@ export const MANIFESTS = [
     commands: [{ label: 'Rutina de hoy', icon: 'sun', params: {} }, { label: 'Añadir hábito a la rutina', icon: 'plus', params: { action: 'new' } }],
   },
   {
+    id: 'jarvis', name: 'Jarvis', icon: 'bot', version: '1.0.0', route: 'jarvis', group: 'tools', category: 'herramientas', color: '#36d6ff',
+    description: 'Tu IA personal local: tu día, deberes, exámenes, notas y memoria, sin gastar tokens de Claude.',
+    load: () => import('./jarvis.js'), kinds: ['jmemory'], deps: [],
+    commands: [{ label: 'Preguntar a Jarvis', icon: 'bot', params: {} }, { label: 'Jarvis: qué tengo hoy', icon: 'calendar', params: { text: 'qué tengo hoy' } }],
+  },
+  {
     id: 'workout', name: 'Entreno', icon: 'dumbbell', version: '1.0.0', route: 'entreno', group: 'tools', category: 'personal', color: '#34c77b',
     description: 'Tus rutinas de PUSH y PIERNA en casa: series, kg y reps guardados, descanso con temporizador, técnica y progresión.',
     load: () => import('./workout.js'), kinds: ['workouts'], deps: [],

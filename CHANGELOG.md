@@ -1,5 +1,30 @@
 # Changelog
 
+## 3.11.0 — Jarvis, tu IA local (sin gastar tokens)
+- **Nueva app: Jarvis.** Un asistente personal que vive dentro del Segundo Ordenador y **no llama a
+  Claude**: todo lo responde con código local a partir de tus datos reales, así que no gasta tokens.
+  - **Tu día:** «qué tengo hoy / mañana / esta semana / el viernes». Al abrirlo te hace un resumen:
+    lo siguiente que tienes, entregas próximas, próximo examen y media.
+  - **Deberes y tareas:** lo pendiente del Planificador y de tus deberes de Google Calendar.
+    - «Apunta una tarea de Xarxes para el viernes» la crea con fecha.
+    - «He hecho la tarea de Xarxes» la marca como hecha. Si es un deber de Google, te lleva a Notas y
+      deberes para ponerlo en gris con ✅.
+  - **Exámenes y notas:** próximos exámenes (Planificador y calendario), tu media y tu nota por
+    asignatura desde la hoja de Calificaciones.
+  - **Calendario y notas:** «crea un evento quedada el sábado a las 17:00», «apunta una idea: …»,
+    «busca subnetting».
+  - **Memoria a largo plazo:** «recuerda que…», «qué recuerdas de mí», «olvida que…». Nunca guarda
+    contraseñas, datos bancarios ni de salud, y para olvidar pide confirmación. Tiene un panel
+    «Perfil y memoria» con tu edad, estudios, centro e intereses, que rellenas tú.
+  - **Te cuida:** si dices que estás agobiado o cansado, primero te pregunta cómo estás y te ofrece
+    ver solo lo urgente o una pausa de 5 minutos.
+  - **Atajos:** abre apps («abre el calendario») y arranca un Pomodoro («pon un pomodoro de 25 min
+    de Xarxes»).
+  - **Voz opcional:** lee las respuestas en voz alta con la voz de tu propio equipo, sin internet.
+  - Si algo no se puede responder con tus datos, lo dice y te ofrece «Preguntar a Claude (usa
+    tokens)». Solo se usa si lo pulsas tú.
+  - Nunca se inventa fechas, notas ni exámenes: si no está en tus datos, lo dice.
+
 ## 3.10.1 — Notas en tres columnas, Biblioteca tipo Finder y Calendario macOS
 - **Notas en tres columnas** (en ventanas anchas), como la app Notas: a la izquierda Todas, Favoritas,
   tus carpetas y etiquetas con su número de notas; en medio la lista; a la derecha el editor. En
