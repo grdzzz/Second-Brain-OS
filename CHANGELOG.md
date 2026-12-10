@@ -1,5 +1,27 @@
 # Changelog
 
+## 3.9.0 — Todos los iconos estilo macOS, Ajustes nuevos y widgets animados
+- **Todos los iconos al estilo macOS**, dibujados con volumen (degradados, luces y sombras):
+  - **Chats con Claude** usa el destello naranja de Claude sobre fondo crema, como la app de Claude
+    para Mac. La marca de Claude sale también en el título «Chats con Claude» del escritorio, en la
+    barra de menús y en la isla dinámica.
+  - Chuletas (hoja con subrayador), Notas y deberes (birrete), Flashcards (fichas rayadas), Simulador
+    (examen con marca verde), Retos (puzle con rayo), Asistentes IA (robot), Entreno (mancuerna),
+    Módulos (cuadrícula de colores), Avisos (campana) y Panel clásico (tarjetas con gráficos).
+  - Cada icono tiene sus propios degradados, así no se rompen cuando una ventana está minimizada.
+- **Ajustes rediseñados como los Ajustes del Sistema de macOS**: barra lateral con buscador y
+  secciones con iconos de colores (Perfil, Apariencia, Escritorio y dock, Claude e IA, Google
+  Calendar, Móvil y avisos, Asignaturas, Datos y copias, Rendimiento, Acerca de). Se ve una sección
+  a la vez con su cabecera. El buscador encuentra ajustes por palabras («zona horaria», «idioma»,
+  «copias»…) y con Intro abre el primero. En ventanas estrechas las secciones pasan a una fila arriba.
+- **Botón de widgets nuevo**: cuando el panel está plegado, una pastilla de cristal con cuatro
+  cuadritos de colores que laten, el número de widgets activos y una flecha. Al pasar el ratón se
+  separan y se vuelven círculos. Al abrir, el panel entra con un muelle y los widgets aparecen en
+  cascada; al plegarlo, sale deslizándose.
+- **Arreglado Calificaciones**: salía una asignatura falsa «Asignatura» con el error «Unable to parse
+  range: 'Asignatura'!A4:AJ48». Era la fila de cabecera repetida de la hoja Resumen. Ahora se saltan
+  las cabeceras y cualquier fila que no sea una pestaña de asignatura (y se limpia de la caché).
+
 ## 3.8.2 — Claude corrige las preguntas abiertas y más iconos macOS
 - **Simulador de exámenes**: Claude corrige tus respuestas abiertas y cortas. Da nota parcial (en
   cuartos), acepta respuestas correctas redactadas de otra forma y te dice qué está bien y qué

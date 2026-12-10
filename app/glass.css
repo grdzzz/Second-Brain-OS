@@ -548,3 +548,76 @@ html[data-fx=perf] .lg-light,html[data-motion=off] .lg-light{display:none}
 .win-ico .ag.af,.mb-ico .ag.af,.folder-tile i b .ag.af{width:100%;height:100%}
 .ex-ai{color:var(--text2);padding:8px 10px;border-radius:10px;background:var(--accent-soft);border:1px solid var(--accent-line)}
 .ex-ai svg{vertical-align:-2px;margin-right:4px;color:var(--accent)}
+
+/* ---------- 3.9.0 widgets button + panel motion ---------- */
+.desk-widgets.collapsed{padding:4px;border-radius:22px}
+.wg-expand{height:auto;padding:7px 12px 7px 7px;gap:10px;border-radius:18px;color:var(--text);background:none;border:0;cursor:pointer;font:inherit;transition:background var(--t-fast),transform var(--t) var(--spring)}
+.wg-expand:hover{background:var(--fill-2)}
+.wg-expand:active{transform:scale(.96)}
+.wgx-ic{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:3px;width:32px;height:32px;padding:5px;border-radius:10px;background:linear-gradient(160deg,var(--fill-3),var(--fill-1));box-shadow:inset 0 0 0 .5px var(--stroke-2),inset 0 1px 0 var(--lg-low)}
+.wgx-ic i{border-radius:4px;transition:transform .45s var(--spring2),border-radius .3s var(--ease)}
+.wgx-ic i:nth-child(1){background:linear-gradient(160deg,var(--ring-1b),var(--ring-1a));animation:wgxB 3.2s var(--ease) infinite}
+.wgx-ic i:nth-child(2){background:linear-gradient(160deg,var(--ring-2b),var(--ring-2a));animation:wgxB 3.2s var(--ease) .2s infinite}
+.wgx-ic i:nth-child(3){background:linear-gradient(160deg,var(--ring-3b),var(--ring-3a));animation:wgxB 3.2s var(--ease) .4s infinite}
+.wgx-ic i:nth-child(4){background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 60%,#fff),var(--accent));animation:wgxB 3.2s var(--ease) .6s infinite}
+@keyframes wgxB{0%,70%,100%{transform:scale(1)}80%{transform:scale(.78)}90%{transform:scale(1.08)}}
+.wg-expand:hover .wgx-ic i{animation:none;border-radius:50%}
+.wg-expand:hover .wgx-ic i:nth-child(1){transform:translate(-2px,-2px) scale(1.1)}
+.wg-expand:hover .wgx-ic i:nth-child(2){transform:translate(2px,-2px) scale(1.1)}
+.wg-expand:hover .wgx-ic i:nth-child(3){transform:translate(-2px,2px) scale(1.1)}
+.wg-expand:hover .wgx-ic i:nth-child(4){transform:translate(2px,2px) scale(1.1)}
+.wgx-t{display:flex;flex-direction:column;align-items:flex-start;line-height:1.15;font-size:13px;font-weight:650;letter-spacing:-.01em}
+.wgx-t small{font-size:11px;font-weight:500;color:var(--text3);letter-spacing:0}
+.wgx-ch{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--fill-2);color:var(--text2);transition:transform .35s var(--spring2),background var(--t-fast)}
+.wg-expand:hover .wgx-ch{transform:translateX(-3px);background:var(--fill-3);color:var(--text)}
+.desk.wl .wg-expand:hover .wgx-ch{transform:translateX(3px)}
+/* unfold: the panel springs open and its widgets cascade in; fold: a quick slide out */
+.desk-widgets.wg-in{animation:wgPanelIn .5s var(--spring2) both}
+.desk-widgets.wg-in .wg{animation:wgCardIn .45s var(--spring2) both;animation-delay:calc(var(--i,0) * 45ms + 60ms)}
+.desk-widgets.wg-out{animation:wgPanelOut .2s var(--ease) both}
+@keyframes wgPanelIn{from{opacity:0;transform:translateX(26px) scale(.96)}}
+.desk.wl .desk-widgets.wg-in{animation-name:wgPanelInL}
+@keyframes wgPanelInL{from{opacity:0;transform:translateX(-26px) scale(.96)}}
+@keyframes wgCardIn{from{opacity:0;transform:translateY(12px) scale(.97)}}
+@keyframes wgPanelOut{to{opacity:0;transform:translateX(18px) scale(.97)}}
+html[data-fx=perf] .wgx-ic i,html[data-motion=off] .wgx-ic i{animation:none}
+html[data-motion=off] .desk-widgets.wg-in,html[data-motion=off] .desk-widgets.wg-in .wg{animation:none}
+.wg-head .wg-expand span{flex:none;text-transform:none;letter-spacing:inherit;color:inherit;font-size:inherit;font-weight:inherit}
+.wg-head .wg-expand .wgx-t{font-size:13px;font-weight:650;letter-spacing:-.01em}
+.wg-head .wg-expand .wgx-ch{color:var(--text2)}
+.wg-head .wg-expand:hover .wgx-ch{color:var(--text)}
+
+/* ---------- 3.9.0 Ajustes: System Settings layout ---------- */
+.st-wrap{display:grid;grid-template-columns:232px minmax(0,1fr);height:100%;min-height:0}
+.st-side{display:flex;flex-direction:column;gap:10px;padding:14px 10px;border-right:1px solid var(--stroke);background:linear-gradient(180deg,var(--fill-1),transparent);overflow:auto;min-height:0}
+.st-search{display:flex;align-items:center;gap:7px;height:32px;padding:0 10px;border-radius:10px;background:var(--well);border:1px solid var(--stroke);color:var(--text3)}
+.st-search:focus-within{border-color:var(--accent-line);box-shadow:0 0 0 3px var(--accent-soft)}
+.st-search input{flex:1;min-width:0;border:0;background:none;outline:none;color:var(--text);font:inherit;font-size:13px}
+.st-list{display:flex;flex-direction:column;gap:2px}
+.st-nav{display:flex;align-items:center;gap:10px;width:100%;padding:5px 8px;border:0;border-radius:9px;background:none;color:var(--text);font:inherit;font-size:13.5px;font-weight:500;text-align:left;cursor:pointer;transition:background var(--t-fast)}
+.st-nav:hover{background:var(--fill-2)}
+.st-nav.on{background:var(--accent);color:var(--accent-fg)}
+.st-nav.on .st-ico{box-shadow:0 0 0 1px rgba(255,255,255,.35)}
+.st-ico{display:grid;place-items:center;flex:none;width:var(--s);height:var(--s);border-radius:calc(var(--s) * .26);color:#fff;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 72%,#fff),var(--c) 60%,color-mix(in srgb,var(--c) 84%,#000));box-shadow:inset 0 .5px 0 rgba(255,255,255,.45),0 1px 2px rgba(0,0,0,.25)}
+.st-main{overflow:auto;min-height:0}
+.st-pane{max-width:760px;margin:0 auto;padding:22px 26px 40px;animation:stIn .28s var(--ease) both}
+@keyframes stIn{from{opacity:0;transform:translateY(6px)}}
+.st-head{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+.st-head h1{font-size:24px;margin:0}
+.st-head .sub{color:var(--text2);font-size:13px;margin-top:2px}
+.st-group{background:var(--card-bg);border:1px solid var(--stroke);border-radius:16px;box-shadow:var(--card-shadow);padding:16px 18px;margin-bottom:14px}
+.st-group>.field:last-child,.st-group>p:last-child{margin-bottom:0}
+.st-about{display:flex;gap:16px;align-items:center}
+@container win (max-width:680px){
+  .st-wrap{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+  .st-side{border-right:0;border-bottom:1px solid var(--stroke);padding:10px}
+  .st-list{flex-direction:row;overflow-x:auto;scrollbar-width:none}
+  .st-nav{width:auto;flex:none;padding:5px 10px 5px 6px}
+  .st-pane{padding:16px 14px 32px}
+}
+html[data-motion=off] .st-pane{animation:none}
+@container win (max-width:900px){.st-group .form-grid{grid-template-columns:1fr}}
+.st-group .seg{flex-wrap:nowrap;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.claude-mark{color:#d97757;flex:none;vertical-align:-2px}
+.cm-h{display:inline-flex;align-items:center;gap:6px}
+.mb-b .claude-mark{color:#e0896b}

@@ -10,7 +10,7 @@ import { prefs, appearance, setAppearance } from '../core/prefs.js';
 import * as cal from '../core/calendar.js';
 import * as notify from '../core/notify.js';
 import { SPECIALISTS, defaultDesktop, appColor, badgeFor, markSeen, tileCls } from './apps.js';
-import { appTile, glyph, tileStyle, itemKey } from './appicons.js';
+import { appTile, glyph, tileStyle, itemKey, claudeMark } from './appicons.js';
 import { OS_WIDGETS, DEFAULT_OS_WIDGETS, usableWidget } from '../widgets.js';
 import * as omni from './omnibox.js';
 import * as wm from './wm.js';
@@ -165,6 +165,7 @@ async function renderWidget(id) {
   if (!el || !w) return;
   try { await store.load(w.deps.filter((d) => store.kinds.has(d))); el.innerHTML = await w.render(); decorateWidget(id, el); w.wire?.(el); } catch (e) { console.warn('widget', id, e); el.innerHTML = '<div class="wg-sub">No disponible ahora mismo.</div>'; }
 }
+let unfoldAnim = false; // set right before unfolding: the next render plays the spring-in
 function renderWidgets() {
   const box = root.querySelector('#d-widgets');
   if (!box) return;
@@ -177,7 +178,9 @@ function renderWidgets() {
   desk.classList.toggle('wcol', collapsed);
   desk.classList.toggle('noicons', !a.show.icons);
   if (collapsed) { // folded: one clear button to bring the panel back (nothing else to hit)
-    box.querySelector('.wg-head').innerHTML = `<button class="wg-expand" data-wgact="collapse" title="Mostrar widgets" aria-expanded="false">${icon(a.widgetsSide === 'left' ? 'right' : 'left', 15)}Widgets</button>`;
+    // folded: a glass pill with a live mini-grid (ring colours) that fans out on hover
+    const n = (s.order?.length ? s.order : DEFAULT_OS_WIDGETS).map((id) => OS_WIDGETS.find((w) => w.id === id)).filter((w) => w && usableWidget(w) && !s.hidden[w.id]).length;
+    box.querySelector('.wg-head').innerHTML = `<button class="wg-expand" data-wgact="collapse" title="Mostrar widgets" aria-expanded="false"><span class="wgx-ic" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="wgx-t">Widgets<small>${n} activo${n === 1 ? '' : 's'}</small></span><span class="wgx-ch">${icon(a.widgetsSide === 'left' ? 'right' : 'left', 14)}</span></button>`;
     box.querySelector('.wg-list').innerHTML = '';
     return;
   }
@@ -185,7 +188,8 @@ function renderWidgets() {
   const order = [...new Set([...fresh.filter((id) => id === 'rings' || id === 'routine'), ...(s.order || []), ...fresh])]; // new Anillos / Rutina go first
   const list = order.map((id) => OS_WIDGETS.find((w) => w.id === id)).filter((w) => w && usableWidget(w) && (editWidgets || !s.hidden[w.id]));
   box.querySelector('.wg-head').innerHTML = `<span>Widgets</span>${editWidgets ? `<button class="icon-btn" data-wgact="add" title="Añadir widget">${icon('plus', 15)}</button>` : ''}<button class="icon-btn" data-wgact="edit" title="${editWidgets ? 'Listo' : 'Personalizar widgets'}">${icon(editWidgets ? 'check' : 'sliders', 15)}</button><button class="icon-btn" data-wgact="collapse" title="Plegar panel" aria-expanded="true">${icon(a.widgetsSide === 'left' ? 'left' : 'right', 15)}</button>`;
-  box.querySelector('.wg-list').innerHTML = list.map((w) => `<section class="wg glass-card" data-wg="${w.id}" style="${s.hidden[w.id] ? 'opacity:.45' : ''}">${editWidgets ? `<div class="wg-edit" style="justify-content:flex-end;margin:-4px -4px 4px"><button class="icon-btn" data-wgmv="-1" title="Subir">${icon('up', 14)}</button><button class="icon-btn" data-wgmv="1" title="Bajar">${icon('down', 14)}</button><button class="icon-btn" data-wghide title="${s.hidden[w.id] ? 'Mostrar' : 'Ocultar'}">${icon(s.hidden[w.id] ? 'eye' : 'eyeoff', 14)}</button></div>` : ''}<div class="wg-c"><div class="skel"></div></div></section>`).join('') || '<div class="wg-sub" style="padding:6px">Sin widgets. Pulsa ⚙ para añadir.</div>';
+  box.querySelector('.wg-list').innerHTML = list.map((w) => `<section class="wg glass-card" data-wg="${w.id}" style="--i:${list.indexOf(w)};${s.hidden[w.id] ? 'opacity:.45' : ''}">${editWidgets ? `<div class="wg-edit" style="justify-content:flex-end;margin:-4px -4px 4px"><button class="icon-btn" data-wgmv="-1" title="Subir">${icon('up', 14)}</button><button class="icon-btn" data-wgmv="1" title="Bajar">${icon('down', 14)}</button><button class="icon-btn" data-wghide title="${s.hidden[w.id] ? 'Mostrar' : 'Ocultar'}">${icon(s.hidden[w.id] ? 'eye' : 'eyeoff', 14)}</button></div>` : ''}<div class="wg-c"><div class="skel"></div></div></section>`).join('') || '<div class="wg-sub" style="padding:6px">Sin widgets. Pulsa ⚙ para añadir.</div>';
+  if (unfoldAnim) { unfoldAnim = false; if (document.documentElement.dataset.motion !== 'off') { box.classList.add('wg-in'); setTimeout(() => box.classList.remove('wg-in'), 900); } }
   if (!box.querySelector('.wg-dots')) box.querySelector('.wg-list').insertAdjacentHTML('afterend', '<div class="wg-dots" aria-hidden="true"></div>');
   wireWidgetDots(box);
   for (const w of list) renderWidget(w.id);
@@ -201,7 +205,7 @@ export function render(container) {
     <div class="desk-center">
       <div class="clock" id="clk" ${a.show.clock ? '' : 'hidden'}></div><div class="clock-date" id="clk-date" ${a.show.clock ? '' : 'hidden'}></div>
       <div class="omni" ${a.show.search ? '' : 'hidden'}><div class="omni-box glass">${icon('search', 18)}<input id="omni-q" placeholder="Buscar o preguntar a Claude" autocomplete="off" aria-label="Buscar o preguntar a Claude"><button class="omni-go" data-omni-go aria-label="Ir">${icon('right', 18)}</button></div><div class="omni-res glass" id="omni-res" hidden></div></div>
-      <div class="desk-block glass" id="d-chats"><h4><span>Chats con Claude</span><span>uno por tema · cada uno con sus herramientas</span></h4><div class="chat-chips"></div></div>
+      <div class="desk-block glass" id="d-chats"><h4><span class="cm-h">${claudeMark(15)}Chats con Claude</span><span>uno por tema · cada uno con sus herramientas</span></h4><div class="chat-chips"></div></div>
       <div class="week-strip" id="d-week"></div>
       <div class="quick-row" id="d-quick"></div>
     </div>
@@ -257,7 +261,7 @@ function bgMenu(anchor) {
     { icon: 'link', label: 'Nuevo acceso directo', run: newShortcut },
     { icon: showHidden ? 'eyeoff' : 'eye', label: showHidden ? 'Ocultar elementos ocultos' : 'Mostrar elementos ocultos', run: () => { showHidden = !showHidden; renderIcons(); } },
     '-',
-    { icon: 'sliders', label: 'Personalizar escritorio', run: () => wm.open('settings', { section: 'personalizacion' }) },
+    { icon: 'sliders', label: 'Personalizar escritorio', run: () => wm.open('settings', { section: 'escritorio' }) },
     { icon: 'restore', label: 'Restablecer distribución', run: async () => { if (await confirmDialog('Se recolocan iconos y carpetas como al principio. No se borra ningún dato.', { ok: 'Restablecer' })) { setD({ items: null }); renderIcons(); } } },
   ]);
 }
@@ -351,11 +355,16 @@ function wire() {
   });
   // widgets
   const wbox = root.querySelector('#d-widgets');
-  wbox.addEventListener('click', (e) => { if (wbox.classList.contains('collapsed') && !e.target.closest('[data-wgact]')) setAppearance({ widgetsCollapsed: false }); });
+  wbox.addEventListener('click', (e) => { if (wbox.classList.contains('collapsed') && !e.target.closest('[data-wgact]')) { unfoldAnim = true; setAppearance({ widgetsCollapsed: false }); } });
   on(wbox, 'click', '[data-wgact]', (e, b) => {
     const a = b.dataset.wgact;
     if (a === 'edit') { editWidgets = !editWidgets; renderWidgets(); }
-    if (a === 'collapse') setAppearance({ widgetsCollapsed: !appearance().widgetsCollapsed });
+    if (a === 'collapse') { // fold/unfold with a short exit animation (skipped with motion off)
+      const fold = !appearance().widgetsCollapsed;
+      const still = document.documentElement.dataset.motion === 'off' || document.documentElement.dataset.fx === 'perf';
+      if (fold && !still) { wbox.classList.add('wg-out'); setTimeout(() => { wbox.classList.remove('wg-out'); setAppearance({ widgetsCollapsed: true }); }, 200); }
+      else { unfoldAnim = !fold; setAppearance({ widgetsCollapsed: fold }); }
+    }
     if (a === 'add') { const s = W(); const hidden = OS_WIDGETS.filter((w) => usableWidget(w) && (s.hidden[w.id] || !(s.order || []).includes(w.id))); if (!hidden.length) return toast('Todos los widgets ya están visibles.'); popMenu(b, hidden.map((w) => ({ label: w.title, run: () => { const order = [...new Set([...(s.order || []), w.id])]; store.setMeta('osWidgets', { order, hidden: { ...s.hidden, [w.id]: false } }); renderWidgets(); } }))); }
   });
   on(wbox, 'click', '[data-wgmv]', (e, b) => { const id = b.closest('[data-wg]').dataset.wg; const s = W(); const order = [...(s.order || DEFAULT_OS_WIDGETS)]; const i = order.indexOf(id); const j = i + Number(b.dataset.wgmv); if (i < 0 || j < 0 || j >= order.length) return; [order[i], order[j]] = [order[j], order[i]]; store.setMeta('osWidgets', { order }); renderWidgets(); });

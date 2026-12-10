@@ -15,33 +15,69 @@ import { STUDY_DEFAULTS, defaultStudyLang, setDefaultStudyLang } from '../core/s
 
 let el, ctx, offPrefs = null;
 const offs2 = [];
-export const APP_VERSION = '3.8.2';
+export const APP_VERSION = '3.9.0';
 
-function section(title, body, sub = '', id = '') { return `<div class="card" style="margin-bottom:14px;scroll-margin-top:12px" ${id ? `id="sec-${id}"` : ''}><div class="card-head"><h3>${title}</h3>${sub ? `<span class="act small muted">${sub}</span>` : ''}</div>${body}</div>`; }
 
-async function render() {
+// System-Settings-style layout (3.9.0): a sidebar with search + coloured icons, one pane at a time.
+const PANES = [
+  { id: 'perfil', label: 'Perfil', icon: 'user', c: '#8e8e93', desc: 'Tu nombre y cómo te saluda el escritorio.', keys: 'nombre saludo usuario' },
+  { id: 'personalizacion', label: 'Apariencia', icon: 'sun', c: '#0a84ff', desc: 'Tema, fondo de pantalla, color de acento, efectos de cristal y animaciones.', keys: 'tema oscuro claro fondo wallpaper acento color efectos cristal desenfoque blur opacidad animaciones rendimiento' },
+  { id: 'escritorio', label: 'Escritorio y dock', icon: 'grid', c: '#5e5ce6', desc: 'Iconos, dock, widgets, reloj y qué se ve en el escritorio.', keys: 'iconos dock widgets reloj hora fecha segundos barra de menús isla semana accesos restablecer' },
+  { id: 'ia', label: 'Claude e IA', icon: 'sparkle', c: '#d97757', desc: 'Estado de Claude, calidad del modelo e idioma de todo lo académico.', keys: 'claude ia modelo calidad idioma catalán inglés académico' },
+  { id: 'integraciones', label: 'Google Calendar', icon: 'calendar', c: '#34c759', desc: 'Conexión, calendarios que se sincronizan, zona horaria y frecuencia.', keys: 'google calendar sincronizar calendarios zona horaria conector' },
+  { id: 'movil', label: 'Móvil y avisos', icon: 'bell', c: '#ff9f0a', desc: 'Acceso directo en el iPhone y avisos de exámenes y deberes.', keys: 'iphone móvil atajo pantalla de inicio avisos notificaciones recordatorios' },
+  { id: 'asignaturas', label: 'Asignaturas', icon: 'graduation', c: '#bf5af2', desc: 'Tus asignaturas y sus colores.', keys: 'asignaturas materias colores' },
+  { id: 'datos', label: 'Datos y copias', icon: 'download', c: '#30b0c7', desc: 'Copias de seguridad, exportar e importar, datos de demostración.', keys: 'datos copias seguridad exportar importar backup demo restaurar' },
+  { id: 'rendimiento', label: 'Rendimiento', icon: 'zap', c: '#ff453a', desc: 'Tiempos de carga y errores de esta sesión.', keys: 'rendimiento velocidad errores carga' },
+  { id: 'acerca', label: 'Acerca de', icon: 'info', c: '#636366', desc: 'Versión y lo que hace esta app.', keys: 'versión acerca información' },
+];
+let pane = (() => { try { return localStorage.getItem('sb.settings.pane') || 'personalizacion'; } catch { return 'personalizacion'; } })();
+let query = '';
+const paneIco = (x, size = 30) => `<span class="st-ico" style="--c:${x.c};--s:${size}px">${icon(x.icon, Math.round(size * 0.55))}</span>`;
+const matches = (x) => { const q = query.trim().toLowerCase(); return !q || (x.label + ' ' + x.desc + ' ' + x.keys).toLowerCase().includes(q); };
+function sideList() {
+  const list = PANES.filter(matches);
+  return list.length ? list.map((x) => `<button class="st-nav ${x.id === pane ? 'on' : ''}" data-pane="${x.id}" aria-current="${x.id === pane}">${paneIco(x, 26)}<span>${x.label}</span></button>`).join('') : '<p class="small dim" style="padding:8px 10px">Nada coincide con tu búsqueda.</p>';
+}
+function paneBody(id) {
   const p = prefs();
   const ai = aiStatus();
   const stats = store.meta('aiStats', { calls: 0, inBytes: 0, outChars: 0, ms: 0 });
-  const counts = [...store.kinds].filter((k) => k !== 'texts').map((k) => [k, store.col(k).loaded ? store.col(k).map.size : null]);
-  const hasDemo = [...store.cols.values()].some((c) => c.all().some((x) => x.demo));
-  el.innerHTML = `<div class="page" style="max-width:860px"><div class="page-head st-brand"><img class="st-logo" src="app/logo.webp" alt="" width="56" height="56"><div><h1>Ajustes</h1><div class="sub">Second Brain OS v${APP_VERSION} · esquema de datos v${SCHEMA_VERSION}</div></div></div>
-  ${section('Perfil', `<div class="field"><label class="lbl" for="s-name">Tu nombre (para el saludo)</label><input class="input" id="s-name" value="${esc(p.name)}" style="max-width:320px"></div>`)}
-  ${section('Personalización', personalization(p), '', 'personalizacion')}
-  ${section('Integraciones · Google Calendar', integrations(), '', 'integraciones')}
-  ${section('En el móvil · acceso directo y avisos', mobile(), '', 'movil')}
-  ${section('Inteligencia artificial', `<p class="small muted">Las funciones de IA usan tu cuenta de Claude a través del entorno de Artifacts (sin claves ni pagos extra). Solo se llama a Claude cuando pulsas una acción; nunca al navegar.</p>
-    <div class="cap-box"><div>Estado<br><b>${ai.available === null ? 'comprobando…' : ai.ready ? 'Disponible' : ai.disabled ? 'Sin permiso' : 'No disponible en esta vista'}</b></div><div>Imágenes<br><b>${ai.images ? 'Sí (hasta ' + ai.images.maxCount + ' por petición)' : 'No'}</b></div><div>Peticiones realizadas<br><b>${stats.calls}</b></div><div>Texto enviado<br><b>${fmtBytes(stats.inBytes)}</b></div><div>Tiempo medio<br><b>${stats.calls ? (stats.ms / stats.calls / 1000).toFixed(1) + ' s' : '—'}</b></div></div>
-    <div class="field"><div class="lbl">Calidad del modelo</div><div class="seg">${[['fast', 'Rápida'], ['balanced', 'Equilibrada'], ['max', 'Máxima (resúmenes)']].map(([v, l]) => `<button class="${p.aiQuality === v ? 'on' : ''}" data-q="${v}">${l}</button>`).join('')}</div><div class="hint">Las tareas pequeñas siempre usan el modelo rápido. “Máxima” usa el modelo más capaz para generar resúmenes (más lento).</div></div>
-    <div class="field"><div class="lbl">Idioma de todo lo académico</div><div class="seg">${STUDY_DEFAULTS.map(([v, l]) => `<button class="${defaultStudyLang() === v ? 'on' : ''}" data-slang="${v}">${l}</button>`).join('')}</div><div class="hint">Todo lo académico que escribe Claude va en este idioma: chuletas, resúmenes, exámenes, retos, flashcards, los deberes y notas que apunta en tu calendario y hoja, las sesiones de estudio y las explicaciones de los chats. Lo de la asignatura de Inglés siempre va en inglés. Puedes cambiarlo en cada chuleta, resumen o examen.</div></div>`)}
-  ${section('Asignaturas', `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${subjects().map((s) => `<button class="chip" data-subj="${s.id}"><i class="swatch" style="background:${esc(s.color)}"></i>${esc(s.name)}</button>`).join('') || '<span class="small dim">Aún no hay asignaturas.</span>'}</div><button class="btn btn-sm" data-a="new-subject">${icon('plus', 13)}Nueva asignatura</button>`)}
-  ${section('Datos y copias de seguridad', `${backupsHtml()}<p class="small muted">${store.backend.name === 'cloud' ? 'Tus datos se guardan en el almacenamiento privado de este artifact, visible solo para ti, y se sincronizan entre dispositivos. Los archivos originales (PDF, fotos) se guardan solo en el navegador donde los subiste; el texto extraído sí se sincroniza.' : 'Modo local: tus datos se guardan solo en este navegador (IndexedDB). Exporta copias con regularidad.'}</p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button class="btn btn-primary" data-a="export">${icon('download', 14)}Exportar copia (.json)</button><button class="btn" data-a="import">${icon('upload', 14)}Importar copia</button>
-    ${hasDemo ? `<button class="btn btn-danger" data-a="demo-del">Eliminar datos de demostración</button>` : `<button class="btn btn-ghost" data-a="demo">Cargar datos de demostración</button>`}</div>
-    <details><summary class="small muted">Registros por colección</summary><div class="small" style="columns:2;margin-top:8px">${counts.map(([k, n]) => `<div>${esc(k)}: <b>${n ?? 'sin cargar'}</b></div>`).join('')}</div></details>`)}
-  ${section('Rendimiento', `<div class="cap-box"><div>Arranque de la app<br><b>${perf.boot || '—'} ms</b></div>${Object.entries(perf.views).map(([k, v]) => `<div>${esc(registry.get(k)?.name || k)}<br><b>${v} ms</b></div>`).join('')}</div><p class="small dim">Medido en este dispositivo y sesión (incluye la carga diferida del módulo la primera vez).</p>
-    ${errorLog().length ? `<details><summary class="small" style="color:var(--warn)">${errorLog().length} errores registrados en esta sesión</summary><div class="small dim" style="margin-top:6px">${errorLog().slice(-10).map((e) => `<div>${fmtDateTime(e.t)} · ${esc(e.msg)}</div>`).join('')}</div></details>` : '<p class="small dim">Sin errores en esta sesión.</p>'}`)}
-  </div>`;
+  if (id === 'perfil') return `<div class="st-group"><div class="field"><label class="lbl" for="s-name">Tu nombre (para el saludo)</label><input class="input" id="s-name" value="${esc(p.name)}" style="max-width:320px"></div></div>`;
+  if (id === 'personalizacion') return `<div class="st-group">${personalization(p)}</div>`;
+  if (id === 'escritorio') return `<div class="st-group">${deskPane()}</div>`;
+  if (id === 'integraciones') return `<div class="st-group">${integrations()}</div>`;
+  if (id === 'movil') return `<div class="st-group">${mobile()}</div>`;
+  if (id === 'ia') return `<div class="st-group"><p class="small muted">Las funciones de IA usan tu cuenta de Claude a través del entorno de Artifacts (sin claves ni pagos extra). Solo se llama a Claude cuando pulsas una acción; nunca al navegar.</p>
+    <div class="cap-box"><div>Estado<br><b>${ai.available === null ? 'comprobando…' : ai.ready ? 'Disponible' : ai.disabled ? 'Sin permiso' : 'No disponible en esta vista'}</b></div><div>Imágenes<br><b>${ai.images ? 'Sí (hasta ' + ai.images.maxCount + ' por petición)' : 'No'}</b></div><div>Peticiones realizadas<br><b>${stats.calls}</b></div><div>Texto enviado<br><b>${fmtBytes(stats.inBytes)}</b></div><div>Tiempo medio<br><b>${stats.calls ? (stats.ms / stats.calls / 1000).toFixed(1) + ' s' : '—'}</b></div></div></div>
+    <div class="st-group"><div class="field"><div class="lbl">Calidad del modelo</div><div class="seg">${[['fast', 'Rápida'], ['balanced', 'Equilibrada'], ['max', 'Máxima (resúmenes)']].map(([v, l]) => `<button class="${p.aiQuality === v ? 'on' : ''}" data-q="${v}">${l}</button>`).join('')}</div><div class="hint">Las tareas pequeñas siempre usan el modelo rápido. «Máxima» usa el modelo más capaz para generar resúmenes (más lento).</div></div>
+    <div class="field"><div class="lbl">Idioma de todo lo académico</div><div class="seg">${STUDY_DEFAULTS.map(([v, l]) => `<button class="${defaultStudyLang() === v ? 'on' : ''}" data-slang="${v}">${l}</button>`).join('')}</div><div class="hint">Todo lo académico que escribe Claude va en este idioma: chuletas, resúmenes, exámenes, retos, flashcards, los deberes y notas que apunta en tu calendario y hoja, las sesiones de estudio y las explicaciones de los chats. Lo de la asignatura de Inglés siempre va en inglés.</div></div></div>`;
+  if (id === 'asignaturas') return `<div class="st-group"><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${subjects().map((s) => `<button class="chip" data-subj="${s.id}"><i class="swatch" style="background:${esc(s.color)}"></i>${esc(s.name)}</button>`).join('') || '<span class="small dim">Aún no hay asignaturas.</span>'}</div><button class="btn btn-sm" data-a="new-subject">${icon('plus', 13)}Nueva asignatura</button><p class="small dim" style="margin-top:8px">Toca una asignatura para cambiar su nombre o color.</p></div>`;
+  if (id === 'datos') {
+    const counts = [...store.kinds].filter((k) => k !== 'texts').map((k) => [k, store.col(k).loaded ? store.col(k).map.size : null]);
+    const hasDemo = [...store.cols.values()].some((c) => c.all().some((x) => x.demo));
+    return `<div class="st-group"><p class="small muted" style="margin-top:0">${store.backend.name === 'cloud' ? 'Tus datos se guardan en el almacenamiento privado de este artifact, visible solo para ti, y se sincronizan entre dispositivos. Los archivos originales (PDF, fotos) se guardan solo en el navegador donde los subiste; el texto extraído sí se sincroniza.' : 'Modo local: tus datos se guardan solo en este navegador (IndexedDB). Exporta copias con regularidad.'}</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" data-a="export">${icon('download', 14)}Exportar copia (.json)</button><button class="btn" data-a="import">${icon('upload', 14)}Importar copia</button>
+      ${hasDemo ? `<button class="btn btn-danger" data-a="demo-del">Eliminar datos de demostración</button>` : `<button class="btn btn-ghost" data-a="demo">Cargar datos de demostración</button>`}</div></div>
+      <div class="st-group">${backupsHtml()}</div>
+      <div class="st-group"><details><summary class="small muted">Registros por colección</summary><div class="small" style="columns:2;margin-top:8px">${counts.map(([k, n]) => `<div>${esc(k)}: <b>${n ?? 'sin cargar'}</b></div>`).join('')}</div></details></div>`;
+  }
+  if (id === 'rendimiento') return `<div class="st-group"><div class="cap-box"><div>Arranque de la app<br><b>${perf.boot || '—'} ms</b></div>${Object.entries(perf.views).map(([k, v]) => `<div>${esc(registry.get(k)?.name || k)}<br><b>${v} ms</b></div>`).join('')}</div><p class="small dim">Medido en este dispositivo y sesión (incluye la carga diferida del módulo la primera vez).</p>
+    ${errorLog().length ? `<details><summary class="small" style="color:var(--warn)">${errorLog().length} errores registrados en esta sesión</summary><div class="small dim" style="margin-top:6px">${errorLog().slice(-10).map((e) => `<div>${fmtDateTime(e.t)} · ${esc(e.msg)}</div>`).join('')}</div></details>` : '<p class="small dim">Sin errores en esta sesión.</p>'}</div>`;
+  return `<div class="st-group st-about"><img class="st-logo" src="app/logo.webp" alt="" width="72" height="72"><div><b style="font-size:17px">Second Brain OS</b><div class="small muted">Versión ${APP_VERSION} · esquema de datos v${SCHEMA_VERSION}</div><p class="small" style="margin:8px 0 0">Tu sistema de estudio dentro de Claude: chuletas, resúmenes, exámenes, calendario y más. Todo lo que guardas se queda en este artifact.</p></div></div>`;
+}
+async function render() {
+  if (!PANES.some((x) => x.id === pane)) pane = 'personalizacion';
+  const x = PANES.find((y) => y.id === pane);
+  el.innerHTML = `<div class="st-wrap"><aside class="st-side"><div class="st-search">${icon('search', 14)}<input id="st-q" placeholder="Buscar ajustes" value="${esc(query)}" aria-label="Buscar ajustes" autocomplete="off"></div><nav class="st-list" aria-label="Secciones de Ajustes">${sideList()}</nav></aside>
+    <main class="st-main"><div class="st-pane" id="sec-${x.id}"><header class="st-head">${paneIco(x, 44)}<div><h1>${x.label}</h1><div class="sub">${x.desc}</div></div></header>${paneBody(x.id)}</div></main></div>`;
+}
+function goPane(id) {
+  if (id === 'google') id = 'integraciones';
+  if (!PANES.some((x) => x.id === id)) return;
+  pane = id; try { localStorage.setItem('sb.settings.pane', id); } catch {}
+  render(); if (id === 'integraciones') readPerm();
+  el.querySelector('.st-main')?.scrollTo?.(0, 0);
 }
 
 // ---------- Personalización ----------
@@ -57,8 +93,11 @@ function personalization(p) {
       ${row('Nivel de desenfoque', `<input type="range" min="0" max="40" value="${a.blur}" data-range="blur" ${a.fx === 'perf' ? 'disabled' : ''}>`)}
       ${row('Opacidad de ventanas', `<input type="range" min="0.55" max="0.98" step="0.01" value="${a.winAlpha}" data-range="winAlpha">`)}
     </div>
-    ${row('Animaciones', seg('motion', a.motion, [['normal', 'Normales'], ['reduced', 'Reducidas'], ['off', 'Ninguna']]), 'También se respeta la preferencia de movimiento reducido del sistema.')}
-    <div class="form-grid">
+    ${row('Animaciones', seg('motion', a.motion, [['normal', 'Normales'], ['reduced', 'Reducidas'], ['off', 'Ninguna']]), 'También se respeta la preferencia de movimiento reducido del sistema.')}`;
+}
+function deskPane() {
+  const a = appearance();
+  return `<div class="form-grid">
       ${row('Tamaño de iconos', seg('iconSize', a.iconSize, [['s', 'Pequeño'], ['m', 'Mediano'], ['l', 'Grande']]))}
       ${row('Separación de iconos', seg('iconGap', a.iconGap, [['s', 'Compacta'], ['m', 'Normal'], ['l', 'Amplia']]))}
       ${row('Tamaño del dock', seg('dockSize', a.dockSize, [['s', 'Pequeño'], ['m', 'Mediano'], ['l', 'Grande']]))}
@@ -98,7 +137,7 @@ function mobile() {
     <button class="btn btn-sm" data-m="copy">${icon('copy', 13)}Copiar enlace de la app</button>
     <div class="lbl" style="margin-top:16px">Avisos al móvil</div>
     <p class="small muted" style="margin:2px 0 8px">Una app dentro de Claude no puede mandar notificaciones push por sí sola. Hay dos formas reales: <b>1)</b> una <b>tarea programada de Claude</b> que cada mañana lee tu calendario y te avisa en la <b>app de Claude</b> (se gestiona en claude.ai → Tareas programadas, no aquí); <b>2)</b> los <b>recordatorios de Google Calendar</b>, que puedes activar aquí abajo: activando esto, la app pone avisos a tus exámenes (calendario «examenes» o títulos con «Examen/Control») y a tus deberes y entregas (calendarios tipo «deberes»/«Tasks»). Necesitas la app <b>Google Calendar</b> en el iPhone con las notificaciones permitidas.</p>
-    ${!g.connected ? '<p class="small" style="color:var(--warn)">Conecta antes Google Calendar (arriba).</p>' : `
+    ${!g.connected ? `<p class="small" style="color:var(--warn)">Conecta antes Google Calendar. <button class="btn btn-sm" data-pane="integraciones">Ir a Google Calendar</button></p>` : `
     <div class="form-grid">${row('Exámenes', sel('exam', EXAM_OPTS, p.exam))}${row('Deberes y recordatorios', sel('hw', HW_OPTS, p.hw))}</div>
     <label class="check-row"><input type="checkbox" data-ph-on ${p.on ? 'checked' : ''}> Activar avisos al móvil</label>
     <p class="small dim" style="margin:4px 0 0">${p.on ? `Activo · ${applied} evento(s) con aviso${pend.length ? ` · ${pend.length} pendiente(s), se ponen en la próxima sincronización` : ''}.` : `${pend.length} evento(s) de los próximos 60 días recibirían aviso.`} No se tocan los eventos con avisos que hayas puesto tú, con invitados ni los que se repiten. Al crear un evento en Google desde el Calendario, el campo «Recordatorio» también te avisa en el móvil.</p>`}`;
@@ -190,6 +229,9 @@ async function deleteDemo() {
 }
 
 function wire() {
+  on(el, 'click', '[data-pane]', (e, b) => goPane(b.dataset.pane));
+  on(el, 'input', '#st-q', (e, i) => { query = i.value; el.querySelector('.st-list').innerHTML = sideList(); });
+  on(el, 'keydown', '#st-q', (e, i) => { if (e.key === 'Enter') { const first = PANES.find(matches); if (first) { query = ''; goPane(first.id); } } });
   on(el, 'click', '[data-ap]', (e, b) => {
     const k = b.dataset.ap, v = b.dataset.v;
     if (k === 'theme') setPrefs({ theme: v });
@@ -267,7 +309,7 @@ function wire() {
 }
 
 export default {
-  async mount(root, c) { el = root; ctx = c; await store.load('gcal').catch(() => {}); wire(); render(); readPerm(); if (c.params?.section) setTimeout(() => el.querySelector('#sec-' + c.params.section)?.scrollIntoView({ block: 'start' }), 60); offPrefs = bus.on('prefs', () => el.isConnected && !el.contains(document.activeElement?.closest?.('#s-name') || null) && render()); if (c.params?.action === 'export') doExport(); },
-  onParams(p) { if (p.action === 'export') doExport(); if (p.section) el.querySelector('#sec-' + p.section)?.scrollIntoView({ block: 'start' }); },
+  async mount(root, c) { el = root; ctx = c; await store.load('gcal').catch(() => {}); wire(); render(); readPerm(); if (c.params?.section) goPane(c.params.section); offPrefs = bus.on('prefs', () => el.isConnected && !el.contains(document.activeElement?.closest?.('#s-name') || null) && render()); if (c.params?.action === 'export') doExport(); },
+  onParams(p) { if (p.action === 'export') doExport(); if (p.section) goPane(p.section); },
   unmount() { offPrefs?.(); offPrefs = null; offs2.forEach((f) => f()); offs2.length = 0; },
 };

@@ -267,6 +267,8 @@ try {
     const n = g.needed(ras.map((r) => ({ name: r.name, grade: r.grade, weight: r.weight })), 5);
     return { ras: ras.map((r) => `${r.name}:${r.grade}:${r.weight}:${r.acts.length}`).join(','), need: Math.round(n.value * 100) / 100, safe: g.needed([{ grade: 9, weight: 50 }, { grade: null, weight: 50 }], 5).value };
   });
+  const ps = await ev(async () => { const g = await import('./app/modules/grades.js'); const rows = [['Notas SMR'], [], ['Nota mínima', '', '5'], ['Asignatura', 'RA1', '', '', '', '', '', '', '', '', 'Nota final', 'Estado'], ['Hardware', '9,1', '', '', '', '', '', '', '', '', '9,05', 'Aprobada'], ['Asignatura', '', '', '', '', '', '', '', '', '', '', 'Estado'], ['Xarxes', '', '', '', '', '', '', '', '', '', '', ''], ['Media general', '', '', '', '', '', '', '', '', '', '8,6']]; const r = g.parseSummary(rows, ['Hardware', 'Xarxes', 'Programació']); return r.list.map((x) => x.name).join('|') + ':' + r.avg + ':' + r.min; });
+  ok('grade summary skips repeated header rows (no «Asignatura» subject)', ps === 'Hardware|Xarxes:8.6:5', ps);
   ok('grade book parsed + "needed to pass" maths', gm.ras === 'RA1:9:20:2,RA2:8.37:20:2,RA3:null:60:0' && gm.need === 2.54 && gm.safe === 1, JSON.stringify(gm));
   const wb = await ev(async () => { const { store } = await import('./app/core/store.js'); const a = await store.weeklyBackup(); const b = await store.weeklyBackup(); return { a: !!a, b, last: store.lastWeekly()?.label || '' }; });
   ok('weekly backup: one per week, kept apart from pre-update copies', wb.a && wb.b === null && /^semanal-/.test(wb.last), JSON.stringify(wb));

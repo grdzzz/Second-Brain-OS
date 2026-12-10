@@ -8,7 +8,7 @@
 | library | Biblioteca | `#library` | docs, folders | + chunked `texts` |
 | planner | Planificador | `#planner` | tasks, events, exams, sessions | local study-plan algorithm |
 | school | Notas y deberes | `#school` | homework, grades (+ meta `school` config) | Google Calendar/Sheets/Drive via `mcp`; see below |
-| grades | Calificaciones | `#grades` | — (meta `gradesCache`) | read-only Google Sheets grade book; `parseTab()`, `needed()` pure |
+| grades | Calificaciones | `#grades` | — (meta `gradesCache`) | read-only Google Sheets grade book; `parseSummary()` (skips header rows / non-tab rows), `parseTab()`, `needed()` pure |
 | chat | Chat con Claude | `#chat` | chats | model + effort per message |
 | flashcards | Flashcards | `#flashcards` | cards, decks | local SM-2; Mazos grouped by subject → topic (deck = `subjectId|topic`): subject filter chips (per-device), review a subject / one topic / several picked topics, rename or move a topic; card list filters by subject and topic |
 | exams | Simulador | `#exams` | quizzes | requires library; `quiz.lang` (questions, options, Cert/Fals, Claude feedback) from `core/studylang.js`; open/short answers graded by Claude in one call (`gradeOpen()`: numbered questions, bare or wrapped array, scores in quarters, `ai:true`), retry from the result view (`gradePending()`), self-grading only as fallback |
@@ -23,7 +23,7 @@
 | workout | Entreno | `#entreno` | workouts (+ meta `workoutRest`) | routines are data in `workout.js` (`ROUTINES`); doc `cur_<routine>` = session in progress |
 | focus | Concentración | `#focus` | focus | timer service in `core/timer.js`; focus mode in `shell/focusmode.js`; Pomodoros logged as `sessions` (source `focus`) |
 | modules | Módulos | `#modules` | requests | core |
-| settings | Ajustes | `#settings` | notifs | core; Personalización, Integraciones · Google Calendar, copias internas |
+| settings | Ajustes | `#settings` | notifs | core; System-Settings layout: `PANES` sidebar + search, one pane at a time (`section` param = pane id: perfil, personalizacion, escritorio, ia, integraciones, movil, asignaturas, datos, rendimiento, acerca) |
 
 Every module opens in a window (`shell/wm.js`). Manifest fields (see the header of
 `app/modules/index.js`): `id, name, icon, description, version, route, load, kinds, deps, settings,

@@ -47,22 +47,32 @@ export function parseTab(rows) {
   return out;
 }
 
-export async function refresh() {
-  const c = cfg();
-  if (!c.sheetId) throw { msg: 'Primero conecta tu hoja de notas en «Notas y deberes» → Configurar.' };
-  const S = SERVERS.sheets;
-  const res = await call(S, 'get_values', { spreadsheetId: c.sheetId, range: 'Resumen!A1:L40' }, { read: true, cache: false });
-  const rows = res?.values || [];
+// Resumen tab → subjects. Header rows («Asignatura | … | Estado», possibly repeated) and rows
+// that are not one of the sheet's subject tabs are skipped: reading them as a tab made Sheets
+// fail with «Unable to parse range: 'Asignatura'!A4:AJ48».
+export function parseSummary(rows, tabs = []) {
   const min = num(rows[2]?.[2]) ?? 5;
   const h = rows.findIndex((r) => /asignatura/i.test(String(r?.[0] || '')));
+  const tabKeys = new Set((tabs || []).map(key));
   const list = [];
   let avg = null;
   for (let i = h + 1; h >= 0 && i < rows.length; i++) {
     const r = rows[i] || [];
     if (!r[0]) continue;
     if (/media general/i.test(r[0])) { avg = num(r[10]); continue; }
+    if (/^(asignatura|assignatura|subject|materia|mòdul|modulo|módulo)s?$/i.test(String(r[0]).trim()) || /^estado$/i.test(String(r[11] || '').trim())) continue;
+    if (tabKeys.size && !tabKeys.has(key(r[0]))) continue;
     list.push({ name: String(r[0]).trim(), final: num(r[10]), status: String(r[11] || ''), ras: [] });
   }
+  return { min, avg, list };
+}
+export async function refresh() {
+  const c = cfg();
+  if (!c.sheetId) throw { msg: 'Primero conecta tu hoja de notas en «Notas y deberes» → Configurar.' };
+  const S = SERVERS.sheets;
+  const res = await call(S, 'get_values', { spreadsheetId: c.sheetId, range: 'Resumen!A1:L40' }, { read: true, cache: false });
+  const rows = res?.values || [];
+  const { min, avg, list } = parseSummary(rows, c.tabs);
   for (const s of list) { // one read per subject tab (sequential: gentle on the connector)
     try { const t = await call(S, 'get_values', { spreadsheetId: c.sheetId, range: `${q(s.name)}!A4:AJ48` }, { read: true, cache: false }); s.ras = parseTab(t?.values || []); }
     catch (e) { s.err = connectorError(e, S); }
@@ -86,7 +96,7 @@ function render() {
   const head = `<div class="page-head"><div><h1>Calificaciones</h1><div class="sub">${c.sheetId ? `De tu hoja «${esc(c.sheetName || 'Notas')}» · solo lectura${g.at ? ' · actualizado ' + fmtRel(g.at) : ''}` : 'Lee tu hoja de notas de Google Sheets.'}</div></div>
     <div class="actions">${c.sheetId ? `<a class="btn" href="https://docs.google.com/spreadsheets/d/${encodeURIComponent(c.sheetId)}/edit" target="_blank" rel="noopener noreferrer">${icon('link', 14)}Abrir hoja</a>` : ''}<button class="btn btn-primary" data-a="refresh" ${st.loading || !c.sheetId ? 'disabled' : ''}>${st.loading ? '<span class="spin"></span>' : icon('refresh', 14)}Actualizar</button></div></div>`;
   if (!c.sheetId) { el.innerHTML = `<div class="page">${head}${empty('chart', 'Sin hoja de notas', 'Configura tu hoja en «Notas y deberes» y vuelve aquí.')}<div style="text-align:center"><button class="btn" data-a="school">Ir a Notas y deberes</button></div></div>`; return; }
-  const list = g.subjects || [];
+  const list = (g.subjects || []).filter((x) => !/^(asignatura|assignatura|subject)s?$/i.test(String(x.name).trim())); // old caches (pre-3.9) may hold the header row
   const graded = list.filter((s) => s.final != null);
   const passed = graded.filter((s) => s.final >= g.min).length;
   el.innerHTML = `<div class="page">${head}

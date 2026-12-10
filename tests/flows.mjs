@@ -42,6 +42,7 @@ const go = (r) => openApp(page, r);
 try {
   // demo data
   await go('settings');
+  await page.click('[data-pane=datos]');
   await page.click('[data-a=demo]');
   await page.click('.modal-foot .btn-primary');
   await page.waitForTimeout(600);
@@ -235,6 +236,7 @@ try {
 
   // export full backup
   await go('settings');
+  await page.click('[data-pane=datos]');
   const [dl3] = await Promise.all([page.waitForEvent('download'), page.click('[data-a=export]')]);
   const json = JSON.parse(await readFile(await dl3.path(), 'utf8'));
   ok('backup export valid', json.app === 'second-brain-os' && json.kinds.notes.length >= 1 && Object.keys(json.texts).length >= 2);

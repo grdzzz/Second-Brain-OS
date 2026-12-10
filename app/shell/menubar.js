@@ -9,7 +9,7 @@ import { status as aiStatus } from '../core/ai.js';
 import { timer } from '../core/timer.js';
 import * as cal from '../core/calendar.js';
 import { appearance, applyWallPhase } from '../core/prefs.js';
-import { glyph, tileStyle } from './appicons.js';
+import { glyph, tileStyle, claudeMark } from './appicons.js';
 import { appColor } from './apps.js';
 import * as wm from './wm.js';
 
@@ -80,7 +80,7 @@ function renderClaude() {
   const b = root?.querySelector('[data-mb=claude]');
   if (!b) return;
   const s = aiStatus();
-  b.innerHTML = `${icon('sparkle', 14)}<span class="dot ${busy ? 'busy' : s.available === null ? '' : s.ready ? 'ok' : 'off'}"></span>`;
+  b.innerHTML = `${claudeMark(14)}<span class="dot ${busy ? 'busy' : s.available === null ? '' : s.ready ? 'ok' : 'off'}"></span>`;
   b.title = busy ? 'Claude está trabajando…' : s.available === null ? 'Comprobando Claude…' : s.ready ? 'Claude disponible (tu cuenta)' : 'Claude no disponible en esta vista';
 }
 
@@ -88,7 +88,7 @@ function renderClaude() {
 function activity() {
   if (busy > 0) {
     const s = Math.floor((Date.now() - busySince) / 1000);
-    return { key: 'ai', cls: 'ai', html: `<span class="isl-l"><span class="isl-spark">${icon('sparkle', 14)}</span><b>Claude</b><span class="isl-dim">${s < 3 ? 'pensando…' : 'trabajando · ' + s + ' s'}</span></span><span class="isl-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>` };
+    return { key: 'ai', cls: 'ai', html: `<span class="isl-l"><span class="isl-spark">${claudeMark(14)}</span><b>Claude</b><span class="isl-dim">${s < 3 ? 'pensando…' : 'trabajando · ' + s + ' s'}</span></span><span class="isl-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>` };
   }
   const t = timer.get();
   if (t.running && registry.enabled('focus')) {
