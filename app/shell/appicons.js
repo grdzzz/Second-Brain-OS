@@ -35,6 +35,25 @@ const PAL = {
 };
 
 const DAYS = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
+
+// macOS-style full-bleed artwork (3.8.1): these apps get their own tile surface (--tbg) and an
+// edge-to-edge drawing with its own colours, like the system apps (white Calendar with a red
+// weekday, a reminders-style list, a lined notepad, a clock face, a metal gear).
+const MAC = {
+  calendar: 'linear-gradient(180deg,#ffffff 0%,#f4f4f7 62%,#e4e4ea 100%)',
+  planner: 'linear-gradient(180deg,#ffffff 0%,#f3f3f6 65%,#e3e3e9 100%)',
+  notes: 'linear-gradient(180deg,#ffe46b 0%,#ffcf1f 27%,#e9b400 30%,#fffdf6 30.5%,#f6f2e6 100%)',
+  focus: 'linear-gradient(180deg,#3a3a3e 0%,#1c1c1f 55%,#0b0b0d 100%)',
+  settings: 'linear-gradient(180deg,#a7a7ad 0%,#7b7b82 55%,#55555c 100%)',
+};
+const TICKS = Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * Math.PI * 2, r1 = i % 3 ? 15.4 : 14, r2 = 16.6; return `M${(24 + r1 * Math.sin(a)).toFixed(2)} ${(25 - r1 * Math.cos(a)).toFixed(2)}L${(24 + r2 * Math.sin(a)).toFixed(2)} ${(25 - r2 * Math.cos(a)).toFixed(2)}`; }).join('');
+const MG = {
+  calendar: () => { const d = new Date(); return `<text class="mwd" x="24" y="15.2" font-size="8.2" fill="#ff3b30">${DAYS[d.getDay()]}</text><text class="mnum" x="24" y="40.5" font-size="27" fill="#1d1d1f">${d.getDate()}</text>`; },
+  planner: () => [['#0a84ff', 14], ['#ff453a', 24], ['#ff9f0a', 34]].map(([c, y]) => `<circle cx="13.5" cy="${y}" r="4.3" fill="${c}"/><circle cx="13.5" cy="${y}" r="1.7" fill="#fff" opacity=".9"/><rect x="21" y="${y - 1.4}" width="${y === 24 ? 14 : 18}" height="2.8" rx="1.4" fill="#c7c7cc"/>`).join('') + '<path d="M21 19h18.5M21 29h18.5" stroke="#e5e5ea" stroke-width="1"/>',
+  notes: () => '<g fill="#c9a000" opacity=".55">' + [10, 16, 22, 28, 34, 40].map((x) => `<circle cx="${x - 1}" cy="9" r="1.1"/>`).join('') + '</g><path d="M8 22.5h32M8 28.5h32M8 34.5h32M8 40.5h22" stroke="#d6d2c4" stroke-width="1.2"/><path d="M8 22.5h24" stroke="#8e8a7e" stroke-width="1.8" stroke-linecap="round"/>',
+  focus: () => `<circle cx="24" cy="25" r="18" fill="#fff"/><path d="M24 25V10A15 15 0 0 1 37 32.5z" fill="#ff453a" opacity=".22"/><path d="${TICKS}" stroke="#1d1d1f" stroke-width="1.5" stroke-linecap="round"/><path d="M24 25V13.5" stroke="#1d1d1f" stroke-width="2.4" stroke-linecap="round"/><path d="M24 25l8.6 5" stroke="#ff453a" stroke-width="1.6" stroke-linecap="round"/><circle cx="24" cy="25" r="2" fill="#ff453a"/><rect x="21" y="3.2" width="6" height="3" rx="1.2" fill="#d1d1d6"/>`,
+  settings: () => `<g transform="translate(24 24) scale(1.12) translate(-24 -24)"><path d="${GEAR}" fill="#e8e8ed"/><path d="${GEAR}" fill="none" stroke="#ffffff" stroke-width=".6" opacity=".9"/><circle cx="24" cy="24" r="10.4" fill="#8e8e93"/><circle cx="24" cy="24" r="8.6" fill="#d1d1d6"/><circle cx="24" cy="24" r="4" fill="#636366"/><circle cx="24" cy="24" r="1.6" fill="#3a3a3c"/></g>`,
+};
 function gear() {
   const n = 8, ro = 17, ri = 13, pts = [];
   for (let i = 0; i < n; i++) {
@@ -75,6 +94,7 @@ const bubble = (name) => `<path class="w" d="M13 8h22a7 7 0 0 1 7 7v13a7 7 0 0 1
 
 export const hasGlyph = (key) => !!(G[key] || String(key).startsWith('chat:'));
 export function glyph(key) {
+  if (MG[key]) return `<svg class="ag af" viewBox="0 0 48 48" aria-hidden="true">${MG[key]()}</svg>`;
   const body = G[key] ? G[key]() : String(key).startsWith('chat:') ? bubble(key.slice(5)) : '';
   return body ? `<svg class="ag" viewBox="0 0 48 48" aria-hidden="true">${body}</svg>` : '';
 }
@@ -84,6 +104,8 @@ const defaultColor = (key) => (key === 'avisos' ? '#f05d6c' : registry.get(key)?
 export function tileStyle(key, color) {
   const p = PAL[key];
   const own = p && (!color || !defaultColor(key) || color.toLowerCase() === defaultColor(key).toLowerCase());
+  // macOS-style surfaces keep their look whatever accent the app has (the drawing is the identity)
+  if (MAC[key]) return `--c:${p[1]};--c1:${p[0]};--c2:${p[1]};--a:${p[2]};--tbg:${MAC[key]};`;
   return own ? `--c:${p[1]};--c1:${p[0]};--c2:${p[1]};--a:${p[2]};${p[3] ? `--a2:${p[3]};` : ''}` : `--c:${esc(color || '#8ea2ff')};`;
 }
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.8.1 — Iconos estilo macOS
+- **Calendario** como el de macOS: icono blanco con el día de la semana en rojo y el número del día
+  grande y fino (se actualiza solo cada día).
+- **Planificador** como una lista de recordatorios (círculos azul, rojo y naranja con sus líneas),
+  **Notas** como un bloc con la cabecera amarilla y papel rayado, **Concentración** como una esfera
+  de reloj sobre negro con el tiempo del Pomodoro marcado, y **Ajustes** con un engranaje metálico
+  sobre gris.
+- Estos iconos ocupan todo el cuadrado, como los del sistema, y salen iguales en el dock, el
+  escritorio, el lanzador, las carpetas, la barra de menús y la barra de cada ventana.
+- Todas las esquinas de los iconos usan ahora la curvatura de macOS (≈22,5 %).
+
 ## 3.8.0 — Liquid Glass 2, tipografía Apple y todo lo académico en catalán
 - **Todo lo académico que escribe Claude va en catalán** (lo de Inglés, en inglés). Ya lo hacían
   las chuletas, los resúmenes, los exámenes y los retos; ahora también:
