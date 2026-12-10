@@ -237,8 +237,27 @@ export function split(a, b) { if (!wins.has(b)) open(b).then(() => { snap(a, 'le
 export function home() { for (const w of wins.values()) if (!w.minimized) { w.minimized = true; applyMode(w); notifyVis(w, false); } bus.emit('wm:change'); }
 
 // ---------- pointer interactions ----------
+// In-app view transitions (3.10.1): animate the content ONLY right after a real tab/view switch
+// (a click on a tab-like control), never on ordinary re-renders. The part below the tab bar (or
+// the calendar body) fades and slides in; the header and the tabs themselves stay still.
+const TAB_SEL = '.tabs button, [data-tab], [data-view], [data-tv]';
+function wireViewTransitions(w) {
+  const body = w.el.querySelector('.win-body'); if (!body) return;
+  let at = 0;
+  body.addEventListener('click', (e) => { const t = e.target.closest(TAB_SEL); if (t && !t.classList.contains('on') && !motionOff()) at = performance.now(); }, true);
+  new MutationObserver(() => {
+    if (!at || performance.now() - at > 700) return;
+    at = 0;
+    const tabs = body.querySelector('.tabs');
+    const targets = [];
+    if (tabs) for (let n = tabs.nextElementSibling; n && targets.length < 6; n = n.nextElementSibling) targets.push(n);
+    else { const cb = body.querySelector('.cal-body'); if (cb) targets.push(cb); }
+    targets.forEach((t, i) => t.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 280, delay: i * 30, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'backwards' }));
+  }).observe(body, { childList: true, subtree: true });
+}
 function wire(w) {
   const { el } = w;
+  wireViewTransitions(w);
   el.addEventListener('pointerdown', () => { if (focusedId() !== w.appId) focus(w.appId); }, true);
   el.querySelector('.win-ctl').addEventListener('click', (e) => {
     const b = e.target.closest('[data-w]'); if (!b) return;

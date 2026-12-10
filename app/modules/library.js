@@ -71,9 +71,16 @@ function treeHtml() {
   </nav>`;
 }
 
+// Finder-style document icon: a sheet with a folded corner and a coloured type band
+const KIND_TINT = { pdf: '#ff453a', docx: '#0a84ff', image: '#30b0c7', text: '#8e8e93', paste: '#bf5af2' };
+function docIcon(d, size = 56) {
+  if (d.thumb) return `<span class="fi-thumb" style="width:${size}px;height:${size}px"><img src="${esc(d.thumb)}" alt=""></span>`;
+  const c = KIND_TINT[d.kind] || '#8e8e93', lbl = (KIND_LABEL[d.kind] || 'DOC').slice(0, 5).toUpperCase();
+  return `<svg class="fi-doc" viewBox="0 0 48 60" width="${size * 0.8}" height="${size}" aria-hidden="true"><path d="M6 2h26l12 12v42a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="#fbfbfd" stroke="#c7c7cc" stroke-width="1"/><path d="M32 2v10a2 2 0 0 0 2 2h10" fill="#e5e5ea" stroke="#c7c7cc" stroke-width="1"/><path d="M11 22h26M11 27h26M11 32h20" stroke="#d1d1d6" stroke-width="1.6" stroke-linecap="round"/><rect x="4" y="40" width="40" height="11" fill="${c}"/><text x="24" y="48.4" font-size="7.6" font-weight="700" fill="#fff" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Inter,sans-serif" letter-spacing=".04em">${esc(lbl)}</text></svg>`;
+}
 function rowHtml(d) {
   return `<div class="row" data-open="${d.id}" style="height:52px">
-    ${d.thumb ? `<img src="${esc(d.thumb)}" alt="" style="width:30px;height:30px;border-radius:6px;object-fit:cover">` : `<span style="width:30px;display:grid;place-items:center;color:var(--text3)">${icon(KIND_ICON[d.kind] || 'file', 17)}</span>`}
+    <span class="fi-row-ic">${docIcon(d, 30)}</span>
     <div class="grow"><div class="t">${esc(d.name)}</div><div class="s">${KIND_LABEL[d.kind] || ''} · ${d.status === 'needs_ocr' ? 'pendiente de transcribir' : (d.words || 0).toLocaleString('es') + ' palabras'} · ${fmtRel(d.lastUsedAt || d.updatedAt)}</div></div>
     <span class="hide-sm" style="display:flex;gap:4px">${subjectChip(d.subjectId)}${(d.tags || []).slice(0, 2).map((t) => `<span class="chip">${esc(t)}</span>`).join('')}</span>
     ${st.filter === 'trash' ? `<button class="btn btn-sm" data-a="restore" data-id="${d.id}">${icon('restore', 13)}Restaurar</button><button class="btn btn-sm btn-danger" data-a="purge" data-id="${d.id}">Eliminar</button>`
@@ -103,7 +110,7 @@ function renderMain() {
   const box = main.querySelector('#lib-list');
   if (!list.length) { box.innerHTML = st.filter === 'trash' ? empty('trash', 'La papelera está vacía') : empty('folder', st.q ? 'Sin resultados' : 'Aquí aún no hay documentos', st.q ? 'Prueba con otra búsqueda.' : 'Sube apuntes una vez y reutilízalos en resúmenes, flashcards y exámenes sin volver a procesarlos.'); return; }
   if (st.view === 'grid') {
-    box.innerHTML = `<div class="doc-grid">${list.slice(0, 400).map((d) => `<div class="doc-card" data-open="${d.id}"><div class="doc-thumb">${d.thumb ? `<img src="${esc(d.thumb)}" alt="">` : icon(KIND_ICON[d.kind] || 'file', 28)}</div><div class="doc-info"><div class="t">${d.fav ? '★ ' : ''}${esc(d.name)}</div><div class="s">${KIND_LABEL[d.kind] || ''} · ${fmtRel(d.lastUsedAt || d.updatedAt)}</div></div></div>`).join('')}</div>${list.length > 400 ? '<p class="dim small">Mostrando 400. Usa la búsqueda o la vista de lista.</p>' : ''}`;
+    box.innerHTML = `<div class="doc-grid fi-grid">${list.slice(0, 400).map((d) => `<div class="doc-card fi" data-open="${d.id}" title="${esc(d.name)}"><div class="fi-ic">${docIcon(d, 64)}</div><div class="fi-name">${d.fav ? '★ ' : ''}${esc(d.name)}</div><div class="fi-meta">${KIND_LABEL[d.kind] || ''} · ${fmtRel(d.lastUsedAt || d.updatedAt)}</div></div>`).join('')}</div>${list.length > 400 ? '<p class="dim small">Mostrando 400. Usa la búsqueda o la vista de lista.</p>' : ''}`;
   } else if (list.length > 120) {
     const vl = virtualList(box, { rowH: 54, render: rowHtml });
     vl.update(list);

@@ -35,6 +35,16 @@ function visible() {
   return list.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.updatedAt - a.updatedAt);
 }
 
+// third column (wide windows): Notas-style sources — all, favourites, folders and tags with counts
+function foldersHtml() {
+  const all = notes().all().filter((n) => !n.isTemplate);
+  const tags = [...new Set(all.flatMap((n) => n.tags || []))].sort();
+  const folders = [...new Set(all.map((n) => n.folder).filter(Boolean))].sort();
+  const item = (v, label, ic, n) => `<a class="${st.filter === v ? 'on' : ''}" data-nf="${esc(v)}">${icon(ic, 15)}<span>${esc(label)}</span><span class="cnt">${n}</span></a>`;
+  return `<div class="nf-sec">Notas</div>${item('all', 'Todas', 'note', all.length)}${item('fav', 'Favoritas', 'star', all.filter((n) => n.fav).length)}
+    ${folders.length ? `<div class="nf-sec">Carpetas</div>${folders.map((f) => item('folder:' + f, f, 'folder', all.filter((n) => n.folder === f).length)).join('')}` : ''}
+    ${tags.length ? `<div class="nf-sec">Etiquetas</div>${tags.map((t) => item('tag:' + t, '#' + t, 'tag', all.filter((n) => (n.tags || []).includes(t)).length)).join('')}` : ''}`;
+}
 function listHtml() {
   const all = notes().all().filter((n) => !n.isTemplate);
   const tags = [...new Set(all.flatMap((n) => n.tags || []))].sort();
@@ -73,11 +83,11 @@ function editorHtml() {
 }
 
 function render() {
-  el.innerHTML = `<div class="notes ${st.showAside ? 'show-aside' : ''}"><aside id="n-aside">${listHtml()}</aside><section style="min-height:0;overflow:hidden" id="n-main">${editorHtml()}</section></div>`;
+  el.innerHTML = `<div class="notes three ${st.showAside ? 'show-aside' : ''}"><nav class="n-folders tree" id="n-folders" aria-label="Carpetas y etiquetas">${foldersHtml()}</nav><aside id="n-aside">${listHtml()}</aside><section style="min-height:0;overflow:hidden" id="n-main">${editorHtml()}</section></div>`;
   const ta = el.querySelector('#n-body');
   if (ta) autosize(ta);
 }
-const renderList = () => { const a = el.querySelector('#n-aside'); if (a) a.innerHTML = listHtml(); };
+const renderList = () => { const a = el.querySelector('#n-aside'); if (a) a.innerHTML = listHtml(); const f = el.querySelector('#n-folders'); if (f) f.innerHTML = foldersHtml(); };
 const autosize = (ta) => { ta.style.height = 'auto'; ta.style.height = Math.max(ta.scrollHeight, innerHeight * 0.6) + 'px'; };
 
 function open(id) { curId = id; st.showAside = false; store.setMeta('notesUI', { last: id }); render(); }
@@ -154,6 +164,7 @@ function wire() {
   });
   on(el, 'input', '#n-q', debounce((e) => { st.q = e.target.value; renderList(); const i = el.querySelector('#n-q'); i.focus(); i.selectionStart = i.selectionEnd = i.value.length; }, 100));
   on(el, 'change', '#n-f', (e, s) => { st.filter = s.value; renderList(); });
+  on(el, 'click', '[data-nf]', (e, a) => { st.filter = a.dataset.nf; renderList(); });
   on(el, 'click', '[data-n]', (e, r) => { e.preventDefault(); save.flush?.(); open(r.dataset.n); });
   on(el, 'click', '[data-mode]', (e, b) => { save.flush?.(); st.mode = b.dataset.mode; try { localStorage.setItem('sb-notes-mode', st.mode); } catch {} render(); });
   on(el, 'change', '#n-prev input[type=checkbox]', (e, c) => { const n = notes().get(curId); notes().patch(n.id, { body: toggleTask(n.body, Number(c.dataset.line)) }); });

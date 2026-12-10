@@ -1,5 +1,25 @@
 # Changelog
 
+## 3.10.1 — Notas en tres columnas, Biblioteca tipo Finder y Calendario macOS
+- **Notas en tres columnas** (en ventanas anchas), como la app Notas: a la izquierda Todas, Favoritas,
+  tus carpetas y etiquetas con su número de notas; en medio la lista; a la derecha el editor. En
+  ventanas estrechas vuelve a dos columnas con el selector de siempre.
+- **Biblioteca tipo Finder**: en la vista de iconos, cada documento es una hoja con la esquina doblada
+  y una franja de color con su tipo (PDF en rojo, Word en azul, imagen, texto); las fotos muestran su
+  miniatura. El nombre va debajo, en dos líneas. La vista de lista usa los mismos iconos en pequeño.
+- **Calendario estilo macOS**: el día de hoy en un círculo rojo, cuadrícula más fina, días en
+  minúscula con el número debajo, línea de «ahora» roja y eventos con barra de color y título del
+  mismo color. En la vista Mes, los números van arriba a la derecha y los días de otros meses salen
+  atenuados.
+- **Transiciones al cambiar de pestaña o de vista** (Planificador, Flashcards, Errores, Módulos,
+  vistas del Calendario): el contenido entra con un fundido y un pequeño desplazamiento. Solo cuando
+  cambias de pestaña de verdad, nunca en los redibujados normales.
+- **Degradado en los bordes con scroll**: las listas, el chat y las páginas se desvanecen suavemente
+  por el borde cuando hay más contenido por ver, y el degradado desaparece al llegar al final. Las
+  zonas con cabecera fija solo se desvanecen por abajo.
+- **Centro de control**: los selectores de Efectos y Animaciones ya no se montan ni se cortan. Van
+  debajo de su etiqueta y ocupan todo el ancho, con tres botones iguales.
+
 ## 3.10.0 — Widgets perfectamente fluidos y apps con interior macOS
 - **Widgets, transformación nueva**:
   - Plegar o desplegar el panel ya no redibuja el escritorio: los iconos, los chips y los widgets no

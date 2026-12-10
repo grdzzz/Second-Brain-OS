@@ -701,3 +701,88 @@ html[data-motion=off] .fc.flipped{animation:none}
 .win .kcard:hover{border-color:var(--stroke-2);transform:translateY(-1px)}
 .win .kcard .t{font-weight:600}
 @container win (max-width:640px){.win .page-head h1{font-size:22px}}
+
+/* ---------- 3.10.1 Notas: three columns (sources · list · editor) ---------- */
+.notes.three{grid-template-columns:minmax(0,1fr)}
+.n-folders{display:none}
+@container win (min-width:900px){
+  .notes.three{grid-template-columns:186px 250px minmax(0,1fr)}
+  .notes.three .n-folders{display:flex;flex-direction:column;gap:1px;padding:14px 4px;overflow:auto;background:var(--side-bg);border-right:1px solid var(--stroke)}
+  .notes.three #n-f{display:none}
+}
+@container win (min-width:560px) and (max-width:899.98px){.notes.three{grid-template-columns:250px minmax(0,1fr)}}
+@media (max-width:1023px){.notes.three .n-folders{display:none!important}.notes.three{grid-template-columns:minmax(0,1fr)!important}}
+.n-folders a{gap:9px}
+.n-folders a svg{color:var(--accent);flex:none}
+.n-folders a.on svg{color:var(--accent-fg)}
+.n-folders a span:first-of-type{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nf-sec{font-size:11px;font-weight:650;color:var(--text3);padding:12px 12px 4px;letter-spacing:.02em}
+.nf-sec:first-child{padding-top:2px}
+
+/* ---------- 3.10.1 Biblioteca: Finder-style icon and list views ---------- */
+.fi-grid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px 10px}
+.doc-card.fi{background:none;border:0;border-radius:12px;align-items:center;text-align:center;padding:12px 8px 10px;gap:6px;transition:background var(--t-fast)}
+.doc-card.fi:hover{background:var(--fill-1)}
+.doc-card.fi.sel{background:var(--accent-soft)}
+.fi-ic{height:68px;display:grid;place-items:end center}
+.fi-doc{filter:drop-shadow(0 3px 5px rgba(0,0,0,.3))}
+.fi-thumb{display:block;border-radius:6px;overflow:hidden;box-shadow:0 3px 8px rgba(0,0,0,.35),0 0 0 .5px var(--stroke-2);background:#fff}
+.fi-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.fi-name{font-size:12.5px;font-weight:550;line-height:1.25;max-width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.doc-card.fi.sel .fi-name{background:var(--accent);color:var(--accent-fg);border-radius:5px;padding:0 4px}
+.fi-meta{font-size:11px;color:var(--text3)}
+.fi-row-ic{width:30px;display:grid;place-items:center;flex:none}
+.fi-row-ic .fi-doc{filter:drop-shadow(0 1px 2px rgba(0,0,0,.3))}
+
+/* ---------- 3.10.1 Calendario: macOS Calendar look ---------- */
+.win .cal-top{padding:14px 18px 10px}
+.win .cal-top h2{font-family:var(--font-display);font-size:24px;font-weight:700;letter-spacing:-.028em}
+.win .cal-body{padding:0 18px 18px}
+/* today = red circle, like Calendar.app */
+.win .m-c.today .m-n,.win .y-d span.today{background:var(--cal-today);color:#fff}
+.win .tg-hc.today b{display:grid;place-items:center;width:fit-content;min-width:30px;height:30px;padding:0 6px;margin:2px auto 0;border-radius:15px;background:var(--cal-today);color:#fff}
+.win .tg-hc{background:var(--glass-strong);border-bottom-color:var(--cal-grid);font-size:11.5px;letter-spacing:.02em;text-transform:lowercase}
+.win .tg-hc b{font-family:var(--font-display);font-size:20px;font-weight:600;text-transform:none;margin-top:2px}
+.win .tg-col{border-left-color:var(--cal-grid);background:repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--hh) - 1px),var(--cal-grid) calc(var(--hh) - 1px),var(--cal-grid) var(--hh))}
+.win .tg-col.today{background-color:color-mix(in srgb,var(--cal-today) 2.5%,transparent)}
+.win .tg-gut{color:var(--text3);font-size:10.5px;font-weight:500}
+.win .tg-allday{border-bottom-color:var(--cal-grid)}
+.win .now-line{background:var(--cal-today);height:1.5px}
+.win .now-line::before{background:var(--cal-today);width:9px;height:9px;top:-4px}
+/* events: tinted blocks with a solid colour bar and coloured title */
+.win .blk{border-radius:6px;border-left-width:3.5px;background:color-mix(in srgb,var(--c) 22%,var(--glass-strong));box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--c) 30%,transparent)}
+.win .blk b{color:color-mix(in srgb,var(--c) 55%,var(--text));font-weight:650}
+.win .chipev{border-radius:5px}
+/* month: numbers top-right, thin grid, dimmed days of other months */
+.win .m-grid{border-color:var(--cal-grid);background:transparent;border-radius:12px}
+.win .m-h{border-bottom-color:var(--cal-grid);text-transform:lowercase;font-size:11.5px;letter-spacing:.02em;text-align:right;padding:7px 10px}
+.win .m-c{border-color:var(--cal-grid)}
+.win .m-n{align-self:flex-end;font-weight:600;color:var(--text)}
+.win .m-c.out{background:transparent}
+.win .m-c.out .m-n{opacity:.35}
+.win .y-m{background:transparent;border-color:var(--cal-grid)}
+.win .y-m h4{color:var(--cal-today);font-family:var(--font-display);font-size:15px}
+.win .ag-day.today h4 b{color:var(--cal-today)}
+
+/* ---------- 3.10.1 scroll edge fades (scroll-driven, only while there is more to see) ---------- */
+@property --fade-t{syntax:'<length>';inherits:false;initial-value:0px}
+@property --fade-b{syntax:'<length>';inherits:false;initial-value:0px}
+@keyframes edgeFadeB{from{--fade-b:28px}94%{--fade-b:28px}to{--fade-b:0px}}
+@keyframes edgeFade{from{--fade-t:0px;--fade-b:28px}6%{--fade-t:28px}94%{--fade-b:28px}to{--fade-t:28px;--fade-b:0px}}
+@supports (animation-timeline:scroll()){
+  /* areas with a sticky header (page bodies, calendar, sidebars) only fade at the bottom */
+  html:not([data-fx=perf]) :is(.win-body,.split>aside,.cal-body){
+    animation:edgeFadeB linear both;animation-timeline:scroll(self);
+    -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - var(--fade-b)),transparent 100%);
+    mask-image:linear-gradient(to bottom,#000 calc(100% - var(--fade-b)),transparent 100%)}
+  html:not([data-fx=perf]) :is(.msgs,.notes aside .list,.st-main,.n-folders){
+    animation:edgeFade linear both;animation-timeline:scroll(self);
+    -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--fade-t),#000 calc(100% - var(--fade-b)),transparent 100%);
+    mask-image:linear-gradient(to bottom,transparent 0,#000 var(--fade-t),#000 calc(100% - var(--fade-b)),transparent 100%)}
+}
+/* control center: segmented rows (Efectos, Animaciones) go full width under their label so
+   «Completo · Equilibrado · Rendimiento» never overlap or get cut */
+.cc-row:has(>.seg){flex-direction:column;align-items:stretch;gap:6px}
+.cc-row:has(>.seg)>span{width:auto!important;font-size:12px;font-weight:600;color:var(--text2)}
+.cc-row>.seg{display:flex;width:100%}
+.cc-row>.seg button{flex:1 1 0;min-width:0;padding:0 6px;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;justify-content:center}
