@@ -17,7 +17,7 @@ const quizzes = () => store.col('quizzes');
 // Language of a quiz's content (Catalan by default, English for the English subject; see core/studylang.js)
 const quizLang = (q) => q?.lang || studyLang(q?.subjectId);
 let el, ctx, offs = [], timerInt = null;
-const st = { view: 'list', quizId: null, run: null, attemptIdx: null, busy: false };
+const st = { view: 'list', quizId: null, run: null, attemptIdx: null, busy: false, grading: false };
 const QT = { mcq: 'Opción múltiple', tf: 'Verdadero/Falso', short: 'Respuesta corta', open: 'Desarrollo' };
 
 async function newExamDialog(pre = {}) {
@@ -101,15 +101,8 @@ async function submit(force = false) {
     const answered = open.filter((x) => String(run.answers[x.id] || '').trim());
     open.filter((x) => !String(run.answers[x.id] || '').trim()).forEach((x) => { results[x.id] = { score: 0, feedback: l10n(quizLang(q)).noAnswer }; });
     if (answered.length && aiStatus().ready) {
-      try {
-        const out = await ask(`Corrige estas respuestas de un examen de práctica. Criterios: ${q.config?.criteria || 'precisión y conceptos clave'}.
-${langRule(quizLang(q))}
-Para cada una devuelve {"id", "score": 0 a 1 (permite parciales), "feedback": 1-2 frases concretas sobre qué falta o qué está mal${LANG_NAME[quizLang(q)] ? ' (en ' + LANG_NAME[quizLang(q)] + ')' : ''}, "reason": "knowledge"|"confusion"|"calculation"|"comprehension"|"attention"|"memory" si no es 1}.
-Responde solo con un array JSON.
-${SAFETY}
-${answered.map((x) => `<pregunta id="${x.id}">\nEnunciado: ${x.q}\nRespuesta modelo: ${x.answer}\nRespuesta del estudiante: ${String(run.answers[x.id]).slice(0, 4000)}\n</pregunta>`).join('\n')}`, { task: 'main', json: true });
-        for (const r of Array.isArray(out) ? out : []) if (results[r.id] === undefined && answered.some((x) => x.id === r.id)) results[r.id] = { score: Math.max(0, Math.min(1, Number(r.score) || 0)), feedback: String(r.feedback || ''), reason: r.reason };
-      } catch (e) { toast('No se pudieron corregir con Claude (' + errorText(e) + '). Autocorrígelas.', 'error', 6000); }
+      try { Object.assign(results, await gradeOpen(q, answered, run.answers)); }
+      catch (e) { toast('Claude no pudo corregir las abiertas (' + errorText(e) + '). Pulsa «Corregir con Claude» en el resultado para reintentarlo.', 'error', 7000); }
     }
     for (const x of answered) if (!results[x.id]) { results[x.id] = { score: null, self: true }; selfGrade = true; }
   }
@@ -119,6 +112,54 @@ ${answered.map((x) => `<pregunta id="${x.id}">\nEnunciado: ${x.q}\nRespuesta mod
   st.run = null; st.busy = false; st.view = 'result'; st.attemptIdx = (q.attempts || []).length;
   if (!selfGrade) finalize(q.id, st.attemptIdx);
   render();
+}
+// Claude grades open/short answers in ONE call. Questions are numbered 1..n in the prompt (ids
+// are not echoed back reliably) and the reply may be a bare array or wrapped in an object.
+async function gradeOpen(q, list, answers) {
+  const lang = quizLang(q);
+  const out = await ask(`Eres el profesor que corrige un examen de práctica. Corrige cada respuesta abierta del estudiante comparándola con la respuesta modelo y con los apuntes que la originaron. Criterios: ${q.config?.criteria || 'precisión, conceptos clave y que responda a lo que se pregunta'}.
+${langRule(lang)}
+Sé justo: acepta respuestas correctas aunque estén redactadas de otra forma o sean más breves que el modelo; da puntuación parcial si falta algo; 0 si es incorrecta o no responde a la pregunta.
+Para cada pregunta devuelve {"n": número de la pregunta, "score": 0 a 1 (en pasos de 0.25), "feedback": 1-3 frases concretas: qué está bien y qué falta o está mal${LANG_NAME[lang] ? ' (en ' + LANG_NAME[lang] + ')' : ''}, "reason": "knowledge"|"confusion"|"calculation"|"comprehension"|"attention"|"memory" si score < 1}.
+Responde solo con un array JSON.
+${SAFETY}
+${list.map((x, i) => `<pregunta n="${i + 1}">\nEnunciado: ${x.q}\nRespuesta modelo: ${x.answer}\nRespuesta del estudiante: ${String(answers[x.id] || '').slice(0, 4000)}\n</pregunta>`).join('\n')}`, { task: 'main', json: true });
+  const arr = Array.isArray(out) ? out : Object.values(out || {}).find(Array.isArray) || [];
+  const res = {};
+  arr.forEach((r, i) => {
+    if (!r || typeof r !== 'object') return;
+    const n = Number(r.n ?? r.id ?? r.pregunta);
+    const x = list[Number.isInteger(n) && n >= 1 && n <= list.length ? n - 1 : i] || list.find((y) => y.id === r.id);
+    if (!x || res[x.id]) return;
+    const sc = Math.max(0, Math.min(1, Number(r.score)));
+    if (!Number.isFinite(sc)) return;
+    res[x.id] = { score: Math.round(sc * 4) / 4, feedback: String(r.feedback || ''), reason: r.reason, ai: true };
+  });
+  return res;
+}
+// result view: (re)grade the answers still waiting for a mark
+async function gradePending() {
+  const q = quizzes().get(st.quizId);
+  const idx = st.attemptIdx;
+  const att = q?.attempts?.[idx];
+  if (!att) return;
+  const pending = q.questions.filter((x) => att.results[x.id]?.self && att.results[x.id].score == null);
+  if (!pending.length) return;
+  if (!aiStatus().ready) return toast('Claude no está disponible en esta vista. Ábrelo desde claude.ai para que corrija.', 'error', 6000);
+  st.grading = true; render();
+  try {
+    const got = await gradeOpen(q, pending, att.answers);
+    const cur = quizzes().get(q.id);
+    const attempts = [...cur.attempts];
+    const a2 = { ...attempts[idx], results: { ...attempts[idx].results, ...got } };
+    a2.score = scoreOf(cur, a2);
+    attempts[idx] = a2;
+    quizzes().patch(cur.id, { attempts });
+    const left = cur.questions.filter((x) => a2.results[x.id]?.self && a2.results[x.id].score == null).length;
+    if (!left) finalize(cur.id, idx);
+    toast(left ? `Claude corrigió ${pending.length - left}; quedan ${left} por corregir.` : 'Claude ha corregido tus respuestas abiertas.', left ? 'info' : 'ok', 4000);
+  } catch (e) { toast(errorText(e), 'error', 6000); }
+  st.grading = false; render();
 }
 function scoreOf(q, att) {
   const pts = sum(q.questions.map((x) => x.points || 1));
@@ -193,13 +234,13 @@ function resultView() {
   const topics = topicBreakdown(q, att);
   const weak = topics.filter((t) => t.p < 60);
   return `<div class="page-head"><div><button class="btn btn-sm btn-ghost" data-a="detail">${icon('left', 14)}${esc(q.title)}</button><h1 style="margin-top:6px">Resultado: ${att.score} %</h1><div class="sub">${fmtDateTime(att.at)} · ${Math.round(att.durationSec / 60)} min</div></div><div class="actions"><button class="btn" data-a="start">${icon('refresh', 14)}Repetir</button></div></div>
-    ${needSelf.length ? `<div class="banner warn">${icon('info', 15)}<span>Autocorrige ${needSelf.length} respuesta${needSelf.length > 1 ? 's' : ''} abierta${needSelf.length > 1 ? 's' : ''} comparándolas con la respuesta modelo.</span></div>` : ''}
+    ${needSelf.length ? `<div class="banner warn">${icon('info', 15)}<span class="grow">${needSelf.length} respuesta${needSelf.length > 1 ? 's' : ''} abierta${needSelf.length > 1 ? 's' : ''} sin corregir.</span><button class="btn btn-sm btn-primary" data-a="grade" ${st.grading ? 'disabled' : ''}>${st.grading ? '<span class="spin"></span>Corrigiendo…' : icon('sparkle', 14) + 'Corregir con Claude'}</button></div>` : ''}
     <div class="grid2" style="margin-bottom:14px"><div class="card"><div class="card-head"><h3>Por tema</h3></div><div class="hbars">${topics.map((t) => `<div class="hbar"><span title="${esc(t.t)}">${esc(truncate(t.t, 22))}</span><div class="bar ${t.p < 50 ? 'danger' : t.p < 75 ? 'warn' : ''}"><i style="width:${t.p}%"></i></div><span class="num">${t.p} %</span></div>`).join('')}</div></div>
     <div class="card"><div class="card-head"><h3>Puntos débiles</h3></div>${weak.length ? weak.map((t) => `<div class="mini-row"><span class="grow">${esc(t.t)}</span><span class="s">${t.p} %</span></div>`).join('') + (registry.enabled('errors') ? `<button class="btn btn-sm" style="margin-top:10px" data-a="to-errors">${icon('target', 13)}Ver cuaderno de errores</button>` : '') : '<p class="small dim">Ninguno por debajo del 60 %.</p>'}</div></div>
     ${q.questions.map((x, i) => { const r = att.results[x.id] || {}; const mine = answerText(x, att.answers[x.id], quizLang(q)); const ok = r.score >= 0.75; return `<div class="q-card" style="border-color:${r.score == null ? 'var(--warn)' : ok ? 'color-mix(in srgb,var(--ok) 50%,var(--border))' : 'color-mix(in srgb,var(--danger) 50%,var(--border))'}"><div class="q-num">Pregunta ${i + 1} · ${esc(x.topic)} · ${r.score == null ? 'por autocorregir' : Math.round(r.score * 100) + ' %'}</div><h4>${esc(x.q)}</h4>
       <div class="small"><b>Tu respuesta:</b> ${esc(mine || '(sin respuesta)')}</div><div class="small"><b>Correcta:</b> ${esc(answerText(x, x.answer, quizLang(q)))}</div>
-      ${r.feedback ? `<div class="small muted" style="margin-top:6px">${esc(r.feedback)}</div>` : ''}${x.explanation ? `<details style="margin-top:6px"><summary class="small muted">Explicación</summary><div class="small">${esc(x.explanation)}</div></details>` : ''}
-      ${r.self && r.score == null ? `<div style="display:flex;gap:6px;margin-top:8px"><button class="btn btn-sm" data-self="${x.id}" data-s="1">Correcta</button><button class="btn btn-sm" data-self="${x.id}" data-s="0.5">Parcial</button><button class="btn btn-sm" data-self="${x.id}" data-s="0">Incorrecta</button></div>` : ''}</div>`; }).join('')}`;
+      ${r.feedback ? `<div class="small ${r.ai ? 'ex-ai' : 'muted'}" style="margin-top:6px">${r.ai ? `${icon('sparkle', 12)}<b>Claude:</b> ` : ''}${esc(r.feedback)}</div>` : ''}${x.explanation ? `<details style="margin-top:6px"><summary class="small muted">Explicación</summary><div class="small">${esc(x.explanation)}</div></details>` : ''}
+      ${r.self && r.score == null ? `<div style="display:flex;gap:6px;margin-top:8px;align-items:center;flex-wrap:wrap"><span class="small dim">o autocorrígela:</span><button class="btn btn-sm" data-self="${x.id}" data-s="1">Correcta</button><button class="btn btn-sm" data-self="${x.id}" data-s="0.5">Parcial</button><button class="btn btn-sm" data-self="${x.id}" data-s="0">Incorrecta</button></div>` : ''}</div>`; }).join('')}`;
 }
 
 function render() {
@@ -231,6 +272,7 @@ function wire() {
     if (a === 'detail') { st.view = 'detail'; render(); }
     if (a === 'start') start(st.quizId);
     if (a === 'submit') submit();
+    if (a === 'grade') gradePending();
     if (a === 'abandon' && (await confirmDialog('Se perderán las respuestas de este intento.', { ok: 'Abandonar', danger: true }))) { clearInterval(timerInt); st.run = null; st.view = 'detail'; render(); }
     if (a === 'delete' && (await confirmDialog('¿Eliminar este examen y su historial?', { danger: true, ok: 'Eliminar' }))) { quizzes().remove(st.quizId); st.view = 'list'; render(); }
     if (a === 'to-errors') ctx.navigate('errors');

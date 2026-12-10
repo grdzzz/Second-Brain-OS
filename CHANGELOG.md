@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.8.2 — Claude corrige las preguntas abiertas y más iconos macOS
+- **Simulador de exámenes**: Claude corrige tus respuestas abiertas y cortas. Da nota parcial (en
+  cuartos), acepta respuestas correctas redactadas de otra forma y te dice qué está bien y qué
+  falta, marcado como «Claude:». La corrección es ahora más robusta: las preguntas van numeradas y
+  se acepta la respuesta de Claude aunque llegue envuelta en un objeto (antes, en ese caso, todas
+  quedaban para autocorregir).
+- Si Claude no puede corregir al entregar (sin conexión, límite, vista sin Claude), el resultado
+  muestra **«Corregir con Claude»** para reintentarlo. Autocorregir queda solo como alternativa.
+- **Más iconos al estilo macOS**: Biblioteca (libro abierto sobre naranja), Finanzas (tarjeta y
+  moneda de euro sobre negro), Navegador (globo azul con cursor sobre cielo claro), Calificaciones
+  (barras de colores sobre blanco), Rutina (amanecer sobre el horizonte), Errores (diana con dardo)
+  y Proyectos (tablero con notas de colores).
+
 ## 3.8.1 — Iconos estilo macOS
 - **Calendario** como el de macOS: icono blanco con el día de la semana en rojo y el número del día
   grande y fino (se actualiza solo cada día).

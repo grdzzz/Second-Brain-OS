@@ -11,7 +11,7 @@
 | grades | Calificaciones | `#grades` | — (meta `gradesCache`) | read-only Google Sheets grade book; `parseTab()`, `needed()` pure |
 | chat | Chat con Claude | `#chat` | chats | model + effort per message |
 | flashcards | Flashcards | `#flashcards` | cards, decks | local SM-2; Mazos grouped by subject → topic (deck = `subjectId|topic`): subject filter chips (per-device), review a subject / one topic / several picked topics, rename or move a topic; card list filters by subject and topic |
-| exams | Simulador | `#exams` | quizzes | requires library; `quiz.lang` (questions, options, Cert/Fals, Claude feedback) from `core/studylang.js` |
+| exams | Simulador | `#exams` | quizzes | requires library; `quiz.lang` (questions, options, Cert/Fals, Claude feedback) from `core/studylang.js`; open/short answers graded by Claude in one call (`gradeOpen()`: numbered questions, bare or wrapped array, scores in quarters, `ai:true`), retry from the result view (`gradePending()`), self-grading only as fallback |
 | retos | Retos | `#retos` | challenges | requires library; ONE Claude call per set (`task:'main'`, JSON) → mini-games emparejar (concept rows + slot, definitions pool)/ordenar/clasificar/completar/intruso; CSS prefix `rx-` (`rt-` belongs to Rutina); validation, shuffles and scoring are pure (`retos-engine.js`, unit-tested); optional contrarreloj (60 s/reto, speed bonus); rounds < 75 % go to the mistakes notebook; uploads go through `core/docs.js addFiles` (they land in the Biblioteca); language via `core/studylang.js` |
 | errors | Errores | `#errors` | mistakes | |
 | notes | Notas | `#notes` | notes | |

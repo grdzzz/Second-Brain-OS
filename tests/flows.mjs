@@ -171,6 +171,28 @@ try {
   await page.click('[data-rv="1"]');
   ok('error review flow', true);
 
+  // open answers: Claude grades them (numbered questions, reply wrapped in an object); on failure → retry button
+  await page.evaluate(() => { window.__mockJson = { title: 'Examen obert', questions: [{ type: 'open', q: 'Explica què és un switch', answer: 'Dispositiu de capa 2 que commuta trames per adreça MAC', topic: 'Xarxes', points: 2 }] }; window.__mockGrade = { correccions: [{ n: 1, score: 0.75, feedback: 'Bé, però falta dir que treballa a la capa 2.' }] }; });
+  await go('exams');
+  for (const back of ['detail', 'list']) if (await page.locator(`.page-head [data-a=${back}]`).count()) await page.click(`.page-head [data-a=${back}]`);
+  await page.click('[data-a=new]');
+  await page.click('.modal [name=doc] >> nth=0');
+  await page.click('.modal-foot .btn-primary');
+  await page.waitForSelector('[data-a=start]', { timeout: 8000 });
+  await page.click('[data-a=start]');
+  await page.fill('[data-text]', 'Un aparell que connecta ordinadors i envia les dades pel port correcte segons la MAC.');
+  await page.click('[data-a=submit]');
+  await page.waitForSelector('text=Resultado', { timeout: 8000 });
+  ok('open answer graded by Claude', /Resultado: 75 %/.test(await page.locator('h1').textContent()) && /Claude/.test(await page.locator('.ex-ai').first().textContent()));
+  await page.click('[data-a=start]');
+  await page.fill('[data-text]', 'Connecta equips.');
+  await page.evaluate(() => { window.__mockFail = { code: 'overloaded', message: 'overloaded' }; window.__mockGrade = [{ n: 1, score: 0.25, feedback: 'Massa breu.' }]; });
+  await page.click('[data-a=submit]');
+  await page.waitForSelector('[data-a=grade]', { timeout: 8000 });
+  await page.click('[data-a=grade]');
+  await page.waitForSelector('.ex-ai', { timeout: 8000 });
+  ok('retry: «Corregir con Claude» grades pending answers', /Resultado: 25 %/.test(await page.locator('h1').textContent()) && !(await page.locator('[data-a=grade]').count()));
+
   // assistants
   await go('assistants');
   await shot('assistants');

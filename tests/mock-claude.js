@@ -34,6 +34,7 @@
     else if (/Genera ahora la chuleta en (\d+)/.test(text0)) out = summary(Number(text0.match(/Genera ahora la chuleta en (\d+)/)[1]));
     else if (/Escribe ahora el resumen completo/.test(text0)) out = resumen();
     else if (/Clasifica su mensaje/.test(text0)) out = JSON.stringify(mockClassify(text0));
+    else if (/corrige un examen de práctica/.test(text0) && window.__mockGrade) out = JSON.stringify(window.__mockGrade);
     else if (/JSON/.test(text0)) out = JSON.stringify(window.__mockJson || []);
     else out = 'Respuesta de prueba.';
     for (let i = 40; i < out.length; i += 60) {
