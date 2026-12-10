@@ -20,7 +20,7 @@ const meta = () => store.meta('dock', { pinned: DEFAULT_PINNED });
 const pinned = () => (meta().pinned || DEFAULT_PINNED).filter((id) => registry.get(id)?.enabled);
 export function togglePin(id) { const p = meta().pinned || DEFAULT_PINNED; store.setMeta('dock', { pinned: p.includes(id) ? p.filter((x) => x !== id) : [...p, id] }); render(); }
 
-let root, tipEl;
+let root, tipEl, tipAnchor = null;
 const bounce = new Map(); // appId -> launch time: the icon hops while its window opens (3.7.0)
 const hop = (id) => { const t = bounce.get(id); if (!t) return ''; const ms = Date.now() - t; if (ms > 1000) { bounce.delete(id); return ''; } return ` bounce" style="--hop:-${ms}ms`; };
 const item = (id) => {
@@ -76,18 +76,20 @@ export function renderTray() {
     <button class="tray-b" data-sys="notifs" data-tip="Notificaciones" aria-label="Notificaciones">${icon('bell', 16)}${unread ? `<span class="badge-n">${unread > 99 ? '99+' : unread}</span>` : ''}</button>
     <button class="tray-b" data-sys="cc" data-tip="Centro de control" aria-label="Centro de control">${icon('sliders', 16)}</button>
     <button class="tray-b tray-clock" data-sys="clock" data-tip="Abrir calendario"><b>${esc(clockText(now))}</b><small>${now.toLocaleDateString(undefined, { day: '2-digit', month: '2-digit', year: 'numeric' })}</small></button>`;
+  if (tipAnchor && !tipAnchor.isConnected) hideTip(); // the hovered tray button was re-rendered
 }
 
 function showTip(el) {
   hideTip();
   const text = el.dataset.tip; if (!text) return;
   tipEl = Object.assign(document.createElement('div'), { className: 'tip glass', textContent: text });
+  tipAnchor = el;
   document.body.append(tipEl);
   const r = el.getBoundingClientRect();
   tipEl.style.left = Math.max(6, Math.min(innerWidth - tipEl.offsetWidth - 6, r.left + r.width / 2 - tipEl.offsetWidth / 2)) + 'px';
   tipEl.style.top = r.top - tipEl.offsetHeight - 10 + 'px';
 }
-const hideTip = () => { tipEl?.remove(); tipEl = null; };
+const hideTip = () => { tipEl?.remove(); tipEl = null; tipAnchor = null; };
 
 
 // macOS-style magnification (3.7.1). Every frame, each tile's scale is a smooth cosine of its

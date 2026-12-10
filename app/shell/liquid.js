@@ -6,9 +6,19 @@ const SEL = '.btn:not(:disabled), .chat-chip, .wk-day, .quick-btn, .wg, .tray-b,
 let light, cur = null, raf = 0, px = 0, py = 0;
 const off = () => { const d = document.documentElement.dataset; return d.fx === 'perf' || d.motion === 'off' || d.wm !== 'desktop'; };
 function hide() { cur = null; light?.classList.remove('on'); }
+// instant hide (no fade): the control under the light was removed, re-rendered or moved
+function cut() { if (!light) return; light.classList.add('cut'); hide(); requestAnimationFrame(() => requestAnimationFrame(() => light.classList.remove('cut'))); }
+// after a click the hovered control often disappears (closes a panel, re-renders a list, opens a
+// window on top): re-check a few times that the light still sits on the control under the pointer
+function recheck() {
+  if (!cur) return;
+  const t = document.elementFromPoint(px, py)?.closest?.(SEL) || null;
+  if (!cur.isConnected || t !== cur) { cut(); if (t && !off()) { cur = t; light.style.borderRadius = getComputedStyle(t).borderRadius; light.classList.add('on'); raf ||= requestAnimationFrame(frame); } }
+  else raf ||= requestAnimationFrame(frame);
+}
 function frame() {
   raf = 0;
-  if (!cur || !cur.isConnected) return hide();
+  if (!cur || !cur.isConnected) return cut();
   const r = cur.getBoundingClientRect(); // follows hover lifts/scales of the control itself
   light.style.width = r.width + 'px'; light.style.height = r.height + 'px';
   light.style.transform = `translate(${r.left}px,${r.top}px)`;
@@ -35,5 +45,7 @@ export function initLiquid() {
   addEventListener('pointermove', onMove, { passive: true });
   addEventListener('scroll', hide, { capture: true, passive: true });
   addEventListener('blur', hide);
+  addEventListener('click', () => { for (const ms of [0, 90, 220, 420]) setTimeout(recheck, ms); }, true);
+  addEventListener('keydown', () => setTimeout(recheck, 60), true);
   document.documentElement.addEventListener('mouseleave', hide);
 }

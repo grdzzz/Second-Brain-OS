@@ -43,9 +43,9 @@ try {
   // widgets panel: fold → a visible button brings it back; the clock stays centred on screen
   const cx = () => ev(() => { const r = document.querySelector('#clk').getBoundingClientRect(); return Math.round(r.left + r.width / 2 - innerWidth / 2); });
   const c0 = await cx();
-  await page.click('[data-wgact=collapse]'); await page.waitForTimeout(400);
+  await page.click('[data-wgact=collapse]'); await page.waitForTimeout(900);
   const c1 = await cx(); const btnVis = await page.locator('.wg-expand').isVisible();
-  await page.click('.wg-expand'); await page.waitForTimeout(400);
+  await page.click('.wg-expand'); await page.waitForTimeout(900);
   ok('widgets fold/unfold and clock stays centred', btnVis && (await page.locator('.wg-list .wg').count()) > 3 && Math.abs(c0) <= 1 && Math.abs(c1) <= 1, JSON.stringify({ c0, c1, btnVis }));
   ok('greeting uses name', /Quim/.test(await page.locator('#clk-date').textContent()));
   await shot('os-desktop');

@@ -158,14 +158,113 @@ function wireWidgetDots(box) {
     box.querySelectorAll('.wg-dots i').forEach((d, k) => d.classList.toggle('on', k === i));
   }); }, { passive: true });
 }
+// ---- fit the desktop to the screen on PC (3.9.1): no page scroll ----
+// Widgets: grouped into pages that fit the panel height (Apple «Smart Stack»): wheel or dots flip
+// pages with a vertical slide. Centre column: if it is taller than the screen, its blocks are
+// zoomed down together (never below 60 %) instead of scrolling.
+let wgPage = 0, pagT = 0, fitT = 0;
+const wide = () => innerWidth >= 1024;
+function schedulePaginate() { cancelAnimationFrame(pagT); pagT = requestAnimationFrame(() => paginateWidgets()); }
+function paginateWidgets(dir = 0) {
+  const box = root?.querySelector('#d-widgets');
+  if (!box || box.classList.contains('collapsed')) return;
+  const list = box.querySelector('.wg-list'); if (!list) return;
+  const cards = [...list.querySelectorAll('.wg')];
+  let pager = box.querySelector('.wg-pages');
+  cards.forEach((c) => { c.style.display = ''; });
+  list.classList.remove('paged');
+  if (!wide() || editWidgets || list.scrollHeight <= list.clientHeight + 1) { pager?.remove(); return; }
+  if (!pager) { pager = document.createElement('div'); pager.className = 'wg-pages'; list.after(pager); }
+  list.classList.add('paged');
+  const avail = list.clientHeight, gap = parseFloat(getComputedStyle(list).rowGap) || 10;
+  const pages = []; let curP = [], h = 0;
+  for (const c of cards) { const ch = c.offsetHeight; if (curP.length && h + gap + ch > avail) { pages.push(curP); curP = []; h = 0; } h += (curP.length ? gap : 0) + ch; curP.push(c); }
+  if (curP.length) pages.push(curP);
+  wgPage = Math.max(0, Math.min(pages.length - 1, wgPage));
+  cards.forEach((c) => { c.style.display = pages[wgPage].includes(c) ? '' : 'none'; });
+  pager.innerHTML = pages.length > 1 ? pages.map((_, i) => `<button class="${i === wgPage ? 'on' : ''}" data-wgp="${i}" aria-label="Página ${i + 1} de ${pages.length}"></button>`).join('') : '';
+  if (dir && !stillMotion()) pages[wgPage].forEach((c, i) => c.animate([{ opacity: 0, transform: `translateY(${dir * 22}px) scale(.98)` }, { opacity: 1, transform: 'none' }], { duration: 380, delay: i * 35, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'backwards' }));
+  if (!list.__pg) {
+    list.__pg = true; let lock = 0;
+    list.addEventListener('wheel', (e) => {
+      if (!list.classList.contains('paged') || Math.abs(e.deltaY) < 4) return;
+      e.preventDefault();
+      if (Date.now() < lock) return; lock = Date.now() + 520;
+      const n = box.querySelectorAll('.wg-pages button').length; const d = e.deltaY > 0 ? 1 : -1;
+      if (wgPage + d < 0 || wgPage + d >= n) return;
+      wgPage += d; paginateWidgets(d);
+    }, { passive: false });
+  }
+}
+function fitCenter() {
+  const c = root?.querySelector('.desk-center'); if (!c) return;
+  const kids = [...c.children];
+  kids.forEach((k) => { k.style.zoom = ''; });
+  if (!wide()) return;
+  const cs = getComputedStyle(c), pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+  for (let i = 0, z = 1; i < 3; i++) {
+    const need = c.scrollHeight - pad, have = c.clientHeight - pad;
+    if (need <= have + 1) break;
+    z = Math.max(0.6, z * (have / need));
+    kids.forEach((k) => { k.style.zoom = z.toFixed(3); });
+    if (z <= 0.6) break;
+  }
+}
+const scheduleFit = () => { clearTimeout(fitT); fitT = setTimeout(() => { fitCenter(); schedulePaginate(); }, 60); };
 const W = () => store.meta('osWidgets', { order: DEFAULT_OS_WIDGETS, hidden: {}, collapsed: false });
 async function renderWidget(id) {
   const el = root.querySelector(`[data-wg="${id}"] .wg-c`);
   const w = OS_WIDGETS.find((x) => x.id === id);
   if (!el || !w) return;
-  try { await store.load(w.deps.filter((d) => store.kinds.has(d))); el.innerHTML = await w.render(); decorateWidget(id, el); w.wire?.(el); } catch (e) { console.warn('widget', id, e); el.innerHTML = '<div class="wg-sub">No disponible ahora mismo.</div>'; }
+  try { await store.load(w.deps.filter((d) => store.kinds.has(d))); el.innerHTML = await w.render(); decorateWidget(id, el); w.wire?.(el); schedulePaginate(); } catch (e) { console.warn('widget', id, e); el.innerHTML = '<div class="wg-sub">No disponible ahora mismo.</div>'; }
 }
-let unfoldAnim = false; // set right before unfolding: the next render plays the spring-in
+// Pill ⇄ panel morph (3.9.1): the SAME glass surface grows from the small button into the full
+// panel (and shrinks back) by animating its clip-path between the two rectangles, Apple's
+// «fluid» curve; the content fades in while it grows and the centre column slides over (FLIP).
+// Collapse/expand re-render the desktop, so the starting geometry is carried across in `morph`.
+const EASE_FLUID = 'cubic-bezier(.32,.72,0,1)';
+let morph = null; // { from: DOMRect, center: DOMRect, dir: 'open'|'close' }
+let lastPill = { w: 150, h: 50 };
+const stillMotion = () => document.documentElement.dataset.motion === 'off' || document.documentElement.dataset.fx === 'perf' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+const insetBetween = (outer, inner, r) => `inset(${(inner.top - outer.top).toFixed(1)}px ${(outer.right - inner.right).toFixed(1)}px ${(outer.bottom - inner.bottom).toFixed(1)}px ${(inner.left - outer.left).toFixed(1)}px round ${r}px)`;
+function slideCenter(before) {
+  const c = root?.querySelector('.desk-center'); if (!c || !before) return;
+  const now = c.getBoundingClientRect(); const dx = before.left + before.width / 2 - (now.left + now.width / 2);
+  if (Math.abs(dx) > 1) c.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: 560, easing: EASE_FLUID });
+}
+function playOpen(box) {
+  const m = morph; morph = null;
+  if (!m || stillMotion()) return;
+  const to = box.getBoundingClientRect(); const R = parseFloat(getComputedStyle(box).borderTopLeftRadius) || 24;
+  box.animate([{ clipPath: insetBetween(to, m.from, m.r) }, { clipPath: `inset(0px 0px 0px 0px round ${R}px)` }], { duration: 560, easing: EASE_FLUID });
+  [...box.querySelectorAll('.wg-head, .wg:not([style*="display: none"]), .wg-pages')].forEach((c, i) => c.animate([{ opacity: 0, transform: 'translateY(-8px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 120 + i * 40, easing: EASE_FLUID, fill: 'backwards' }));
+  slideCenter(m.center);
+}
+function closeToPill(box, done) {
+  if (stillMotion()) return done();
+  const from = box.getBoundingClientRect(); const desk = root.querySelector('#desk').getBoundingClientRect();
+  const left = appearance().widgetsSide === 'left';
+  const top = desk.top + 22, x = left ? desk.left + 22 : desk.right - 22 - lastPill.w;
+  const pill = { top, left: x, right: x + lastPill.w, bottom: top + lastPill.h };
+  const R = parseFloat(getComputedStyle(box).borderTopLeftRadius) || 24;
+  [...box.children].forEach((c) => c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'ease-out', fill: 'forwards' }));
+  const center = root.querySelector('.desk-center')?.getBoundingClientRect();
+  const a = box.animate([{ clipPath: `inset(0px 0px 0px 0px round ${R}px)` }, { clipPath: insetBetween(from, pill, Math.min(lastPill.h / 2, 26)) }], { duration: 420, easing: EASE_FLUID, fill: 'forwards' });
+  a.onfinish = () => { morph = { dir: 'close', center }; done(); };
+}
+function playPill(box) {
+  const m = morph; morph = null;
+  const r = box.getBoundingClientRect(); if (r.width) lastPill = { w: r.width, h: r.height };
+  if (!m || stillMotion()) return;
+  box.querySelector('.wg-expand')?.animate([{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: EASE_FLUID });
+  slideCenter(m.center);
+}
+function openFromPill(box) {
+  wgPage = 0;
+  const from = box.getBoundingClientRect();
+  morph = { dir: 'open', from, r: parseFloat(getComputedStyle(box).borderTopLeftRadius) || 22, center: root.querySelector('.desk-center')?.getBoundingClientRect() };
+  setAppearance({ widgetsCollapsed: false });
+}
 function renderWidgets() {
   const box = root.querySelector('#d-widgets');
   if (!box) return;
@@ -180,8 +279,9 @@ function renderWidgets() {
   if (collapsed) { // folded: one clear button to bring the panel back (nothing else to hit)
     // folded: a glass pill with a live mini-grid (ring colours) that fans out on hover
     const n = (s.order?.length ? s.order : DEFAULT_OS_WIDGETS).map((id) => OS_WIDGETS.find((w) => w.id === id)).filter((w) => w && usableWidget(w) && !s.hidden[w.id]).length;
-    box.querySelector('.wg-head').innerHTML = `<button class="wg-expand" data-wgact="collapse" title="Mostrar widgets" aria-expanded="false"><span class="wgx-ic" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="wgx-t">Widgets<small>${n} activo${n === 1 ? '' : 's'}</small></span><span class="wgx-ch">${icon(a.widgetsSide === 'left' ? 'right' : 'left', 14)}</span></button>`;
+    box.querySelector('.wg-head').innerHTML = `<button class="wg-expand" data-wgact="collapse" title="Mostrar widgets" aria-expanded="false"><span class="wgx-t">Widgets<small>${n} activo${n === 1 ? '' : 's'}</small></span><span class="wgx-ch">${icon(a.widgetsSide === 'left' ? 'right' : 'left', 14)}</span></button>`;
     box.querySelector('.wg-list').innerHTML = '';
+    requestAnimationFrame(() => playPill(box));
     return;
   }
   const fresh = OS_WIDGETS.map((w) => w.id).filter((id) => !(s.order || []).includes(id) && DEFAULT_OS_WIDGETS.includes(id));
@@ -189,10 +289,11 @@ function renderWidgets() {
   const list = order.map((id) => OS_WIDGETS.find((w) => w.id === id)).filter((w) => w && usableWidget(w) && (editWidgets || !s.hidden[w.id]));
   box.querySelector('.wg-head').innerHTML = `<span>Widgets</span>${editWidgets ? `<button class="icon-btn" data-wgact="add" title="Añadir widget">${icon('plus', 15)}</button>` : ''}<button class="icon-btn" data-wgact="edit" title="${editWidgets ? 'Listo' : 'Personalizar widgets'}">${icon(editWidgets ? 'check' : 'sliders', 15)}</button><button class="icon-btn" data-wgact="collapse" title="Plegar panel" aria-expanded="true">${icon(a.widgetsSide === 'left' ? 'left' : 'right', 15)}</button>`;
   box.querySelector('.wg-list').innerHTML = list.map((w) => `<section class="wg glass-card" data-wg="${w.id}" style="--i:${list.indexOf(w)};${s.hidden[w.id] ? 'opacity:.45' : ''}">${editWidgets ? `<div class="wg-edit" style="justify-content:flex-end;margin:-4px -4px 4px"><button class="icon-btn" data-wgmv="-1" title="Subir">${icon('up', 14)}</button><button class="icon-btn" data-wgmv="1" title="Bajar">${icon('down', 14)}</button><button class="icon-btn" data-wghide title="${s.hidden[w.id] ? 'Mostrar' : 'Ocultar'}">${icon(s.hidden[w.id] ? 'eye' : 'eyeoff', 14)}</button></div>` : ''}<div class="wg-c"><div class="skel"></div></div></section>`).join('') || '<div class="wg-sub" style="padding:6px">Sin widgets. Pulsa ⚙ para añadir.</div>';
-  if (unfoldAnim) { unfoldAnim = false; if (document.documentElement.dataset.motion !== 'off') { box.classList.add('wg-in'); setTimeout(() => box.classList.remove('wg-in'), 900); } }
+  if (morph?.dir === 'open') requestAnimationFrame(() => { paginateWidgets(); playOpen(box); });
   if (!box.querySelector('.wg-dots')) box.querySelector('.wg-list').insertAdjacentHTML('afterend', '<div class="wg-dots" aria-hidden="true"></div>');
   wireWidgetDots(box);
   for (const w of list) renderWidget(w.id);
+  schedulePaginate();
 }
 
 export function render(container) {
@@ -355,15 +456,17 @@ function wire() {
   });
   // widgets
   const wbox = root.querySelector('#d-widgets');
-  wbox.addEventListener('click', (e) => { if (wbox.classList.contains('collapsed') && !e.target.closest('[data-wgact]')) { unfoldAnim = true; setAppearance({ widgetsCollapsed: false }); } });
+  on(wbox, 'click', '[data-wgp]', (e, b) => { const i = Number(b.dataset.wgp); if (i === wgPage) return; const d = i > wgPage ? 1 : -1; wgPage = i; paginateWidgets(d); });
+  // keep the centre column fitted whenever its content or the screen changes
+  const center = root.querySelector('.desk-center');
+  if (center) { new MutationObserver(scheduleFit).observe(center, { childList: true, subtree: true }); scheduleFit(); }
+  wbox.addEventListener('click', (e) => { if (wbox.classList.contains('collapsed') && !e.target.closest('[data-wgact]')) openFromPill(wbox); });
   on(wbox, 'click', '[data-wgact]', (e, b) => {
     const a = b.dataset.wgact;
     if (a === 'edit') { editWidgets = !editWidgets; renderWidgets(); }
-    if (a === 'collapse') { // fold/unfold with a short exit animation (skipped with motion off)
-      const fold = !appearance().widgetsCollapsed;
-      const still = document.documentElement.dataset.motion === 'off' || document.documentElement.dataset.fx === 'perf';
-      if (fold && !still) { wbox.classList.add('wg-out'); setTimeout(() => { wbox.classList.remove('wg-out'); setAppearance({ widgetsCollapsed: true }); }, 200); }
-      else { unfoldAnim = !fold; setAppearance({ widgetsCollapsed: fold }); }
+    if (a === 'collapse') { // the pill grows into the panel / the panel shrinks into the pill
+      if (appearance().widgetsCollapsed) openFromPill(wbox);
+      else closeToPill(wbox, () => setAppearance({ widgetsCollapsed: true }));
     }
     if (a === 'add') { const s = W(); const hidden = OS_WIDGETS.filter((w) => usableWidget(w) && (s.hidden[w.id] || !(s.order || []).includes(w.id))); if (!hidden.length) return toast('Todos los widgets ya están visibles.'); popMenu(b, hidden.map((w) => ({ label: w.title, run: () => { const order = [...new Set([...(s.order || []), w.id])]; store.setMeta('osWidgets', { order, hidden: { ...s.hidden, [w.id]: false } }); renderWidgets(); } }))); }
   });
@@ -384,6 +487,7 @@ function wire() {
 let started = false;
 export function startLive() {
   if (started) return; started = true;
+  addEventListener('resize', scheduleFit);
   const tick = () => { renderClock(); bus.emit('clock'); };
   const schedule = () => { const a = appearance(); const ms = a.showSeconds ? 1000 - (Date.now() % 1000) : 60000 - (Date.now() % 60000); setTimeout(() => { tick(); schedule(); }, ms + 15); };
   schedule();

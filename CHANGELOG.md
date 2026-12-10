@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.9.1 — Widgets que se transforman y escritorio sin scroll
+- **El botón de widgets se transforma en el panel**: ya no aparece un panel nuevo. El mismo cristal
+  crece de forma fluida desde la pastilla hasta el tamaño final (curva «fluida» de Apple), con los
+  widgets apareciendo mientras crece, y al plegarlo se encoge de vuelta hasta la pastilla. La
+  columna central se desliza a su sitio en vez de saltar. Quitado el icono de los cuatro cuadros:
+  la pastilla es ahora «Widgets · N activos» con su flecha, y crece un poco al pasar el ratón.
+- **Escritorio sin scroll en el ordenador**: la columna central (reloj, buscador, chats, semana y
+  accesos rápidos) se ajusta sola al alto de la pantalla, reduciéndose en proporción si hace falta.
+  Los widgets se agrupan en **páginas que caben enteras** (como las pilas de widgets de Apple): se
+  cambia de página con la rueda del ratón o con los puntos, con un deslizamiento vertical.
+- **Arreglado**: al pulsar un botón que desaparece (cerrar un panel, redibujar una lista, abrir una
+  ventana encima), el brillo que sigue al ratón se quedaba un momento flotando en el sitio antiguo.
+  Ahora se va al instante y salta al botón que de verdad queda bajo el ratón. Lo mismo con las
+  etiquetas de la bandeja, que se redibuja cada segundo.
+
 ## 3.9.0 — Todos los iconos estilo macOS, Ajustes nuevos y widgets animados
 - **Todos los iconos al estilo macOS**, dibujados con volumen (degradados, luces y sombras):
   - **Chats con Claude** usa el destello naranja de Claude sobre fondo crema, como la app de Claude

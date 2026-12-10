@@ -554,34 +554,11 @@ html[data-fx=perf] .lg-light,html[data-motion=off] .lg-light{display:none}
 .wg-expand{height:auto;padding:7px 12px 7px 7px;gap:10px;border-radius:18px;color:var(--text);background:none;border:0;cursor:pointer;font:inherit;transition:background var(--t-fast),transform var(--t) var(--spring)}
 .wg-expand:hover{background:var(--fill-2)}
 .wg-expand:active{transform:scale(.96)}
-.wgx-ic{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:3px;width:32px;height:32px;padding:5px;border-radius:10px;background:linear-gradient(160deg,var(--fill-3),var(--fill-1));box-shadow:inset 0 0 0 .5px var(--stroke-2),inset 0 1px 0 var(--lg-low)}
-.wgx-ic i{border-radius:4px;transition:transform .45s var(--spring2),border-radius .3s var(--ease)}
-.wgx-ic i:nth-child(1){background:linear-gradient(160deg,var(--ring-1b),var(--ring-1a));animation:wgxB 3.2s var(--ease) infinite}
-.wgx-ic i:nth-child(2){background:linear-gradient(160deg,var(--ring-2b),var(--ring-2a));animation:wgxB 3.2s var(--ease) .2s infinite}
-.wgx-ic i:nth-child(3){background:linear-gradient(160deg,var(--ring-3b),var(--ring-3a));animation:wgxB 3.2s var(--ease) .4s infinite}
-.wgx-ic i:nth-child(4){background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 60%,#fff),var(--accent));animation:wgxB 3.2s var(--ease) .6s infinite}
-@keyframes wgxB{0%,70%,100%{transform:scale(1)}80%{transform:scale(.78)}90%{transform:scale(1.08)}}
-.wg-expand:hover .wgx-ic i{animation:none;border-radius:50%}
-.wg-expand:hover .wgx-ic i:nth-child(1){transform:translate(-2px,-2px) scale(1.1)}
-.wg-expand:hover .wgx-ic i:nth-child(2){transform:translate(2px,-2px) scale(1.1)}
-.wg-expand:hover .wgx-ic i:nth-child(3){transform:translate(-2px,2px) scale(1.1)}
-.wg-expand:hover .wgx-ic i:nth-child(4){transform:translate(2px,2px) scale(1.1)}
 .wgx-t{display:flex;flex-direction:column;align-items:flex-start;line-height:1.15;font-size:13px;font-weight:650;letter-spacing:-.01em}
 .wgx-t small{font-size:11px;font-weight:500;color:var(--text3);letter-spacing:0}
 .wgx-ch{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--fill-2);color:var(--text2);transition:transform .35s var(--spring2),background var(--t-fast)}
 .wg-expand:hover .wgx-ch{transform:translateX(-3px);background:var(--fill-3);color:var(--text)}
 .desk.wl .wg-expand:hover .wgx-ch{transform:translateX(3px)}
-/* unfold: the panel springs open and its widgets cascade in; fold: a quick slide out */
-.desk-widgets.wg-in{animation:wgPanelIn .5s var(--spring2) both}
-.desk-widgets.wg-in .wg{animation:wgCardIn .45s var(--spring2) both;animation-delay:calc(var(--i,0) * 45ms + 60ms)}
-.desk-widgets.wg-out{animation:wgPanelOut .2s var(--ease) both}
-@keyframes wgPanelIn{from{opacity:0;transform:translateX(26px) scale(.96)}}
-.desk.wl .desk-widgets.wg-in{animation-name:wgPanelInL}
-@keyframes wgPanelInL{from{opacity:0;transform:translateX(-26px) scale(.96)}}
-@keyframes wgCardIn{from{opacity:0;transform:translateY(12px) scale(.97)}}
-@keyframes wgPanelOut{to{opacity:0;transform:translateX(18px) scale(.97)}}
-html[data-fx=perf] .wgx-ic i,html[data-motion=off] .wgx-ic i{animation:none}
-html[data-motion=off] .desk-widgets.wg-in,html[data-motion=off] .desk-widgets.wg-in .wg{animation:none}
 .wg-head .wg-expand span{flex:none;text-transform:none;letter-spacing:inherit;color:inherit;font-size:inherit;font-weight:inherit}
 .wg-head .wg-expand .wgx-t{font-size:13px;font-weight:650;letter-spacing:-.01em}
 .wg-head .wg-expand .wgx-ch{color:var(--text2)}
@@ -621,3 +598,19 @@ html[data-motion=off] .st-pane{animation:none}
 .claude-mark{color:#d97757;flex:none;vertical-align:-2px}
 .cm-h{display:inline-flex;align-items:center;gap:6px}
 .mb-b .claude-mark{color:#e0896b}
+.lg-light.cut{transition:none!important;opacity:0!important}
+
+/* ---------- 3.9.1 widgets pill ⇄ panel morph + pages ---------- */
+.desk-widgets{will-change:clip-path}
+.desk-widgets.collapsed{padding:5px;border-radius:24px;cursor:pointer;transition:transform .35s var(--spring2)}
+.desk-widgets.collapsed:hover{transform:scale(1.03)}
+.desk-widgets.collapsed:active{transform:scale(.97)}
+.wg-head .wg-expand{padding:7px 8px 7px 14px;gap:12px}
+.wg-list.paged{overflow:hidden}
+.wg-list.paged .wg{max-height:100%;overflow:hidden;flex:none}
+.wg-pages{display:flex;justify-content:center;gap:6px;padding:2px 0 0;flex:none}
+.wg-pages:empty{display:none}
+.wg-pages button{width:7px;height:7px;padding:0;border:0;border-radius:var(--pill);background:var(--fill-3);cursor:pointer;transition:width .35s var(--spring2),background var(--t)}
+.wg-pages button.on{width:20px;background:var(--text2)}
+.wg-pages button:hover{background:var(--text3)}
+@media (min-width:1024px) and (max-height:820px){.desk-center{padding-top:1.6vh}}
