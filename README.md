@@ -4,7 +4,7 @@ Sistema operativo personal para estudiar: centraliza apuntes, resúmenes, planif
 repaso y herramientas de IA en una sola app que funciona como **Artifact de Claude** y usa
 **tu cuenta de Claude** para la IA (sin claves ni servicios de pago adicionales).
 
-**Artifact publicado:** https://claude.ai/artifact/VaKWpbFTzkMfSsPKURhw1F (privado: solo tú puedes abrirlo)
+**Artifact publicado:** https://claude.ai/artifact/VaKWpbFTzkMfSsPKURhw1F
 
 ## Qué incluye
 - **Escritorio Liquid Glass (2.0)**: iconos y carpetas (arrastrar, renombrar, colores, favoritos),
