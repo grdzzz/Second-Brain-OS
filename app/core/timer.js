@@ -34,7 +34,7 @@ export const timer = {
     if (registry.enabled('planner') && registry.settings('focus').logSessions !== false && store.kinds.has('sessions')) {
       const st = new Date(t.firstStart || t.startedAt || Date.now() - minutes * 60000);
       const subj = t.subjectId ? store.col('subjects').get(t.subjectId)?.name : '';
-      store.load('sessions').then(() => store.col('sessions').put({ id: uid('sf'), date: dayKey(st.getTime()), start: `${String(st.getHours()).padStart(2, '0')}:${String(st.getMinutes()).padStart(2, '0')}`, minutes, title: `🍅 ${subj || t.label || 'Concentración'}${subj && t.label ? ' · ' + t.label : ''}`, subjectId: t.subjectId || null, kind: 'focus', status: 'done', source: 'focus' })).catch(() => {});
+      store.load('sessions').then(() => store.col('sessions').put({ id: uid('sf'), date: dayKey(st.getTime()), start: `${String(st.getHours()).padStart(2, '0')}:${String(st.getMinutes()).padStart(2, '0')}`, minutes, title: `🍅 ${subj || t.label || "Sessió d'estudi"}${subj && t.label ? ' · ' + t.label : ''}`, subjectId: t.subjectId || null, kind: 'focus', status: 'done', source: 'focus' })).catch(() => {});
     }
     xp.event('focusMin', minutes);
   },

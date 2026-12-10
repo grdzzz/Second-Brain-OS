@@ -490,3 +490,46 @@ kbd{display:inline-block;min-width:22px;padding:2px 7px;margin-left:4px;border-r
 .tp-tl::after{left:2px;top:2px}.tp-tr::after{right:2px;top:2px}.tp-bl::after{left:2px;bottom:2px}.tp-br::after{right:2px;bottom:2px}
 .tp-back{display:block;width:100%;height:30px;margin-top:4px;border:0;border-radius:9px;background:var(--panel2);color:var(--text);font:inherit;font-size:12.5px;cursor:pointer}
 .tp-back:hover{background:var(--hover)}
+
+/* ---------- 3.8.0 Liquid Glass 2 + Apple typography ----------
+   SF Pro on Apple devices (system font); elsewhere Inter with optical sizes (Text cut at small
+   sizes, Display cut at large ones) and SF-like tracking. No new blurred layers: the existing
+   `.glass` ones get clearer, brighter glass, a specular rim and a lensing edge; data-fx=perf keeps
+   its solid, blur-free fallback. */
+:root{--font:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,"Segoe UI",Roboto,sans-serif;
+  --font-display:-apple-system,BlinkMacSystemFont,"SF Pro Display",Inter,system-ui,"Segoe UI",Roboto,sans-serif;
+  --font-rounded:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif}
+body{font-optical-sizing:auto;font-kerning:normal;text-rendering:optimizeLegibility;letter-spacing:-.008em}
+h1,.page-head h1{font-family:var(--font-display);font-weight:700;letter-spacing:-.026em}
+h2{font-family:var(--font-display);font-weight:680;letter-spacing:-.022em}
+h3{font-weight:640;letter-spacing:-.016em}
+.small,small,.hint,.lbl,.chip,.badge-n{letter-spacing:0}
+.clock{font-family:var(--font-rounded);font-weight:700;letter-spacing:-.035em}
+.clock-date{font-family:var(--font-display);letter-spacing:-.012em}
+.wg-big,.big-num,.ring-n,.num{font-family:var(--font-rounded)}
+.win-title,.mb-app{font-family:var(--font-display)}
+
+/* clearer glass + lensing edge (light caught on the top AND bottom rims) */
+html:not([data-fx=perf]) .glass{-webkit-backdrop-filter:blur(var(--blur)) saturate(var(--sat)) brightness(var(--lg-bright));backdrop-filter:blur(var(--blur)) saturate(var(--sat)) brightness(var(--lg-bright));
+  box-shadow:var(--glass-shadow),inset 0 1px 0 var(--glass-hi),inset 0 -1px 0 var(--lg-low),inset 0 0 0 .5px var(--lg-hair),inset 0 -14px 26px -22px var(--lg-rim-b)}
+/* specular rim on every glass surface (was only in «completo») */
+html:not([data-fx=perf]) .glass::after{content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;padding:1px;z-index:2;
+  background:linear-gradient(155deg,var(--lg-rim-a),var(--lg-rim-mid) 28%,transparent 50%,var(--lg-rim-mid) 72%,var(--lg-rim-b));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+/* dock + menu bar: lighter, Tahoe-like */
+.dock.glass{background:var(--lg-dock);border-radius:30px}
+html[data-wm=desktop]:not([data-mbar="0"]) .mbar{text-shadow:var(--mbar-shadow);box-shadow:none}
+.win{border-radius:24px}
+.win.max{border-radius:0}
+.tray.glass{border-radius:24px}
+/* cards and chips get the same rim, drawn with an inset shadow (no extra layer) */
+.wg,.chat-chip,.wk-day,.quick-btn{box-shadow:var(--card-shadow),inset 0 0 0 .5px var(--lg-hair),inset 0 1px 0 var(--lg-low)!important}
+
+/* pointer glint: one overlay, positioned on the hovered control by shell/liquid.js */
+.lg-light{position:fixed;left:0;top:0;z-index:90;pointer-events:none;opacity:0;transition:opacity .28s var(--ease);
+  background:radial-gradient(170px circle at var(--lx,50%) var(--ly,50%),var(--lg-spec),transparent 70%)}
+.lg-light::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;
+  background:radial-gradient(110px circle at var(--lx,50%) var(--ly,50%),var(--lg-edge),transparent 75%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.lg-light.on{opacity:1}
+html[data-fx=perf] .lg-light,html[data-motion=off] .lg-light{display:none}

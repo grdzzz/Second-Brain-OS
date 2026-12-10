@@ -8,6 +8,7 @@ import { esc, debounce, fmtRel, norm, bus, truncate } from '../core/util.js';
 import { renderMarkdown, toggleTask } from '../core/markdown.js';
 import { ask, errorText, status as aiStatus, SAFETY } from '../core/ai.js';
 import * as xp from '../core/xp.js';
+import { langForSubjectName, langRule } from '../core/studylang.js';
 
 const notes = () => store.col('notes');
 let el, ctx, offs = [], curId = null;
@@ -113,7 +114,9 @@ async function aiAction(kind) {
     const ctl = new AbortController();
     w.querySelector('[data-close]').addEventListener('click', () => ctl.abort());
     try {
-      const { text } = await ask(`${prompts[kind]} Responde solo con el resultado en Markdown.\n${SAFETY}\n\n<documento id="nota" nombre="${esc(n.title)}">\n${n.body.slice(0, 60000)}\n</documento>`, { task: kind === 'explain' ? 'main' : 'light', signal: ctl.signal, onText: ({ text: t }) => { const o = w.querySelector('#ai-out'); if (o) { o.className = 'prose'; o.innerHTML = renderMarkdown(t); } } });
+      // academic notes come back in the study language (English notes about English stay English); «improve» never translates
+      const lr = kind === 'improve' ? '' : `\nSi la nota es académica (apuntes, temario, deberes, estudio): ${langRule(langForSubjectName(n.title + ' ' + (n.tags || []).join(' ')))} Si no es académica, mantén su idioma.`;
+      const { text } = await ask(`${prompts[kind]} Responde solo con el resultado en Markdown.${lr}\n${SAFETY}\n\n<documento id="nota" nombre="${esc(n.title)}">\n${n.body.slice(0, 60000)}\n</documento>`, { task: kind === 'explain' ? 'main' : 'light', signal: ctl.signal, onText: ({ text: t }) => { const o = w.querySelector('#ai-out'); if (o) { o.className = 'prose'; o.innerHTML = renderMarkdown(t); } } });
       const foot = document.createElement('div');
       foot.className = 'modal-foot';
       foot.innerHTML = '<button class="btn" data-r="copy">Copiar</button><button class="btn" data-r="append">Añadir al final</button><button class="btn btn-primary" data-r="replace">Reemplazar nota</button>';

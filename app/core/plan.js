@@ -31,7 +31,7 @@ export function buildPlan(opts) {
   const exams = (opts.exams || []).filter((e) => e.date && startOfDay(e.date) > today);
   const work = exams.map((e) => {
     const weak = opts.weakness?.[e.subjectId] || 0;
-    const topics = (e.topics?.length ? e.topics : [{ id: 'general', name: 'Repaso general', difficulty: 3, mastery: 0 }])
+    const topics = (e.topics?.length ? e.topics : [{ id: 'general', name: 'Repàs general', difficulty: 3, mastery: 0 }])
       .map((t) => ({ ...t, need: topicNeed(t, weak) }));
     return { exam: e, topics, end: startOfDay(e.date), last: null };
   });
@@ -49,7 +49,7 @@ export function buildPlan(opts) {
       id: `s_${k}_${sessions.length}`, date: k,
       start: `${String(Math.floor(startMin / 60) % 24).padStart(2, '0')}:${String(startMin % 60).padStart(2, '0')}`,
       minutes, examId: w.exam.id, subjectId: w.exam.subjectId, topicId: topic?.id || null,
-      title: (kind === 'review' ? 'Repaso final · ' : kind === 'mock' ? 'Simulacro · ' : '') + (topic?.name || w.exam.title),
+      title: (kind === 'review' ? 'Repàs final · ' : kind === 'mock' ? 'Simulacre · ' : '') /* calendar records are academic → Catalan */ + (topic?.name || w.exam.title),
       kind, status: 'planned',
     });
   };

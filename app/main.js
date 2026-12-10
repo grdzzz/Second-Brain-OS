@@ -12,6 +12,7 @@ import * as wm from './shell/wm.js';
 import * as desktop from './shell/desktop.js';
 import * as dock from './shell/dock.js';
 import * as menubar from './shell/menubar.js';
+import { initLiquid } from './shell/liquid.js';
 import * as notify from './core/notify.js';
 import * as gcal from './core/gcal.js';
 
@@ -92,6 +93,7 @@ function shell() {
   wm.initWM(app.querySelector('#wins'), makeCtx);
   dock.mount(app.querySelector('#dock-root'));
   menubar.mount(app.querySelector('#mbar-root'));
+  initLiquid();
   if (store.backend.name === 'local') {
     let seen = false; try { seen = sessionStorage.getItem('sb-local') === '1'; sessionStorage.setItem('sb-local', '1'); } catch {}
     if (!seen) toast('Modo local: los datos se guardan solo en este navegador (el almacenamiento privado de Claude no está disponible en esta vista). Haz copias desde Ajustes.', 'info', 7000);

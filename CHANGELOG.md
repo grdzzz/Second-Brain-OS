@@ -1,5 +1,28 @@
 # Changelog
 
+## 3.8.0 — Liquid Glass 2, tipografía Apple y todo lo académico en catalán
+- **Todo lo académico que escribe Claude va en catalán** (lo de Inglés, en inglés). Ya lo hacían
+  las chuletas, los resúmenes, los exámenes y los retos; ahora también:
+  - **Notas y deberes**: lo que apunta en Google Calendar y en tu hoja va en catalán
+    (p. ej. «Programació - Exercicis de bucles»; si no hay título, «Deures»).
+  - **Flashcards** generadas, en el idioma de la asignatura.
+  - **Chats con Claude** y **Asistentes IA**: las explicaciones, los resúmenes y ejercicios, y los
+    títulos de deberes, tareas, exámenes o eventos académicos que crea con sus herramientas. La
+    charla no académica puede seguir en castellano.
+  - **Asistente de notas** (resumir, reorganizar, explicar) en notas académicas. «Mejorar» nunca traduce.
+  - Títulos del **plan de estudio** («Repàs final», «Simulacre», «Repàs general») y la sesión de
+    Pomodoro sin asignatura («Sessió d'estudi»).
+  - Se cambia en Ajustes → «Idioma de todo lo académico» (catalán por defecto).
+- **Liquid Glass 2**: cristal más claro, más vivo y luminoso. Todas las superficies de cristal tienen
+  ahora el borde especular (antes solo en «completo») y un canto inferior que capta la luz. El dock
+  y la barra de menús son más transparentes, como en macOS Tahoe. Las ventanas tienen esquinas más
+  redondeadas.
+- **Brillo que sigue al ratón**: al pasar por botones, chips, días de la semana, widgets y la
+  bandeja, una luz suave sigue al cursor y el borde se ilumina donde la toca. Se desactiva en el
+  modo rendimiento y con animaciones desactivadas.
+- **Tipografía Apple**: SF Pro en Mac, iPhone e iPad (Text y Display según el tamaño, Rounded en el
+  reloj y en las cifras). En los demás equipos, Inter con tamaños ópticos y el espaciado de SF.
+
 ## 3.7.3 — Ventanas más fluidas y chat «Todo el SO» arreglado
 - **Arreglado «Chats con Claude» → Todo el SO**: fallaba con «at most 16 tools per call (got 22)»
   porque le pasaba todas las herramientas del sistema y Claude acepta como mucho 16 por mensaje.

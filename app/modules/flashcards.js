@@ -12,6 +12,7 @@ import { docText } from '../core/docs.js';
 import { stripHl } from '../core/budget.js';
 import { subjectChip, subjectPairs, subjectName, subjects } from '../core/subjects.js';
 import * as xp from '../core/xp.js';
+import { studyLang, langRule } from '../core/studylang.js';
 
 const cards = () => store.col('cards');
 let el, ctx, offs = [];
@@ -207,7 +208,8 @@ async function generateDialog(pre = {}) {
   const prog = toast('Generando tarjetas con Claude…', 'info', 2500);
   try {
     const out = await ask(`Crea ${value.count} flashcards de estudio de alta calidad a partir del material. Tipos permitidos: ${types.join(', ')} (reparte entre ellos).
-Reglas: una idea por tarjeta; preguntas precisas; respuestas breves; no inventes datos que no estén en el material; idioma del material.
+Reglas: una idea por tarjeta; preguntas precisas; respuestas breves; no inventes datos que no estén en el material.
+${langRule(studyLang(value.subjectId))}
 - qa/definition/formula/vocab: "front" pregunta o término, "back" respuesta.
 - cloze: "front" es una frase con la parte a recordar entre {{dobles llaves}}, "back" una explicación breve opcional.
 - tf: "front" una afirmación, "answer" true o false, "back" justificación breve.

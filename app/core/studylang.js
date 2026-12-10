@@ -20,6 +20,18 @@ export function studyLang(subjectId, choice = 'auto', def = defaultStudyLang()) 
   return isEnglishSubject(subjectId) ? 'en' : def;
 }
 
+/** Language for academic records named after a subject (homework, sessions…): English subject → en. */
+export function langForSubjectName(name, def = defaultStudyLang()) {
+  if (ENGLISH_RE.test(String(name || ''))) return 'en';
+  return def === 'notes' ? 'ca' : def;
+}
+/** Rule for conversational Claude (chats, assistants): academic output follows the study language. */
+export function academicRule(def = defaultStudyLang()) {
+  const lang = def === 'notes' ? 'ca' : def;
+  const name = { ca: 'catalán (català estàndard, amb accents, l·l i apòstrofs correctes)', es: 'castellano', en: 'inglés' }[lang] || 'catalán';
+  return `IDIOMA DE LO ACADÉMICO (obligatorio): todo lo académico que escribas va en ${name}: explicaciones de temario, resúmenes, esquemas, apuntes, ejercicios, preguntas, soluciones y correcciones, y también los títulos y descripciones de deberes, tareas, exámenes, sesiones de estudio o eventos académicos que crees o modifiques con las herramientas. Lo de la asignatura de inglés va en inglés. La charla no académica (saludos, organización personal, finanzas) puede ir en castellano. Los términos técnicos que se usan en inglés (router, switch, comandos, código) se dejan tal cual.`;
+}
+
 /** Prompt rule. Instructions are written in Spanish, so the target language must be explicit. */
 export function langRule(lang) {
   if (lang === 'ca') return 'IDIOMA OBLIGATORIO: escribe TODO en catalán (català estàndard, amb accents, l·l, apòstrofs i guionets correctes), aunque los apuntes o estas instrucciones estén en castellano u otro idioma: títulos, encabezados, etiquetas de tema, explicaciones, ejemplos, analogías, tablas, enunciados, opciones, respuestas, correcciones y notas. No mezcles castellano. Los términos técnicos que se usan en inglés (router, switch, comandos, código) se dejan tal cual.';

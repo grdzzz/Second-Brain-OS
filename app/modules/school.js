@@ -13,6 +13,7 @@ import { esc, norm, uid, dayKey, parseDayKey, startOfDay, DAY, fmtRel, cap, bus 
 import { ask, errorText, status as aiStatus } from '../core/ai.js';
 import { call, connectorError, connectorStatus, SERVERS } from '../core/connectors.js';
 import * as xp from '../core/xp.js';
+import { langForSubjectName } from '../core/studylang.js';
 
 const TZ = 'Europe/Madrid';
 const COLOR_TODO = '5'; // banana (yellow)
@@ -21,6 +22,8 @@ const hw = () => store.col('homework');
 const grades = () => store.col('grades');
 const cfg = () => store.meta('school', { sheetId: '', sheetName: '', tasksCal: '', tasksName: '', examCal: '', examName: '', doneCal: '', doneName: '', classCal: '', className: '', tabs: [], confirm: true });
 // Exams/controls go to the exams calendar when one is configured; everything else to the homework one.
+// homework is written down in the study language (Catalan; English for the English subject)
+const hwWord = (subject) => (langForSubjectName(subject) === 'en' ? 'Homework' : langForSubjectName(subject) === 'es' ? 'Deberes' : 'Deures');
 const isExam = (t) => /\bexamen|\bcontrol\b|\bprova\b|\bexam\b/i.test(String(t || ''));
 const calFor = (summary) => { const c = cfg(); return isExam(summary) && c.examCal ? { id: c.examCal, name: c.examName || 'exámenes' } : { id: c.tasksCal, name: c.tasksName || 'Tasks' }; };
 const watchedCals = () => { const c = cfg(); return [...new Set([c.tasksCal, c.examCal].filter(Boolean))]; };
@@ -122,7 +125,7 @@ async function classify(text) {
 Hoy es ${today.toLocaleDateString('es-ES', { weekday: 'long' })} ${dayKey()} (zona ${TZ}).
 Asignaturas válidas (devuelve EXACTAMENTE uno de estos nombres): ${subs.map((s) => `"${s}" (${aliasesFor(s).join(', ')})`).join('; ')}.
 Tipos: "grade" = comunica una nota que ha sacado; "homework" = tiene deberes, una tarea, una entrega, un trabajo o un examen pendiente; "done" = dice que ya ha hecho o entregado algo; "other" = otra cosa.
-Responde solo con JSON: {"type": "grade"|"homework"|"done"|"other", "subject": nombre exacto o null, "ra": número del RA o null, "activity": nombre corto de la actividad para la hoja de notas (p. ej. "Examen JavaScript") o null, "grade": nota numérica 0-10 o null, "weight": peso en % si lo dice o null, "date": "YYYY-MM-DD" de entrega o del examen (resuelve "el martes", "mañana", "el 3"... a la próxima fecha desde hoy) o null, "title": qué hay que hacer, breve y sin la asignatura (p. ej. "Ejercicios de bucles"; "Examen" si es un examen) o null, "reply": solo si type es "other", una respuesta breve en castellano}.
+Responde solo con JSON: {"type": "grade"|"homework"|"done"|"other", "subject": nombre exacto o null, "ra": número del RA o null, "activity": nombre corto de la actividad para la hoja de notas, en catalán (p. ej. "Examen JavaScript", "Pràctica de xarxes") o null, "grade": nota numérica 0-10 o null, "weight": peso en % si lo dice o null, "date": "YYYY-MM-DD" de entrega o del examen (resuelve "el martes", "mañana", "el 3"... a la próxima fecha desde hoy) o null, "title": qué hay que hacer, breve, sin la asignatura y SIEMPRE en catalán (p. ej. "Exercicis de bucles", "Treball de xarxes", "Examen" si es un examen); si la asignatura es Inglés, en inglés (p. ej. "Reading exercises") o null, "reply": solo si type es "other", una respuesta breve en castellano}.
 Mensaje del estudiante: «${text.replace(/[«»]/g, '"').slice(0, 600)}»`;
   const r = await ask(prompt, { task: 'light', json: true, cache: false });
   if (!r || typeof r !== 'object') throw { code: 'invalid_json' };
@@ -171,7 +174,7 @@ async function prepareHomework(a) {
   if (!a.date) throw { msg: '¿Para qué día son?' };
   if (a.date < dayKey()) throw { msg: `La fecha (${fmtDay(a.date)}) ya ha pasado. ¿Qué día es?` };
   const classes = await classesOn(a.date, a.subject);
-  const summary = `${a.subject} - ${a.title || 'Deberes'}`;
+  const summary = `${a.subject} - ${a.title || hwWord(a.subject)}`;
   const next = dayKey(parseDayKey(a.date) + DAY + 3600000);
   const target = calFor(summary);
   const existing = (await call(SERVERS.cal, 'list_events', { calendarId: target.id, startTime: `${a.date}T00:00:00`, endTime: `${next}T00:00:00`, pageSize: 50 }, { read: true, cache: false }))?.events || [];
@@ -469,7 +472,7 @@ function readPreview() {
   if (a.type === 'homework') {
     const pick = Number(el.querySelector('[name=h-cls]:checked')?.value ?? a.pick);
     const title = (v('h-title') || '').trim();
-    return { ...a, subject: v('h-sub') || null, date: v('h-date') || null, title, summary: `${v('h-sub') || a.subject} - ${title || 'Deberes'}`, pick, start: v('h-start') ?? a.start, end: v('h-end') ?? a.end };
+    return { ...a, subject: v('h-sub') || null, date: v('h-date') || null, title, summary: `${v('h-sub') || a.subject} - ${title || hwWord(v('h-sub') || a.subject)}`, pick, start: v('h-start') ?? a.start, end: v('h-end') ?? a.end };
   }
   if (a.type === 'done') return a.stage === 'preview' ? { ...a, pick: Number(el.querySelector('[name=d-pick]:checked')?.value ?? 0) } : { ...a, subject: v('d-sub') || null };
   return a;

@@ -13,6 +13,7 @@ import { docText, compressImage } from '../core/docs.js';
 import { SPECIALISTS, specialist } from '../shell/apps.js';
 import { appTile } from '../shell/appicons.js';
 import { toolsFor, snapshot } from '../core/os-tools.js';
+import { academicRule } from '../core/studylang.js';
 
 export const MODELS = [
   { v: 'tier:default', label: 'Automático · equilibrado' },
@@ -123,7 +124,7 @@ async function send(text) {
     const sp = specialist(c0.profile);
     const canTools = !!aiStatus().tools && sp.tools !== undefined;
     const ctxData = !canTools && ['so', 'calendario', 'estudios', 'avisos'].includes(sp.id) ? await snapshot().catch(() => '') : '';
-    const head = `Eres Claude, dentro de «Second Brain OS», el sistema operativo personal de un estudiante. Chat especializado: ${sp.name}. ${sp.instructions}\nResponde en su idioma, en Markdown, con claridad. Hoy es ${new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.${canTools ? '\nTienes herramientas para leer y modificar sus datos: úsalas en lugar de suponer. Para cambiar o borrar algo, el sistema le pedirá confirmación.' : ctxData ? `\nDATOS ACTUALES (no tienes herramientas en esta vista; no inventes nada fuera de esto):\n${ctxData}` : ''}${c0.system ? `\nInstrucciones del estudiante para este chat: ${c0.system}` : ''}${docs.length ? `\n${SAFETY}\nDOCUMENTOS ADJUNTOS:\n${wrapDocs(docs)}` : ''}`;
+    const head = `Eres Claude, dentro de «Second Brain OS», el sistema operativo personal de un estudiante. Chat especializado: ${sp.name}. ${sp.instructions}\nResponde en Markdown, con claridad; la conversación, en su idioma.\n${academicRule()} Hoy es ${new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.${canTools ? '\nTienes herramientas para leer y modificar sus datos: úsalas en lugar de suponer. Para cambiar o borrar algo, el sistema le pedirá confirmación.' : ctxData ? `\nDATOS ACTUALES (no tienes herramientas en esta vista; no inventes nada fuera de esto):\n${ctxData}` : ''}${c0.system ? `\nInstrucciones del estudiante para este chat: ${c0.system}` : ''}${docs.length ? `\n${SAFETY}\nDOCUMENTOS ADJUNTOS:\n${wrapDocs(docs)}` : ''}`;
     // history: newest turns first until ~180 KB, oldest dropped (never the head)
     const hist = [];
     let size = bytesOf(head);

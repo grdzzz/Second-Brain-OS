@@ -231,7 +231,7 @@ try {
   await ev(async () => { const g = await import('./app/core/gcal.js'); await g.syncNow(); });
   const gone = await ev(async () => { const { store } = await import('./app/core/store.js'); return store.col('gcal').all().filter((x) => /Prueba sync/.test(x.summary)).length + JSON.parse(localStorage.getItem('__mockmcp')).events.filter((x) => /Prueba sync/.test(x.summary)).length; });
   ok('delete removes it on both sides', gone === 0);
-  ok('read-only calendar events not draggable', await ev(async () => { const cal = await import('./app/core/calendar.js'); const h = cal.events(Date.now() - 864e5, Date.now() + 60 * 864e5, { includeHidden: true }).find((e) => e.title === 'Inmaculada Concepción'); return !!h && !h.editable.move && h.type === 'festivo'; }));
+  ok('read-only calendar events not draggable', await ev(async () => { const cal = await import('./app/core/calendar.js'); const h = cal.events(Date.now() - 60 * 864e5, Date.now() + 60 * 864e5, { includeHidden: true }).find((e) => e.title === 'Inmaculada Concepción'); return !!h && !h.editable.move && h.type === 'festivo'; }));
 
   // ---- 7. integration across modules (single source of truth)
   await ev(async () => { const { store } = await import('./app/core/store.js'); await store.load(['exams', 'tasks', 'projects']); const d = Date.now() + 5 * 864e5; store.col('exams').put({ title: 'Ofimàtica', date: d, topics: [] }); store.col('tasks').put({ title: 'Entrega Redes', kind: 'deliverable', due: Date.now() + 864e5, status: 'todo' }); store.col('projects').put({ name: 'Empresa web', area: 'empresa', milestones: [{ id: 'm1', title: 'Primera venta', date: new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10), done: false }] }); });

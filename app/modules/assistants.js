@@ -10,6 +10,7 @@ import { esc, fmtRel, fmtTime, uid, truncate, bus } from '../core/util.js';
 import { renderMarkdown } from '../core/markdown.js';
 import { ask, errorText, status as aiStatus, SAFETY, wrapDocs } from '../core/ai.js';
 import { docText } from '../core/docs.js';
+import { academicRule } from '../core/studylang.js';
 
 export const BUILTIN = [
   { id: 'b-summary', name: 'Chuletas y resúmenes', icon: 'feather', route: 'summaries', description: 'Chuletas para copiar a mano en las caras que elijas, o resúmenes de estudio con formato.' },
@@ -88,7 +89,7 @@ async function send(text) {
     const docs = [];
     let budget = 80000;
     for (const id of refs) { const d = store.col('docs').get(id); if (!d || budget <= 0) continue; const t = (await docText(id)).slice(0, budget); budget -= t.length; docs.push({ id, name: d.name, text: t }); }
-    const head = `${a.instructions}\nResponde en el idioma del usuario y en Markdown.${docs.length ? `\n${SAFETY}\nDOCUMENTOS DE REFERENCIA:\n${wrapDocs(docs)}` : ''}`;
+    const head = `${a.instructions}\nResponde en Markdown; la conversación, en el idioma del usuario.\n${academicRule()}${docs.length ? `\n${SAFETY}\nDOCUMENTOS DE REFERENCIA:\n${wrapDocs(docs)}` : ''}`;
     const turns = [{ role: 'user', content: head }, { role: 'assistant', content: 'Entendido.' }, ...messages.slice(-12).map((m) => ({ role: m.role, content: m.content.slice(0, 12000) }))];
     const { text: out } = await ask(turns, { tier: a.tier || 'default', cache: false, signal: ctl.signal, onText: ({ text: t }) => { st.running.text = t; if (el.isConnected && st.chatId === c.id) { const m = el.querySelector('#a-msgs .thinking'); if (m) { render(); } } } });
     chats().patch(c.id, { messages: [...messages, { id: uid('m'), role: 'assistant', content: out, at: Date.now() }].slice(-80) });

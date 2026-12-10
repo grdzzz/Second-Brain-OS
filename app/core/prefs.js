@@ -17,8 +17,8 @@ export const ACCENTS = [
 ];
 // Visual-effects profiles: same identity, different cost.
 export const FX = {
-  full: { label: 'Liquid Glass completo', blur: 26, sat: 1.8, motion: 'normal' },
-  balanced: { label: 'Equilibrado', blur: 14, sat: 1.4, motion: 'normal' },
+  full: { label: 'Liquid Glass completo', blur: 22, sat: 2.0, motion: 'normal' },
+  balanced: { label: 'Equilibrado', blur: 14, sat: 1.7, motion: 'normal' },
   perf: { label: 'Rendimiento extremo', blur: 0, sat: 1, motion: 'reduced' },
 };
 export const WALLPAPERS = [
