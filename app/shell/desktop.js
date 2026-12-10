@@ -11,6 +11,7 @@ import * as cal from '../core/calendar.js';
 import * as notify from '../core/notify.js';
 import { SPECIALISTS, defaultDesktop, appColor, badgeFor, markSeen, tileCls } from './apps.js';
 import { appTile, glyph, tileStyle, itemKey, claudeMark } from './appicons.js';
+import { pauseGlint } from './liquid.js';
 import { OS_WIDGETS, DEFAULT_OS_WIDGETS, usableWidget } from '../widgets.js';
 import * as omni from './omnibox.js';
 import * as wm from './wm.js';
@@ -164,8 +165,9 @@ function wireWidgetDots(box) {
 // zoomed down together (never below 60 %) instead of scrolling.
 let wgPage = 0, pagT = 0, fitT = 0;
 const wide = () => innerWidth >= 1024;
-function schedulePaginate() { cancelAnimationFrame(pagT); pagT = requestAnimationFrame(() => paginateWidgets()); }
-function paginateWidgets(dir = 0) {
+function schedulePaginate() { cancelAnimationFrame(pagT); pagT = requestAnimationFrame(() => { if (!running) paginateWidgets(); }); }
+function paginateWidgets(dir = 0, force = false) {
+  if (running && !force) return;
   const box = root?.querySelector('#d-widgets');
   if (!box || box.classList.contains('collapsed')) return;
   const list = box.querySelector('.wg-list'); if (!list) return;
@@ -210,7 +212,7 @@ function fitCenter() {
     if (z <= 0.6) break;
   }
 }
-const scheduleFit = () => { clearTimeout(fitT); fitT = setTimeout(() => { fitCenter(); schedulePaginate(); }, 60); };
+const scheduleFit = () => { clearTimeout(fitT); fitT = setTimeout(() => { if (running) return scheduleFit(); fitCenter(); schedulePaginate(); }, 60); };
 const W = () => store.meta('osWidgets', { order: DEFAULT_OS_WIDGETS, hidden: {}, collapsed: false });
 async function renderWidget(id) {
   const el = root.querySelector(`[data-wg="${id}"] .wg-c`);
@@ -218,54 +220,68 @@ async function renderWidget(id) {
   if (!el || !w) return;
   try { await store.load(w.deps.filter((d) => store.kinds.has(d))); el.innerHTML = await w.render(); decorateWidget(id, el); w.wire?.(el); schedulePaginate(); } catch (e) { console.warn('widget', id, e); el.innerHTML = '<div class="wg-sub">No disponible ahora mismo.</div>'; }
 }
-// Pill ⇄ panel morph (3.9.1): the SAME glass surface grows from the small button into the full
-// panel (and shrinks back) by animating its clip-path between the two rectangles, Apple's
-// «fluid» curve; the content fades in while it grows and the centre column slides over (FLIP).
-// Collapse/expand re-render the desktop, so the starting geometry is carried across in `morph`.
+// Pill ⇄ panel morph (3.10.0). Folding/unfolding NEVER re-renders the desktop: only the panel's
+// content and the #desk classes change. The panel itself then animates its REAL geometry
+// (left/top/width/height, so its shadow travels with it) from the old rectangle to the new one,
+// while its new content is laid out at the final size and revealed from the anchored corner, and
+// a snapshot of the old content fades out on top. One timeline, one curve (Apple's «fluid»), and
+// a click during the morph reverses it from where it is. While it runs nothing else may react:
+// pointer glint paused, tooltips hidden, hovers off, pagination/fit observers on hold.
 const EASE_FLUID = 'cubic-bezier(.32,.72,0,1)';
-let morph = null; // { from: DOMRect, center: DOMRect, dir: 'open'|'close' }
-let lastPill = { w: 150, h: 50 };
 const stillMotion = () => document.documentElement.dataset.motion === 'off' || document.documentElement.dataset.fx === 'perf' || matchMedia('(prefers-reduced-motion: reduce)').matches;
-const insetBetween = (outer, inner, r) => `inset(${(inner.top - outer.top).toFixed(1)}px ${(outer.right - inner.right).toFixed(1)}px ${(outer.bottom - inner.bottom).toFixed(1)}px ${(inner.left - outer.left).toFixed(1)}px round ${r}px)`;
-function slideCenter(before) {
-  const c = root?.querySelector('.desk-center'); if (!c || !before) return;
-  const now = c.getBoundingClientRect(); const dx = before.left + before.width / 2 - (now.left + now.width / 2);
-  if (Math.abs(dx) > 1) c.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: 560, easing: EASE_FLUID });
+let running = null; // { anims, toCollapsed, finish }
+export const widgetsMorphing = () => !!running;
+function snapshot(box) {
+  const g = document.createElement('div'); g.className = 'wg-ghost'; g.setAttribute('aria-hidden', 'true');
+  const r = box.getBoundingClientRect(), cs = getComputedStyle(box);
+  Object.assign(g.style, { width: r.width + 'px', height: r.height + 'px', padding: cs.padding, gap: cs.rowGap });
+  for (const c of box.children) if (!c.classList.contains('wg-ghost')) g.append(c.cloneNode(true));
+  g.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id'));
+  return g;
 }
-function playOpen(box) {
-  const m = morph; morph = null;
-  if (!m || stillMotion()) return;
-  const to = box.getBoundingClientRect(); const R = parseFloat(getComputedStyle(box).borderTopLeftRadius) || 24;
-  box.animate([{ clipPath: insetBetween(to, m.from, m.r) }, { clipPath: `inset(0px 0px 0px 0px round ${R}px)` }], { duration: 560, easing: EASE_FLUID });
-  [...box.querySelectorAll('.wg-head, .wg:not([style*="display: none"]), .wg-pages')].forEach((c, i) => c.animate([{ opacity: 0, transform: 'translateY(-8px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 120 + i * 40, easing: EASE_FLUID, fill: 'backwards' }));
-  slideCenter(m.center);
+function setCollapsedPref(v) { store.setMeta('appearance', { widgetsCollapsed: v }); } // silent: no 'appearance' event → no re-render
+function morphWidgets(toCollapsed) {
+  const box = root?.querySelector('#d-widgets'); const desk = root?.querySelector('#desk');
+  if (!box || !desk) return;
+  if (running) { // interrupted: play the running morph backwards from where it is
+    running.toCollapsed = !running.toCollapsed; setCollapsedPref(running.toCollapsed);
+    running.anims.forEach((a) => a.reverse());
+    return;
+  }
+  const html = document.documentElement;
+  if (stillMotion() || !wide()) { setCollapsedPref(toCollapsed); renderWidgets(); fitCenter(); schedulePaginate(); return; }
+  const A = box.getBoundingClientRect(); const rA = getComputedStyle(box).borderTopLeftRadius;
+  const ghost = snapshot(box);
+  setCollapsedPref(toCollapsed);
+  html.classList.add('wg-morphing'); pauseGlint(true); document.querySelectorAll('.tip').forEach((t) => t.remove());
+  renderWidgets(true);
+  if (!toCollapsed) paginateWidgets(0, true);
+  fitCenter();
+  const B = box.getBoundingClientRect(); const rB = getComputedStyle(box).borderTopLeftRadius;
+  const D = desk.getBoundingClientRect();
+  const lead = [...box.children]; // the NEW content, laid out at its final size
+  box.style.setProperty('--mw', B.width + 'px'); box.style.setProperty('--mh', B.height + 'px');
+  lead.forEach((c) => { c.style.width = c.offsetWidth + 'px'; c.style.height = c.offsetHeight + 'px'; });
+  box.classList.add('morphing'); box.append(ghost);
+  const geo = (r, rad) => ({ left: r.left - D.left + 'px', top: r.top - D.top + 'px', width: r.width + 'px', height: r.height + 'px', borderRadius: rad });
+  const open = !toCollapsed, dur = open ? 560 : 420;
+  const anims = [box.animate([geo(A, rA), geo(B, rB)], { duration: dur, easing: EASE_FLUID, fill: 'both' })];
+  anims.push(ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur * (open ? 0.35 : 0.55), easing: 'ease-out', fill: 'both' }));
+  lead.forEach((c, i) => anims.push(c.animate([{ opacity: 0, transform: `translateY(${open ? -6 : 0}px) scale(${open ? 0.98 : 0.96})` }, { opacity: 1, transform: 'none' }], { duration: dur * (open ? 0.7 : 0.5), delay: open ? 90 + i * 30 : dur * 0.45, easing: EASE_FLUID, fill: 'both' })));
+  running = { anims, toCollapsed };
+  anims[0].onfinish = () => {
+    const end = running; running = null;
+    anims.forEach((a) => a.cancel());
+    ghost.remove(); lead.forEach((c) => { c.style.width = ''; c.style.height = ''; });
+    box.classList.remove('morphing'); box.style.removeProperty('--mw'); box.style.removeProperty('--mh');
+    // reversed half-way? then the DOM still shows the other state: settle it without animating
+    if (box.classList.contains('collapsed') !== end.toCollapsed) renderWidgets(true);
+    html.classList.remove('wg-morphing'); pauseGlint(false);
+    fitCenter(); if (!end.toCollapsed) paginateWidgets();
+  };
 }
-function closeToPill(box, done) {
-  if (stillMotion()) return done();
-  const from = box.getBoundingClientRect(); const desk = root.querySelector('#desk').getBoundingClientRect();
-  const left = appearance().widgetsSide === 'left';
-  const top = desk.top + 22, x = left ? desk.left + 22 : desk.right - 22 - lastPill.w;
-  const pill = { top, left: x, right: x + lastPill.w, bottom: top + lastPill.h };
-  const R = parseFloat(getComputedStyle(box).borderTopLeftRadius) || 24;
-  [...box.children].forEach((c) => c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'ease-out', fill: 'forwards' }));
-  const center = root.querySelector('.desk-center')?.getBoundingClientRect();
-  const a = box.animate([{ clipPath: `inset(0px 0px 0px 0px round ${R}px)` }, { clipPath: insetBetween(from, pill, Math.min(lastPill.h / 2, 26)) }], { duration: 420, easing: EASE_FLUID, fill: 'forwards' });
-  a.onfinish = () => { morph = { dir: 'close', center }; done(); };
-}
-function playPill(box) {
-  const m = morph; morph = null;
-  const r = box.getBoundingClientRect(); if (r.width) lastPill = { w: r.width, h: r.height };
-  if (!m || stillMotion()) return;
-  box.querySelector('.wg-expand')?.animate([{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: EASE_FLUID });
-  slideCenter(m.center);
-}
-function openFromPill(box) {
-  wgPage = 0;
-  const from = box.getBoundingClientRect();
-  morph = { dir: 'open', from, r: parseFloat(getComputedStyle(box).borderTopLeftRadius) || 22, center: root.querySelector('.desk-center')?.getBoundingClientRect() };
-  setAppearance({ widgetsCollapsed: false });
-}
-function renderWidgets() {
+function openFromPill() { wgPage = 0; morphWidgets(false); }
+function renderWidgets(quiet = false) {
   const box = root.querySelector('#d-widgets');
   if (!box) return;
   const s = W();
@@ -279,9 +295,10 @@ function renderWidgets() {
   if (collapsed) { // folded: one clear button to bring the panel back (nothing else to hit)
     // folded: a glass pill with a live mini-grid (ring colours) that fans out on hover
     const n = (s.order?.length ? s.order : DEFAULT_OS_WIDGETS).map((id) => OS_WIDGETS.find((w) => w.id === id)).filter((w) => w && usableWidget(w) && !s.hidden[w.id]).length;
+    box.classList.remove('quiet');
     box.querySelector('.wg-head').innerHTML = `<button class="wg-expand" data-wgact="collapse" title="Mostrar widgets" aria-expanded="false"><span class="wgx-t">Widgets<small>${n} activo${n === 1 ? '' : 's'}</small></span><span class="wgx-ch">${icon(a.widgetsSide === 'left' ? 'right' : 'left', 14)}</span></button>`;
     box.querySelector('.wg-list').innerHTML = '';
-    requestAnimationFrame(() => playPill(box));
+    box.querySelector('.wg-pages')?.remove();
     return;
   }
   const fresh = OS_WIDGETS.map((w) => w.id).filter((id) => !(s.order || []).includes(id) && DEFAULT_OS_WIDGETS.includes(id));
@@ -289,7 +306,7 @@ function renderWidgets() {
   const list = order.map((id) => OS_WIDGETS.find((w) => w.id === id)).filter((w) => w && usableWidget(w) && (editWidgets || !s.hidden[w.id]));
   box.querySelector('.wg-head').innerHTML = `<span>Widgets</span>${editWidgets ? `<button class="icon-btn" data-wgact="add" title="Añadir widget">${icon('plus', 15)}</button>` : ''}<button class="icon-btn" data-wgact="edit" title="${editWidgets ? 'Listo' : 'Personalizar widgets'}">${icon(editWidgets ? 'check' : 'sliders', 15)}</button><button class="icon-btn" data-wgact="collapse" title="Plegar panel" aria-expanded="true">${icon(a.widgetsSide === 'left' ? 'left' : 'right', 15)}</button>`;
   box.querySelector('.wg-list').innerHTML = list.map((w) => `<section class="wg glass-card" data-wg="${w.id}" style="--i:${list.indexOf(w)};${s.hidden[w.id] ? 'opacity:.45' : ''}">${editWidgets ? `<div class="wg-edit" style="justify-content:flex-end;margin:-4px -4px 4px"><button class="icon-btn" data-wgmv="-1" title="Subir">${icon('up', 14)}</button><button class="icon-btn" data-wgmv="1" title="Bajar">${icon('down', 14)}</button><button class="icon-btn" data-wghide title="${s.hidden[w.id] ? 'Mostrar' : 'Ocultar'}">${icon(s.hidden[w.id] ? 'eye' : 'eyeoff', 14)}</button></div>` : ''}<div class="wg-c"><div class="skel"></div></div></section>`).join('') || '<div class="wg-sub" style="padding:6px">Sin widgets. Pulsa ⚙ para añadir.</div>';
-  if (morph?.dir === 'open') requestAnimationFrame(() => { paginateWidgets(); playOpen(box); });
+  box.classList.toggle('quiet', quiet); // morph-driven render: no CSS entry animation on the cards
   if (!box.querySelector('.wg-dots')) box.querySelector('.wg-list').insertAdjacentHTML('afterend', '<div class="wg-dots" aria-hidden="true"></div>');
   wireWidgetDots(box);
   for (const w of list) renderWidget(w.id);
@@ -460,13 +477,14 @@ function wire() {
   // keep the centre column fitted whenever its content or the screen changes
   const center = root.querySelector('.desk-center');
   if (center) { new MutationObserver(scheduleFit).observe(center, { childList: true, subtree: true }); scheduleFit(); }
-  wbox.addEventListener('click', (e) => { if (wbox.classList.contains('collapsed') && !e.target.closest('[data-wgact]')) openFromPill(wbox); });
+  wbox.addEventListener('click', (e) => { if ((wbox.classList.contains('collapsed') || running) && !e.target.closest('[data-wgact]')) { if (running) morphWidgets(!running.toCollapsed); else openFromPill(); } });
   on(wbox, 'click', '[data-wgact]', (e, b) => {
     const a = b.dataset.wgact;
     if (a === 'edit') { editWidgets = !editWidgets; renderWidgets(); }
     if (a === 'collapse') { // the pill grows into the panel / the panel shrinks into the pill
-      if (appearance().widgetsCollapsed) openFromPill(wbox);
-      else closeToPill(wbox, () => setAppearance({ widgetsCollapsed: true }));
+      if (running) morphWidgets(!running.toCollapsed);
+      else if (wbox.classList.contains('collapsed')) openFromPill();
+      else morphWidgets(true);
     }
     if (a === 'add') { const s = W(); const hidden = OS_WIDGETS.filter((w) => usableWidget(w) && (s.hidden[w.id] || !(s.order || []).includes(w.id))); if (!hidden.length) return toast('Todos los widgets ya están visibles.'); popMenu(b, hidden.map((w) => ({ label: w.title, run: () => { const order = [...new Set([...(s.order || []), w.id])]; store.setMeta('osWidgets', { order, hidden: { ...s.hidden, [w.id]: false } }); renderWidgets(); } }))); }
   });
@@ -504,9 +522,15 @@ export function startLive() {
   bus.on('notifs', () => { queue('notifs:bus'); reIcons(); const b = root?.querySelector('#mob-bell'); if (b) b.textContent = notify.unread() || ''; });
   bus.on('modules:change', () => { if (!root?.isConnected) return; renderIcons(); renderChats(); renderQuick(); renderWidgets(); });
   // visual tokens (blur, transparency, wallpaper…) are pure CSS variables: only re-render on structural changes
-  const struct = () => { const a = appearance(); return JSON.stringify([a.show, a.widgetsSide, a.widgetsCollapsed, a.hour12, a.showSeconds, a.dateStyle, a.iconSize]); };
+  const struct = () => { const a = appearance(); return JSON.stringify([a.show, a.widgetsSide, a.hour12, a.showSeconds, a.dateStyle, a.iconSize]); };
   let lastStruct = struct();
-  bus.on('appearance', () => { if (!root?.isConnected) return; const s = struct(); if (s !== lastStruct) { lastStruct = s; render(root); } });
+  bus.on('appearance', () => {
+    if (!root?.isConnected) return;
+    const s = struct(); if (s !== lastStruct) { lastStruct = s; render(root); return; }
+    // folded/unfolded from elsewhere (Ajustes, control center): morph, never a full re-render
+    const box = root.querySelector('#d-widgets'); const want = !!appearance().widgetsCollapsed;
+    if (box && !running && box.classList.contains('collapsed') !== want) morphWidgets(want);
+  });
   bus.on('prefs', () => renderClock());
   // day rollover: refresh week strip and widgets at midnight
   bus.on('clock', () => { if (new Date().getHours() === 0 && new Date().getMinutes() === 0) { renderWeek(); renderWidgets(); } });

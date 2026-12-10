@@ -11,7 +11,7 @@ import { renderMarkdown } from '../core/markdown.js';
 import { ask, errorText, status as aiStatus, SAFETY, wrapDocs, bytesOf } from '../core/ai.js';
 import { docText, compressImage } from '../core/docs.js';
 import { SPECIALISTS, specialist } from '../shell/apps.js';
-import { appTile } from '../shell/appicons.js';
+import { appTile, claudeMark } from '../shell/appicons.js';
 import { toolsFor, snapshot } from '../core/os-tools.js';
 import { academicRule } from '../core/studylang.js';
 
@@ -64,8 +64,8 @@ function msgsHtml(c) {
   const msgs = c?.messages || [];
   let html = msgs.map((m) => m.role === 'user'
     ? `<div class="msg user"><div class="bubble">${esc(m.content)}${m.images ? `<div class="small" style="opacity:.7;margin-top:4px">${icon('image', 12)} ${m.images} imagen${m.images > 1 ? 'es' : ''}</div>` : ''}</div><div class="meta">${fmtTime(m.at)}</div></div>`
-    : `<div class="msg assistant ${m.error ? 'err' : ''}"><div class="bubble ${m.error ? '' : 'prose'}" ${m.error ? 'style="border:1px solid;padding:9px 12px;border-radius:12px"' : ''}>${m.error ? esc(m.content) : renderMarkdown(m.content)}</div><div class="meta">${m.error ? `<button class="btn btn-sm" data-c="retry">${icon('refresh', 12)}Reintentar</button>` : `<span>${esc(answeredBy(m))}</span><button class="btn btn-sm btn-ghost" data-copy="${m.id}">${icon('copy', 12)}Copiar</button>${registry.enabled('notes') ? `<button class="btn btn-sm btn-ghost" data-note="${m.id}">${icon('note', 12)}A nota</button>` : ''}`}${m.truncated ? '<span class="chip warn">cortada por longitud</span>' : ''}</div></div>`).join('');
-  if (st.running && st.running.id === c?.id) html += `<div class="msg assistant">${st.running.text ? `<div class="bubble prose">${renderMarkdown(st.running.text)}</div>` : ''}<div class="thinking"><span class="spin"></span>${esc(st.running.status || (st.running.text ? 'Escribiendo…' : `Pensando con ${modelLabel(st.running.model)}…`))}</div></div>`;
+    : `<div class="msg assistant ${m.error ? 'err' : ''}"><span class="ch-av" aria-hidden="true">${claudeMark(15)}</span><div class="bubble ${m.error ? '' : 'prose'}" ${m.error ? 'style="border:1px solid;padding:9px 12px;border-radius:12px"' : ''}>${m.error ? esc(m.content) : renderMarkdown(m.content)}</div><div class="meta">${m.error ? `<button class="btn btn-sm" data-c="retry">${icon('refresh', 12)}Reintentar</button>` : `<span>${esc(answeredBy(m))}</span><button class="btn btn-sm btn-ghost" data-copy="${m.id}">${icon('copy', 12)}Copiar</button>${registry.enabled('notes') ? `<button class="btn btn-sm btn-ghost" data-note="${m.id}">${icon('note', 12)}A nota</button>` : ''}`}${m.truncated ? '<span class="chip warn">cortada por longitud</span>' : ''}</div></div>`).join('');
+  if (st.running && st.running.id === c?.id) html += `<div class="msg assistant"><span class="ch-av" aria-hidden="true">${claudeMark(15)}</span>${st.running.text ? `<div class="bubble prose">${renderMarkdown(st.running.text)}</div>` : ''}<div class="thinking"><span class="spin"></span>${esc(st.running.status || (st.running.text ? 'Escribiendo…' : `Pensando con ${modelLabel(st.running.model)}…`))}</div></div>`;
   if (!msgs.length && !st.running) { const sp = specialist(c?.profile || st.profile); const tools = aiStatus().tools; html = `<div class="empty" style="margin:auto">${appTile(sp.id === 'so' ? 'chat' : 'chat:' + sp.icon, { color: sp.color, css: '--icon:64px;margin-bottom:8px' })}<h3>${esc(sp.name)}</h3><p>${esc(sp.instructions.split('.')[0])}.</p><p class="small dim">${tools ? 'Puede consultar y modificar tus datos con herramientas controladas (te pide confirmación para mover o borrar).' : 'En esta vista Claude no puede usar herramientas: recibirá un resumen de tu agenda para no inventar datos.'} Modelo y esfuerzo se eligen abajo.</p></div>`; }
   return html;
 }

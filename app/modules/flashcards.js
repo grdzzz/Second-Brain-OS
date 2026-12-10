@@ -106,7 +106,7 @@ function reviewView() {
   } else if (c.type === 'tf') {
     body = `<div class="fc" style="cursor:default"><span class="kind">${TYPES[c.type]}</span><div class="prose">${front}</div></div><div class="grid2" style="margin-top:12px">${[[true, 'Verdadero'], [false, 'Falso']].map(([v, l]) => `<button class="opt ${s.picked != null ? (v === (c.answer === true || c.answer === 'true') ? 'right' : v === s.picked ? 'wrong' : '') : ''}" data-tf="${v}" ${s.picked != null ? 'disabled' : ''}>${l}</button>`).join('')}</div>`;
   } else {
-    body = `<div class="fc" data-a="reveal"><span class="kind">${TYPES[c.type] || 'Tarjeta'}${c.topic ? ' · ' + esc(c.topic) : ''}</span><div class="prose" style="font-size:${c.type === 'formula' ? '20px' : '18px'}">${front}</div>${s.revealed ? `<div class="ans prose">${back}</div>` : '<div class="small dim">Pulsa o usa espacio para ver la respuesta</div>'}</div>`;
+    body = `<div class="fc${s.revealed ? ' flipped' : ''}" data-a="reveal"><span class="kind">${TYPES[c.type] || 'Tarjeta'}${c.topic ? ' · ' + esc(c.topic) : ''}</span><div class="prose" style="font-size:${c.type === 'formula' ? '20px' : '18px'}">${front}</div>${s.revealed ? `<div class="ans prose">${back}</div>` : '<div class="small dim">Pulsa o usa espacio para ver la respuesta</div>'}</div>`;
   }
   const auto = (c.type === 'mcq' || c.type === 'tf') && s.picked != null;
   const showGrades = s.revealed || auto;

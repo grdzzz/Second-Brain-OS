@@ -43,9 +43,20 @@ try {
   // widgets panel: fold → a visible button brings it back; the clock stays centred on screen
   const cx = () => ev(() => { const r = document.querySelector('#clk').getBoundingClientRect(); return Math.round(r.left + r.width / 2 - innerWidth / 2); });
   const c0 = await cx();
-  await page.click('[data-wgact=collapse]'); await page.waitForTimeout(900);
+  // while the pill ⇄ panel morph runs nothing else may move or light up, and nothing re-renders
+  const probe = () => ev(() => ({ others: document.getAnimations().filter((x) => { const t = x.effect?.target; return t && !t.closest?.('#d-widgets') && x.effect.getTiming().iterations !== Infinity && x.playState === 'running'; }).length, lit: !!document.querySelector('.lg-light.on'), tips: document.querySelectorAll('.tip').length }));
+  await ev(() => { document.querySelector('#desk').dataset.keep = '1'; document.querySelector('.chat-chips').dataset.keep = '1'; });
+  const wr0 = await page.locator('#d-widgets').boundingBox();
+  await page.click('[data-wgact=collapse]'); await page.waitForTimeout(150);
+  const pm1 = await probe();
+  await page.waitForTimeout(750);
   const c1 = await cx(); const btnVis = await page.locator('.wg-expand').isVisible();
-  await page.click('.wg-expand'); await page.waitForTimeout(900);
+  await page.click('.wg-expand'); await page.waitForTimeout(200);
+  const pm2 = await probe();
+  await page.waitForTimeout(700);
+  const wr1 = await page.locator('#d-widgets').boundingBox();
+  const kept = await ev(() => document.querySelector('#desk')?.dataset.keep === '1' && document.querySelector('.chat-chips')?.dataset.keep === '1' && !document.querySelector('.wg-ghost, .desk-widgets.morphing') && !document.documentElement.classList.contains('wg-morphing'));
+  ok('widgets morph: nothing else animates, no glint/tooltips, no re-render, exact final rect', !pm1.others && !pm2.others && !pm1.lit && !pm2.lit && !pm1.tips && !pm2.tips && kept && ['x', 'y', 'width', 'height'].every((k) => Math.abs(wr0[k] - wr1[k]) < 1), JSON.stringify({ pm1, pm2, kept, wr0, wr1 }));
   ok('widgets fold/unfold and clock stays centred', btnVis && (await page.locator('.wg-list .wg').count()) > 3 && Math.abs(c0) <= 1 && Math.abs(c1) <= 1, JSON.stringify({ c0, c1, btnVis }));
   ok('greeting uses name', /Quim/.test(await page.locator('#clk-date').textContent()));
   await shot('os-desktop');

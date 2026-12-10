@@ -3,7 +3,9 @@
 // light meets the rim. ONE fixed overlay element is placed over the hovered control: no per-element
 // pseudo layers, no blur, one rAF write per frame. Mouse + desktop only; off in perf / motion off.
 const SEL = '.btn:not(:disabled), .chat-chip, .wk-day, .quick-btn, .wg, .tray-b, .icon-btn, .seg button, .tabs button, .omni-box, .cc-tile';
-let light, cur = null, raf = 0, px = 0, py = 0;
+let light, cur = null, raf = 0, px = 0, py = 0, paused = false;
+/** Hold the glint while something big animates (e.g. the widgets morph). */
+export function pauseGlint(on) { paused = !!on; if (on && cur) cut(); }
 const off = () => { const d = document.documentElement.dataset; return d.fx === 'perf' || d.motion === 'off' || d.wm !== 'desktop'; };
 function hide() { cur = null; light?.classList.remove('on'); }
 // instant hide (no fade): the control under the light was removed, re-rendered or moved
@@ -26,7 +28,7 @@ function frame() {
   light.style.setProperty('--ly', (py - r.top).toFixed(1) + 'px');
 }
 function onMove(e) {
-  if (e.pointerType !== 'mouse' || off()) { if (cur) hide(); return; }
+  if (e.pointerType !== 'mouse' || off() || paused) { if (cur) hide(); return; }
   const t = e.target?.closest?.(SEL) || null;
   if (t !== cur) {
     cur = t;

@@ -15,7 +15,7 @@ import { STUDY_DEFAULTS, defaultStudyLang, setDefaultStudyLang } from '../core/s
 
 let el, ctx, offPrefs = null;
 const offs2 = [];
-export const APP_VERSION = '3.9.1';
+export const APP_VERSION = '3.10.0';
 
 
 // System-Settings-style layout (3.9.0): a sidebar with search + coloured icons, one pane at a time.

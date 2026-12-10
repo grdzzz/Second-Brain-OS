@@ -601,7 +601,6 @@ html[data-motion=off] .st-pane{animation:none}
 .lg-light.cut{transition:none!important;opacity:0!important}
 
 /* ---------- 3.9.1 widgets pill ⇄ panel morph + pages ---------- */
-.desk-widgets{will-change:clip-path}
 .desk-widgets.collapsed{padding:5px;border-radius:24px;cursor:pointer;transition:transform .35s var(--spring2)}
 .desk-widgets.collapsed:hover{transform:scale(1.03)}
 .desk-widgets.collapsed:active{transform:scale(.97)}
@@ -614,3 +613,91 @@ html[data-motion=off] .st-pane{animation:none}
 .wg-pages button.on{width:20px;background:var(--text2)}
 .wg-pages button:hover{background:var(--text3)}
 @media (min-width:1024px) and (max-height:820px){.desk-center{padding-top:1.6vh}}
+
+/* ---------- 3.10.0 widgets morph v2: real geometry, nothing else reacts ---------- */
+.desk-widgets.morphing{position:absolute!important;grid-area:auto!important;margin:0!important;z-index:6;overflow:hidden;transform:none!important;transition:none!important;cursor:default;align-items:flex-end;justify-self:auto}
+.desk.wl .desk-widgets.morphing{align-items:flex-start}
+.desk-widgets.morphing>*:not(.wg-ghost){flex:none!important}
+.wg-ghost{position:absolute;top:0;right:0;display:flex;flex-direction:column;align-items:stretch;pointer-events:none;z-index:1}
+.desk.wl .wg-ghost{right:auto;left:0}
+.desk-widgets.quiet .wg{animation:none}
+html.wg-morphing .desk>:not(.desk-widgets),html.wg-morphing .dock-wrap,html.wg-morphing .tray{pointer-events:none}
+html.wg-morphing .tip,html.wg-morphing .lg-light{display:none!important}
+html.wg-morphing .desk-widgets.collapsed:hover{transform:none}
+/* the centre column keeps its width whether the widgets are folded or not: nothing reflows */
+@media (min-width:1024px){.desk.wcol:not(.noicons){--side:max(var(--icons-w),340px)}}
+
+/* ---------- 3.10.0 app interiors: a shared macOS component system ----------
+   Type scale (Large Title · Title · Headline · Body · Caption), unified page headers, translucent
+   sidebars with accent selection, inset-grouped lists, glossy app-tinted empty states, thin
+   scrollbars. Applies to every app window without touching module logic. No new blur layers. */
+.win{--t-large:26px;--t-title:19px;--t-head:14.5px;--t-body:13.5px;--t-cap:11.5px}
+.win-body{scrollbar-width:thin;scrollbar-color:var(--fill-3) transparent}
+.win-body ::-webkit-scrollbar{width:8px;height:8px}
+/* page header = the window's content title bar */
+.win .page-head{align-items:center;gap:16px;margin-bottom:18px}
+.win .page-head h1{font-family:var(--font-display);font-size:var(--t-large);font-weight:700;letter-spacing:-.026em;line-height:1.12;margin:0}
+.win .page-head .sub{font-size:13px;color:var(--text2);margin-top:3px;letter-spacing:-.005em}
+.win .page-head .actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.win h2{font-size:var(--t-title);font-family:var(--font-display);letter-spacing:-.022em}
+.win .card-head h3,.win .card h3{font-size:var(--t-head);font-weight:650;letter-spacing:-.012em}
+.win .small{font-size:12.5px}
+/* sidebars (Notas, Biblioteca, Chat, Asistentes…) */
+.win .split>aside,.win .notes aside{background:var(--side-bg);border-right:1px solid var(--stroke)}
+.win .aside-head{background:var(--side-head);padding:14px 12px 8px}
+.win .aside-head h2{font-family:var(--font-display);font-size:15px;font-weight:700;letter-spacing:-.015em}
+.win aside .row{border:0!important;border-radius:9px;margin:1px 0;padding:7px 10px;transition:background var(--t-fast)}
+.win aside .row:hover{background:var(--fill-2)}
+.win aside .row.on{background:var(--accent);color:var(--accent-fg)}
+.win aside .row.on .s,.win aside .row.on .t,.win aside .row.on .icon-btn{color:var(--accent-fg)}
+.win aside .row.on .s span{color:var(--accent-fg)!important;opacity:.85}
+.win aside .row .t{font-weight:600;font-size:13px}
+.win aside .row .s{font-size:11.5px;color:var(--text3)}
+.win .tree a{border-radius:9px;height:30px}
+.win .tree a.on{background:var(--accent);color:var(--accent-fg)}
+.win .tree a.on .cnt{color:var(--accent-fg);opacity:.8}
+.win .tree .lbl,.win .tree h4{font-size:11px;letter-spacing:.04em;text-transform:none;color:var(--text3);font-weight:600}
+/* inset-grouped lists */
+.win .list-card{border-radius:14px;overflow:hidden;background:var(--card-bg);border:1px solid var(--stroke);box-shadow:var(--card-shadow)}
+.win .list-card>.row{border:0;border-radius:0;padding:11px 14px;position:relative;transition:background var(--t-fast)}
+.win .list-card>.row+.row::before{content:"";position:absolute;left:14px;right:0;top:0;height:.5px;background:var(--stroke-2)}
+.win .list-card>.row:hover{background:var(--fill-1)}
+.win .list-card>.row.on{background:var(--accent-soft)}
+.win .mini-row{border-radius:8px}
+/* stats: big rounded figures with a caption */
+.win .stat b,.win .big-num{font-family:var(--font-rounded);letter-spacing:-.02em}
+.win .stat span{font-size:var(--t-cap);color:var(--text2)}
+/* empty states: a glossy tile tinted with the app's own colour instead of a line icon in a box */
+.win .empty>svg.ic:first-child{width:68px;height:68px;padding:18px;border-radius:19px;color:#fff;background:linear-gradient(170deg,color-mix(in srgb,var(--c,var(--accent)) 62%,#fff) 0%,var(--c,var(--accent)) 58%,color-mix(in srgb,var(--c,var(--accent)) 78%,#000) 100%);box-shadow:0 10px 26px -8px color-mix(in srgb,var(--c,var(--accent)) 60%,transparent),inset 0 1px 0 rgba(255,255,255,.45),inset 0 -2px 6px rgba(0,0,0,.18)}
+.win .empty h3{font-family:var(--font-display);font-size:18px}
+.win .empty p{max-width:440px;line-height:1.5}
+/* skeletons: soft shimmer */
+.win .skel,.win .skeleton>*{background:linear-gradient(90deg,var(--fill-1) 0%,var(--fill-2) 40%,var(--fill-1) 80%);background-size:300% 100%;animation:skelShine 1.4s ease-in-out infinite;border-radius:10px}
+@keyframes skelShine{from{background-position:100% 0}to{background-position:0 0}}
+html[data-motion=off] .win .skel,html[data-motion=off] .win .skeleton>*{animation:none}
+/* Chat: Mensajes-style bubbles, Claude on the left with its mark */
+.win .msg.user .bubble{background:linear-gradient(180deg,var(--bubble-me-a),var(--bubble-me-b));color:var(--accent-fg);border:0;border-radius:18px 18px 6px 18px;padding:9px 14px;box-shadow:0 6px 16px -8px color-mix(in srgb,var(--accent) 70%,transparent)}
+.win .msg.user .bubble .small{color:var(--accent-fg)}
+.win .msg.assistant{display:grid;grid-template-columns:28px minmax(0,1fr);column-gap:10px;align-items:start}
+.win .msg.assistant>*:not(.ch-av){grid-column:2}
+.ch-av{grid-row:1 / span 4;width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:linear-gradient(180deg,#faf8f3,#e9e2d4);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.12),0 2px 6px rgba(0,0,0,.25)}
+.ch-av .claude-mark{color:#d97757}
+.win .msg.assistant .bubble.prose{background:var(--card-bg);border:1px solid var(--stroke);border-radius:6px 18px 18px 18px;padding:11px 15px;box-shadow:var(--card-shadow)}
+/* Concentración: a clock face under the progress ring */
+.ring.dial{width:min(280px,55cqw,33vh);margin:2px auto}
+.dial-face{fill:var(--fill-1);stroke:var(--stroke)}
+.dial-ticks line{stroke:var(--text3);stroke-width:.6;stroke-linecap:round}
+.dial-ticks line.h{stroke:var(--text2);stroke-width:1.1}
+.ring.dial .tval b{font-family:var(--font-rounded);font-weight:600}
+/* Flashcards: the card flips to show the answer */
+.fc{transform-style:preserve-3d;backface-visibility:hidden}
+.fc.flipped{animation:fcFlip .5s cubic-bezier(.32,.72,0,1)}
+@keyframes fcFlip{from{transform:perspective(1100px) rotateY(-100deg);opacity:.3}60%{opacity:1}to{transform:perspective(1100px) rotateY(0)}}
+html[data-motion=off] .fc.flipped{animation:none}
+/* Planner: Reminders-like columns and cards */
+.win .kcol{background:var(--side-bg);border:1px solid var(--stroke);border-radius:16px;padding:10px}
+.win .kcol h3{font-family:var(--font-display);font-size:13px;font-weight:700;color:var(--text);letter-spacing:-.01em}
+.win .kcard{background:var(--card-bg);border:1px solid var(--stroke);border-radius:12px;padding:10px 12px;box-shadow:var(--card-shadow);transition:transform var(--t) var(--spring),border-color var(--t-fast)}
+.win .kcard:hover{border-color:var(--stroke-2);transform:translateY(-1px)}
+.win .kcard .t{font-weight:600}
+@container win (max-width:640px){.win .page-head h1{font-size:22px}}

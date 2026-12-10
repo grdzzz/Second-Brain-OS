@@ -15,6 +15,8 @@ const log = () => store.col('focus');
 let el, ctx, offs = [];
 const st = { mode: 'pomodoro', phase: 'work', label: '', subjectId: '' };
 
+// clock-style dial: 60 ticks, every fifth one longer (Reloj de macOS)
+const TICKS = Array.from({ length: 60 }, (_, i) => { const a = (i / 60) * Math.PI * 2, r1 = i % 5 ? 39.5 : 37, r2 = 41.5; return `<line x1="${(50 + r1 * Math.cos(a)).toFixed(2)}" y1="${(50 + r1 * Math.sin(a)).toFixed(2)}" x2="${(50 + r2 * Math.cos(a)).toFixed(2)}" y2="${(50 + r2 * Math.sin(a)).toFixed(2)}" class="${i % 5 ? '' : 'h'}"/>`; }).join('');
 function ring() {
   const t = timer.get();
   const s = registry.settings('focus');
@@ -26,7 +28,7 @@ function ring() {
   const p = mode === 'stopwatch' ? (running ? (ms % 3600000) / 3600000 : 0) : total ? 1 - ms / total : 0;
   const m = Math.floor(ms / 60000), sec = Math.floor((ms % 60000) / 1000);
   const C = 2 * Math.PI * 46;
-  return `<div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="var(--panel2)" stroke-width="5"/><circle cx="50" cy="50" r="46" fill="none" stroke="${phase === 'work' || mode === 'stopwatch' ? 'var(--accent)' : 'var(--ok)'}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - p)}" style="transition:stroke-dashoffset .9s linear"/></svg>
+  return `<div class="ring dial"><svg viewBox="0 0 100 100"><circle class="dial-face" cx="50" cy="50" r="43.5"/><g class="dial-ticks">${TICKS}</g><circle cx="50" cy="50" r="46" fill="none" stroke="var(--fill-3)" stroke-width="5"/><circle cx="50" cy="50" r="46" fill="none" stroke="${phase === 'work' || mode === 'stopwatch' ? 'var(--accent)' : 'var(--ok)'}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - p)}" style="transition:stroke-dashoffset .9s linear"/></svg>
     <div class="tval"><div><b id="f-time">${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}</b><span>${mode === 'stopwatch' ? 'Cronómetro' : phase === 'work' ? 'Concentración' : phase === 'short' ? 'Descanso corto' : 'Descanso largo'}${running && t.paused ? ' · en pausa' : ''}</span></div></div></div>`;
 }
 

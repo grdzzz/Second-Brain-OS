@@ -1,5 +1,30 @@
 # Changelog
 
+## 3.10.0 — Widgets perfectamente fluidos y apps con interior macOS
+- **Widgets, transformación nueva**:
+  - Plegar o desplegar el panel ya no redibuja el escritorio: los iconos, los chips y los widgets no
+    repiten su animación ni parpadean.
+  - El mismo panel de cristal cambia de posición y tamaño reales, con su sombra (antes se recortaba y
+    «saltaba» al final). El contenido nuevo se revela desde la esquina y el anterior se desvanece.
+    Todo va en una sola línea de tiempo con la curva fluida de Apple (abrir ≈ 560 ms, cerrar ≈ 420 ms).
+  - Si pulsas a mitad, la animación se invierte desde donde está.
+  - Mientras dura no se dispara nada más: el brillo del ratón se pausa, no salen etiquetas, se
+    desactivan los efectos al pasar el ratón por debajo y la paginación y el ajuste a pantalla esperan.
+  - La columna central mantiene su ancho con el panel plegado, así que no se recoloca nada.
+  - Con animaciones desactivadas, el cambio es instantáneo.
+- **Interior de las apps al estilo macOS** (sistema de componentes común):
+  - Cabeceras con escala tipográfica de Apple (título grande, título, encabezado, cuerpo y pie).
+  - Barras laterales translúcidas en Notas, Biblioteca, Chat y Asistentes, con la fila seleccionada
+    en el color de acento.
+  - Listas agrupadas con separadores finos, cifras redondeadas en las estadísticas y barras de
+    desplazamiento finas.
+  - Estados vacíos con un icono brillante del color de cada app.
+- **Por app**:
+  - **Chat**: burbujas tipo Mensajes; Claude a la izquierda, con su marca, en una tarjeta de cristal.
+  - **Concentración**: el temporizador es una esfera de reloj con 60 marcas. Cabe entera sin scroll.
+  - **Flashcards**: la tarjeta da la vuelta al mostrar la respuesta.
+  - **Planificador**: columnas y tarjetas tipo Recordatorios.
+
 ## 3.9.1 — Widgets que se transforman y escritorio sin scroll
 - **El botón de widgets se transforma en el panel**: ya no aparece un panel nuevo. El mismo cristal
   crece de forma fluida desde la pastilla hasta el tamaño final (curva «fluida» de Apple), con los
