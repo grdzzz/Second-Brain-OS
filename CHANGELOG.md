@@ -1,5 +1,25 @@
 # Changelog
 
+## 3.12.1 — Chats y hojas siempre empiezan de cero, más claros y ordenados
+- **Arreglado: el recuadro fantasma en los widgets.** Al pasar de página con la rueda del ratón, el
+  brillo de la tarjeta que tenías debajo se quedaba dibujado encima de la página nueva. Ahora el
+  brillo sigue a la tarjeta que de verdad está bajo el puntero, o desaparece.
+- **Chat con Claude:**
+  - **Al abrirlo siempre empieza un chat nuevo.** Los anteriores siguen en la lista de la izquierda.
+  - **Pantalla de inicio:** «¿En qué te ayudo?», botones para elegir el tipo de chat (Todo el SO,
+    Calendario, Estudios…), preguntas de ejemplo que se envían con un clic y «Seguir con…» con tus
+    3 últimos chats.
+  - **Lista ordenada por fechas** (Hoy, Ayer, Últimos 7 días…), con buscador, botón grande «Nuevo
+    chat», icono de color de cada tipo y la última frase de cada chat.
+  - Cabecera más limpia: tipo de chat, instrucciones, renombrar y «+» para empezar otro.
+- **Chuletas y resúmenes:**
+  - **Al abrirlo siempre empieza en «Nueva hoja»** con las dos opciones: chuleta o resumen. Cada
+    una lleva un dibujo de cómo queda.
+  - **«Mis hojas» siempre a la izquierda,** ordenada por fechas, con buscador y filtro Todo /
+    Chuletas / Resúmenes. Cada hoja dice cuántas versiones tiene.
+  - **Hoja nueva en 3 pasos:** 1. añade tus apuntes (subir, biblioteca o pegar), 2. elige las caras o
+    el estilo, 3. genera. El paso en el que estás se marca en color.
+
 ## 3.12.0 — Resúmenes en infografía (como el PDF de «Muntatge físic de la xarxa»)
 - **Los resúmenes ahora son visuales.** Claude ya no solo escribe texto: también usa dibujos,
   diagramas y bloques de colores, y la app los dibuja con su propio motor, así que se ven siempre

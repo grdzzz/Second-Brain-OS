@@ -836,3 +836,110 @@ html[data-motion=off] .jv-orb::before{animation:none}
 .rs-doc .vx td{border:0;border-bottom:1px solid var(--rs-border)}
 .rs-doc .vx blockquote{background:var(--rs-call);border:1.5px solid var(--rs-border);border-radius:12px}
 .rs-doc .vx-card h4,.rs-doc .vx-h{color:var(--rs-ink)}
+
+/* ===== 3.12.1 — Chat con Claude: sidebar grouped by date, new-chat welcome ===== */
+.ch-side-top{display:flex;flex-direction:column;gap:8px;padding:2px 10px 10px}
+.ch-newbtn{width:100%;justify-content:center;height:34px}
+.ch-search{display:flex;align-items:center;gap:7px;height:32px;padding:0 10px;border-radius:10px;background:var(--fill-1);border:1px solid var(--stroke);color:var(--text3)}
+.ch-search:focus-within{border-color:var(--accent-line);box-shadow:0 0 0 3px var(--accent-soft)}
+.ch-search input{flex:1;min-width:0;border:0;background:none;outline:none;color:var(--text);font:inherit;font-size:13px}
+.ch-rows{padding:0 6px 12px!important}
+.ch-grp{font-size:11px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--text3);padding:12px 8px 5px}
+.ch-none{padding:14px 10px;color:var(--text3);font-size:13px}
+.ch-row{display:flex;align-items:center;gap:9px;padding:7px 8px!important;border-radius:10px}
+.ch-row .t{font-size:13px;font-weight:600}
+.ch-row .s{font-size:12px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch-row .grow{min-width:0}
+.ch-when{font-size:11px;color:var(--text3);flex:none;align-self:flex-start;margin-top:2px}
+.ch-row:hover .ch-when{display:none}
+.ch-row .act{display:none}
+.ch-row:hover .act{display:flex}
+.win aside .ch-row.on .ch-when{color:var(--accent-fg);opacity:.8}
+.ch-sp-ic{flex:none;width:24px;height:24px;border-radius:8px;display:grid;place-items:center;color:#fff;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 92%,#fff),color-mix(in srgb,var(--c) 78%,#000));box-shadow:inset 0 0 0 .5px rgba(255,255,255,.25),0 2px 6px -2px color-mix(in srgb,var(--c) 70%,transparent)}
+.ch-sp-ic .claude-mark{color:#fff}
+.ch-head{gap:8px}
+.ch-head .ch-sp-ic{width:22px;height:22px;border-radius:7px}
+.ch-sel{width:auto!important;height:28px!important;font-size:12.5px!important;border-radius:9px!important;padding-top:0;padding-bottom:0}
+.ch-head .icon-btn{position:relative}
+.ch-dot{position:absolute;right:5px;top:5px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+/* new chat */
+.ch-hello{margin:auto;width:min(640px,100%);display:flex;flex-direction:column;align-items:center;text-align:center;padding:18px 6px 8px;animation:chIn .45s var(--spring2,cubic-bezier(.32,.72,0,1)) both}
+@keyframes chIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.ch-hello-mark{width:58px;height:58px;border-radius:18px;display:grid;place-items:center;background:linear-gradient(180deg,#faf8f3,#e9e2d4);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.12),0 10px 26px -10px rgba(217,119,87,.7);margin-bottom:14px}
+.ch-hello-mark .claude-mark{color:#d97757}
+.ch-hello h2{font-family:var(--font-display);font-size:24px;font-weight:700;letter-spacing:-.02em;margin:0 0 14px}
+.ch-sp-row{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-bottom:10px}
+.ch-sp{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px 0 4px;border-radius:999px;border:1px solid var(--stroke);background:var(--fill-1);color:var(--text2);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;transition:background var(--t-fast),color var(--t-fast),border-color var(--t-fast)}
+.ch-sp .ch-sp-ic{width:22px;height:22px;border-radius:50%}
+.ch-sp:hover{background:var(--fill-2);color:var(--text)}
+.ch-sp.on{background:color-mix(in srgb,var(--c) 18%,transparent);border-color:color-mix(in srgb,var(--c) 55%,transparent);color:var(--text)}
+.ch-hello-sub{color:var(--text2);font-size:13.5px;margin:2px 0 16px;max-width:520px}
+.ch-sugg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}
+.ch-sugg-b{display:flex;align-items:center;gap:8px;text-align:left;padding:11px 13px;border-radius:14px;border:1px solid var(--stroke);background:var(--card-bg);box-shadow:var(--card-shadow);color:var(--text);font:inherit;font-size:13px;cursor:pointer;transition:transform var(--t-fast),border-color var(--t-fast)}
+.ch-sugg-b span{flex:1}
+.ch-sugg-b svg{color:var(--text3);flex:none;transition:transform var(--t-fast)}
+.ch-sugg-b:hover{border-color:var(--accent-line);transform:translateY(-1px)}
+.ch-sugg-b:hover svg{transform:translateX(2px);color:var(--accent)}
+.ch-recent{width:100%;margin-top:14px;text-align:left}
+.ch-recent .ch-grp{padding-left:2px}
+.ch-recent-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ch-rc{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:9px;align-items:center;text-align:left;padding:9px 11px;border-radius:12px;border:1px solid var(--stroke);background:var(--fill-1);color:var(--text);font:inherit;cursor:pointer}
+.ch-rc .ch-sp-ic{grid-row:1 / span 2}
+.ch-rc .t{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch-rc .s{font-size:11px;color:var(--text3)}
+.ch-rc:hover{background:var(--fill-2)}
+.ch-hello-note{font-size:11.5px;color:var(--text3);margin:16px 0 0;max-width:480px}
+@container win (max-width:620px){.ch-sugg,.ch-recent-g{grid-template-columns:1fr}.ch-hello h2{font-size:20px}}
+@media (max-width:700px){.ch-sugg,.ch-recent-g{grid-template-columns:1fr}}
+html[data-motion=off] .ch-hello{animation:none}
+
+/* ===== 3.12.1 — Chuletas y resúmenes: start screen + list grouped by date ===== */
+.sm-home{height:100%}
+.sm-home>aside{display:flex;flex-direction:column}
+.sm-seg{margin-top:2px}
+.sm-row{display:flex;align-items:center;gap:9px;padding:7px 8px!important;border-radius:10px}
+.sm-row .grow{min-width:0}
+.sm-row .t{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sm-row .s{font-size:12px;color:var(--text3)}
+.sm-row .act{display:none}.sm-row:hover .act{display:flex}.sm-row:hover .ch-when{display:none}
+.win aside .sm-row.on .ch-when{color:var(--accent-fg);opacity:.8}
+.sum-list .aside-head{padding-bottom:6px}
+.sm-start{overflow:auto;min-height:0}
+.sm-start-in{max-width:860px;margin:0 auto;padding:34px 28px 28px;animation:chIn .45s var(--spring2,cubic-bezier(.32,.72,0,1)) both}
+.sm-hero h1{font-family:var(--font-display);font-size:28px;font-weight:700;letter-spacing:-.025em;margin:0 0 6px}
+.sm-hero p{color:var(--text2);font-size:14px;margin:0 0 20px;max-width:560px}
+.sm-mode{position:relative;overflow:hidden;padding:0 18px 18px!important;gap:12px}
+.sm-mini{height:112px;margin:0 -18px 2px;border-bottom:1px solid var(--stroke);background:linear-gradient(180deg,color-mix(in srgb,var(--c) 16%,transparent),transparent);display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
+.sm-paper{width:156px;height:94px;border-radius:8px 8px 0 0;background:var(--paper);box-shadow:0 10px 24px -10px rgba(0,0,0,.55);padding:11px 13px 0;display:flex;flex-direction:column;gap:4px;transform:translateY(4px);transition:transform var(--t) var(--spring)}
+.sm-mode:hover .sm-paper{transform:translateY(0)}
+.sm-p-ch i{display:block;height:3px;border-radius:2px;background:color-mix(in srgb,var(--paper-ink) 50%,transparent)}
+.sm-p-ch i:nth-child(3n){background:color-mix(in srgb,var(--hl-termino) 85%,transparent)}
+.sm-p-rs b{display:block;height:8px;width:80%;border-radius:2px;background:var(--paper-ink)}
+.sm-p-rs s{display:block;height:4px;width:50%;border-radius:2px;background:color-mix(in srgb,var(--paper-ink) 40%,transparent);margin-bottom:3px}
+.sm-p-row{display:flex;gap:10px;align-items:flex-end;flex:1;padding-bottom:8px}
+.sm-p-strands{flex:1.3;display:flex;flex-direction:column;gap:5px}
+.sm-p-strands i{display:block;height:3px;border-radius:2px;background:var(--c)}
+.sm-p-strands i:nth-child(2){width:80%}.sm-p-strands i:nth-child(3){width:92%}.sm-p-strands i:nth-child(4){width:66%}
+.sm-p-bars{flex:1;display:flex;align-items:flex-end;gap:5px;height:40px}
+.sm-p-bars i{display:block;flex:1;border-radius:3px 3px 0 0;background:linear-gradient(180deg,#1e8e4a,#1f6fd1)}
+.sm-seg{width:100%}.sm-seg button{flex:1;padding:0 4px;font-size:11.5px;justify-content:center}
+.sm-facts{margin:0}
+.sm-how{list-style:none;margin:6px 0 22px;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sm-how li{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--fill-1);border:1px solid var(--stroke);font-size:12.5px;color:var(--text2)}
+.sm-how b,.sm-step>b{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;background:var(--fill-3);color:var(--text)}
+.sm-how strong{color:var(--text)}
+.sm-recent-m{display:none}
+@container win (max-width:760px){.sm-home{grid-template-columns:minmax(0,1fr)}.sm-home>aside{display:none}.sm-recent-m{display:block}.sm-how{grid-template-columns:1fr}.sm-start-in{padding:22px 16px}}
+@media (max-width:760px){.sm-recent-m{display:block}.sm-how{grid-template-columns:1fr}}
+/* steps inside a new sheet */
+.sm-steps{margin:auto;width:min(460px,100%);display:flex;flex-direction:column;gap:10px;padding:8px 0}
+.sm-step{display:flex;gap:12px;padding:13px 14px;border-radius:14px;border:1px solid var(--stroke);background:var(--card-bg);box-shadow:var(--card-shadow);opacity:.72}
+.sm-step.now,.sm-step.done{opacity:1}
+.sm-step.now{border-color:var(--accent-line);box-shadow:0 0 0 3px var(--accent-soft),var(--card-shadow)}
+.sm-step.now>b{background:var(--accent);color:var(--accent-fg)}
+.sm-step.done>b{background:var(--ok);color:#fff}
+.sm-step h4{margin:2px 0 3px;font-size:13.5px}
+.sm-step p{margin:0;font-size:12.5px;color:var(--text2)}
+.sm-step-b{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+html[data-motion=off] .sm-start-in{animation:none}
+@media (max-width:700px){.ch-hello{padding-top:6px}.ch-hello-mark{width:46px;height:46px;border-radius:14px;margin-bottom:10px}.ch-hello h2{font-size:20px;margin-bottom:10px}.ch-sp-row{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;width:100%;padding-bottom:4px;scrollbar-width:none}.ch-sp{flex:none}.ch-hello-note{display:none}}

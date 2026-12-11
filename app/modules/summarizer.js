@@ -6,7 +6,7 @@ import { registry } from '../core/registry.js';
 import { status as aiStatus, errorText, ask } from '../core/ai.js';
 import { icon } from '../core/icons.js';
 import { on, toast, modal, popMenu, confirmDialog, promptDialog, empty, fieldHtml, readFields, copyText } from '../core/ui.js';
-import { esc, uid, debounce, fmtRel, fmtTime, fmtDate, bus, truncate } from '../core/util.js';
+import { esc, uid, debounce, fmtRel, fmtTime, fmtDate, bus, truncate, norm, startOfDay, dateGroups } from '../core/util.js';
 import { renderMarkdown, mdToText } from '../core/markdown.js';
 import { splitPages, splitResumen, plainText, HL, HL_RE, hlKey, stripHl, CHEAT_DEFAULT } from '../core/budget.js';
 import { addFiles, addPastedText, ACCEPT, touchDoc } from '../core/docs.js';
@@ -19,7 +19,7 @@ import { renderVisualDoc, visualToMarkdown, hasVisual, wireVisual, ensureVisualC
 
 const convs = () => store.col('convs');
 const sums = () => store.col('summaries');
-let el, ctx, convId = null, page = 0, editing = false, viewIdx = null, running = null, mobTab = 'chat', showList = false, offs = [], drafts = {};
+let el, ctx, q = '', convId = null, page = 0, editing = false, viewIdx = null, running = null, mobTab = 'chat', showList = false, offs = [], drafts = {};
 
 // ---------- data helpers ----------
 const conv = () => (convId ? convs().get(convId) : null);
@@ -92,45 +92,60 @@ function render() {
   renderList(); renderChat(); renderPreview();
 }
 
+// mini drawings of what each product looks like (pure CSS, decorative)
+const MINI = {
+  chuleta: `<div class="sm-mini" aria-hidden="true"><div class="sm-paper sm-p-ch">${[96, 88, 93, 72, 97, 84, 90, 66, 95, 81, 58].map((w) => `<i style="width:${w}%"></i>`).join('')}</div></div>`,
+  resumen: `<div class="sm-mini" aria-hidden="true"><div class="sm-paper sm-p-rs"><b></b><s></s><div class="sm-p-row"><div class="sm-p-strands"><i style="--c:#1f6fd1"></i><i style="--c:#e0701a"></i><i style="--c:#1e8e4a"></i><i style="--c:#8e44c8"></i></div><div class="sm-p-bars"><i style="height:40%"></i><i style="height:65%"></i><i style="height:90%"></i></div></div></div></div>`,
+};
 function modeCard(mode) {
   const cd = { ...CHEAT_DEFAULT, ...store.meta('cheatDefaults', {}) };
   const facts = mode === 'chuleta'
-    ? ['Texto plano, sin formato: para copiarla a mano', `Tú eliges las caras · cada cara ≤ ${cd.lines} líneas`, `Cada línea ≤ ${cd.cpl} caracteres sin contar espacios`, 'Claude la llena al máximo y comprueba que quepa']
-    : ['Con formato: secciones, tablas y subrayado por colores', 'Sin límite de páginas ni de caras', 'Explica todos los conceptos y métodos con las palabras necesarias', 'Para estudiar y entender el tema'];
+    ? ['Texto plano para copiarla a mano', `Tú eliges las caras · ${cd.lines} líneas × ${cd.cpl} car.`, 'Claude la llena al máximo y comprueba que quepa']
+    : ['Infografía: dibujos, diagramas y colores', 'Sin límite de páginas', 'Calculadoras y test para repasar'];
   return `<div class="card sm-mode" style="--c:${MODES[mode].color}">
-    <div class="sm-mode-top"><span class="app-tile sm-mode-ic" style="--c:${MODES[mode].color}">${icon(MODES[mode].icon, 20)}</span><div><h3>${mode === 'chuleta' ? 'Chuleta' : 'Resumen'}</h3><div class="small muted">${mode === 'chuleta' ? 'Máxima información en el espacio que elijas' : 'Claro y bonito, como tus resúmenes en PDF'}</div></div></div>
+    ${MINI[mode]}
+    <div class="sm-mode-top"><span class="app-tile sm-mode-ic" style="--c:${MODES[mode].color}">${icon(MODES[mode].icon, 20)}</span><div><h3>${mode === 'chuleta' ? 'Chuleta' : 'Resumen'}</h3><div class="small muted">${mode === 'chuleta' ? 'Máxima información en el espacio que elijas' : 'Para entender y estudiar el tema'}</div></div></div>
     <ul class="sm-facts">${facts.map((f) => `<li>${icon('check', 13)}<span>${esc(f)}</span></li>`).join('')}</ul>
     <button class="btn btn-primary" data-a="new" data-mode="${mode}">${icon('plus', 15)}${mode === 'chuleta' ? 'Nueva chuleta' : 'Nuevo resumen'}</button>
   </div>`;
 }
 
+const when = (t) => (t >= startOfDay() ? fmtTime(t) : fmtDate(t));
 function convRow(c, cls = '') {
-  const m = modeOf(c);
-  return `<div class="row ${cls}" data-a="open" data-id="${c.id}"><span class="sm-kind k-${m}" title="${MODES[m].label}">${icon(MODES[m].icon, 13)}</span><div class="grow"><div class="t">${esc(c.title)}</div><div class="s">${MODES[m].label} · ${fmtRel(c.updatedAt)}</div></div><div class="act"><button class="icon-btn" data-a="conv-menu" data-id="${c.id}" title="Más">${icon('more', 15)}</button></div></div>`;
+  const m = modeOf(c); const n = summaryOf(c)?.versions?.length || 0;
+  return `<div class="row sm-row ${cls}" data-a="open" data-id="${c.id}"><span class="sm-kind k-${m}" title="${MODES[m].label}">${icon(MODES[m].icon, 13)}</span><div class="grow"><div class="t">${esc(c.title)}</div><div class="s">${MODES[m].label} · ${n ? `${n} ${n === 1 ? 'versión' : 'versiones'}` : 'sin generar'}</div></div><span class="ch-when">${esc(when(c.updatedAt))}</span><div class="act"><button class="icon-btn" data-a="conv-menu" data-id="${c.id}" title="Más">${icon('more', 15)}</button></div></div>`;
 }
-const filtered = () => { const f = listMode(); return convs().all().filter((c) => f === 'all' || modeOf(c) === f).sort((a, b) => b.updatedAt - a.updatedAt); };
+const filtered = () => { const f = listMode(); const qq = norm(q.trim()); return convs().all().filter((c) => (f === 'all' || modeOf(c) === f) && (!qq || norm(c.title).includes(qq))).sort((a, b) => b.updatedAt - a.updatedAt); };
 const filterSeg = () => `<div class="seg sm-seg">${[['all', 'Todo'], ['chuleta', 'Chuletas'], ['resumen', 'Resúmenes']].map(([k, l]) => `<button class="${listMode() === k ? 'on' : ''}" data-a="filter" data-f="${k}">${l}</button>`).join('')}</div>`;
+function rowsHtml() {
+  const list = filtered();
+  if (!list.length) return `<p class="ch-none">${convs().all().length ? 'Nada coincide.' : 'Aquí aparecerán tus chuletas y resúmenes.'}</p>`;
+  return dateGroups(list).map((g) => `<div class="ch-grp">${esc(g.label)}</div>${g.items.map((c) => convRow(c, c.id === convId ? 'on' : '')).join('')}`).join('');
+}
+function listInner() {
+  return `<div class="aside-head"><h2>Mis hojas</h2><button class="icon-btn mobile-only" data-a="toggle-list" title="Cerrar">${icon('x')}</button></div>
+    <div class="ch-side-top"><button class="btn btn-primary ch-newbtn" data-a="home">${icon('plus', 15)}Nueva hoja</button>
+      <label class="ch-search">${icon('search', 14)}<input id="sm-q" type="search" placeholder="Buscar por título" value="${esc(q)}" aria-label="Buscar chuletas y resúmenes"></label>${filterSeg()}</div>
+    <div class="rows sm-rows">${rowsHtml()}</div>`;
+}
 
 function renderWelcome() {
   const st = aiStatus();
-  const list = filtered();
-  return `<div class="page" style="max-width:900px">
-    <div class="page-head"><div><h1>Chuletas y resúmenes</h1><div class="sub">Dos herramientas distintas a partir de tus apuntes. Elige qué necesitas.</div></div></div>
+  const recent = filtered().slice(0, 6);
+  return `<div class="split sm-home"><aside class="sum-list">${listInner()}</aside><section class="sm-start">
+    <div class="sm-start-in">
+    <div class="sm-hero"><h1>¿Qué preparamos hoy?</h1><p>Sube tus apuntes y Claude te hace una <b>chuleta</b> para copiar a mano o un <b>resumen</b> visual para estudiar.</p></div>
     ${st.available === false || st.disabled ? `<div class="banner warn">${icon('alert', 15)}<span>${esc(st.disabled ? errorText({ code: st.disabled }) : 'Claude no está disponible en esta vista. Puedes preparar documentos y configuración; para generar, abre la app dentro de Claude.')}</span></div>` : ''}
     <div class="sm-modes">${modeCard('chuleta')}${modeCard('resumen')}</div>
-    <p class="small dim" style="margin:0 0 22px">Después de crear una, adjunta tus apuntes (PDF, Word, fotos, texto o desde la biblioteca) y pulsa Generar. Puedes pedir cambios en el chat.</p>
-    ${convs().all().length ? `<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><h3 style="font-size:13px;margin:0;flex:1" class="muted">Recientes</h3>${filterSeg()}</div>
-    ${list.length ? `<div class="list-card">${list.slice(0, 12).map((c) => convRow(c)).join('')}</div>` : '<p class="small dim">Nada en este filtro.</p>'}` : ''}
-  </div>`;
+    <ol class="sm-how"><li><b>1</b><span><strong>Adjunta</strong> tus apuntes: PDF, Word, fotos o texto</span></li><li><b>2</b><span><strong>Genera</strong> y mira el resultado al lado</span></li><li><b>3</b><span><strong>Pide cambios</strong> o descárgalo</span></li></ol>
+    ${recent.length ? `<div class="sm-recent-m"><div class="ch-grp">Recientes</div><div class="list-card">${recent.map((c) => convRow(c)).join('')}</div></div>` : ''}
+    </div></section></div>`;
 }
 
 function renderList() {
   const box = el.querySelector('#sum-list');
   if (!box) return;
-  const list = filtered();
-  box.innerHTML = `<div class="aside-head"><h2>Mis hojas</h2><button class="icon-btn" data-a="home" title="Inicio: elegir chuleta o resumen">${icon('home')}</button><button class="icon-btn" data-a="new-menu" title="Nueva chuleta o resumen">${icon('plus')}</button></div>
-    <div style="padding:0 10px 8px">${filterSeg()}</div>
-    <div class="rows" style="padding:0 6px 10px">${list.map((c) => convRow(c, c.id === convId ? 'on' : '')).join('') || '<p class="small dim" style="padding:6px 8px">Nada en este filtro.</p>'}</div>`;
+  box.innerHTML = listInner();
 }
 
 function cfgSummary(c, cfg) {
@@ -217,8 +232,11 @@ function renderMsgs() {
   if (!msgs.length && !running) {
     const st = aiStatus();
     const cfg = cfgOf(c);
-    html = `<div class="empty" style="margin:auto">${icon(MODES[modeOf(c)].icon, 26)}<h3>${res ? 'Prepara tu resumen' : 'Prepara tu chuleta'}</h3>
-      <p>${res ? 'Adjunta tus apuntes (o arrástralos aquí) y pulsa <b>Generar resumen</b>. Saldrá con secciones, tablas y subrayado por colores, sin límite de páginas.' : `Adjunta tus apuntes (o arrástralos aquí), elige cuántas caras quieres en ${icon('settings', 12)} y pulsa <b>Generar chuleta</b>. Ahora: <b>${faces(cfg)} ${faces(cfg) === 1 ? 'cara' : 'caras'}</b> de ${cfg.lines} líneas × ${cfg.cpl} caracteres sin espacios.`}</p>
+    const nd = (c.docIds || []).length;
+    html = `<div class="sm-steps">
+      <div class="sm-step ${nd ? 'done' : 'now'}"><b>${nd ? icon('check', 13) : '1'}</b><div><h4>Añade tus apuntes</h4><p>${nd ? `${nd} ${nd === 1 ? 'documento adjunto' : 'documentos adjuntos'}. Puedes añadir más.` : 'PDF, Word, fotos o texto. También puedes arrastrarlos aquí.'}</p><div class="sm-step-b"><button class="btn btn-sm" data-a="attach">${icon('upload', 13)}Subir archivo</button><button class="btn btn-sm" data-a="pick">${icon('folder', 13)}Biblioteca</button><button class="btn btn-sm" data-a="paste">${icon('copy', 13)}Pegar texto</button></div></div></div>
+      <div class="sm-step"><b>2</b><div><h4>${res ? 'Elige el estilo' : 'Elige cuántas caras'}</h4><p>${res ? `Ahora: <b>${cfg.style === 'clasico' ? 'clásico (texto con colores)' : 'infografía visual'}</b> · detalle ${esc(cfg.detail || 'normal')}.` : `Ahora: <b>${faces(cfg)} ${faces(cfg) === 1 ? 'cara' : 'caras'}</b> de ${cfg.lines} líneas × ${cfg.cpl} caracteres sin espacios.`}</p><div class="sm-step-b"><button class="btn btn-sm" data-a="config">${icon('settings', 13)}Cambiar</button></div></div></div>
+      <div class="sm-step ${nd ? 'now' : ''}"><b>3</b><div><h4>Pulsa «Generar ${noun(c)}»</h4><p>Si quieres, escribe abajo qué es lo más importante (p. ej. «céntrate en el tema 3»).</p></div></div>
       ${!st.ready && st.available !== null ? `<p class="small" style="color:var(--warn)">Claude no está disponible ahora mismo en esta vista.</p>` : ''}</div>`;
   }
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
@@ -299,7 +317,7 @@ function cheatSheetHtml(v, i, n) {
 
 function renderSummaryPreview(box, { pages, notes, vinfo, live, s }) {
   if (!pages?.length) {
-    box.innerHTML = `<div class="pv-head"><b>Vista previa</b></div><div class="pv-body">${empty('note', 'Aquí aparecerá tu resumen', 'Con el estilo de tus resúmenes: título, secciones en banda de color, tablas, «Idea para recordarlo» y subrayado por colores. Sin límite de páginas.')}</div>`;
+    box.innerHTML = `<div class="pv-head"><b>Vista previa</b></div><div class="pv-body">${empty('note', 'Aquí aparecerá tu resumen', cfgOf(conv()).style === 'clasico' ? 'Con el estilo de tus resúmenes: título, secciones en banda de color, tablas, «Idea para recordarlo» y subrayado por colores. Sin límite de páginas.' : 'Como una infografía: secciones de colores, dibujos y diagramas, calculadoras y un test al final. Sin límite de páginas.')}</div>`;
     return;
   }
   const md = pages[0];
@@ -592,12 +610,13 @@ function wire() {
       e.preventDefault();
       const d = await addPastedText(t, 'Texto pegado ' + fmtTime(Date.now()));
       patchConv({ docIds: [...(conv().docIds || []), d.id] });
-      renderAtts(); toast('Texto largo añadido como documento adjunto.', 'ok');
+      renderAtts(); renderMsgs(); toast('Texto largo añadido como documento adjunto.', 'ok');
     }
   });
   on(el, 'keydown', '#ta', (e) => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); el.querySelector('[data-a=send],[data-a=generate]')?.click(); }
   });
+  on(el, 'input', '#sm-q', (e, i) => { q = i.value; const r = el.querySelector('.sm-rows'); if (r) r.innerHTML = rowsHtml(); });
   on(el, 'change', '#inc-src', (e, i) => patchConv({ includeSources: i.checked }));
   on(el, 'input', '#page-edit', debounce((e) => { saveManualEdit(e.target.value); refreshEditing(); }, 400));
   on(el, 'change', '[data-a=version]', (e, s) => { viewIdx = Number(s.value); editing = false; renderPreview(); });
@@ -612,14 +631,14 @@ function wire() {
         { icon: 'note', label: 'Nuevo resumen', run: () => { if (busy()) return; newConv('resumen'); mobTab = 'chat'; render(); } },
       ]); break;
       case 'home': if (busy()) return; convId = null; showList = false; store.setMeta('summarizer', { lastConv: null }); render(); break;
-      case 'filter': store.setMeta('summarizer', { listMode: b.dataset.f }); if (el.querySelector('#sum')) renderList(); else render(); break;
+      case 'filter': store.setMeta('summarizer', { listMode: b.dataset.f }); { const r = el.querySelector('.sm-rows'); if (r) { r.innerHTML = rowsHtml(); el.querySelectorAll('.sm-seg button').forEach((x) => x.classList.toggle('on', x.dataset.f === b.dataset.f)); } else render(); } break;
       case 'upload-new': case 'attach': pickFiles(); break;
       case 'open': if (busy()) return; convId = b.dataset.id; page = 0; viewIdx = null; editing = false; showList = false; store.setMeta('summarizer', { lastConv: convId }); render(); break;
       case 'toggle-list': if (innerWidth > 1100) store.setMeta('summarizer', { hideList: !store.meta('summarizer', {}).hideList }), el.querySelector('#sum').classList.toggle('no-list'); else { showList = !showList; el.querySelector('#sum').classList.toggle('show-list', showList); } break;
       case 'tab': mobTab = b.dataset.t; render(); break;
       case 'pick': pickFromLibrary(); break;
       case 'paste': pasteText(); break;
-      case 'detach': patchConv({ docIds: c.docIds.filter((x) => x !== b.dataset.id) }); renderAtts(); break;
+      case 'detach': patchConv({ docIds: c.docIds.filter((x) => x !== b.dataset.id) }); renderAtts(); renderMsgs(); break;
       case 'config': configDialog(); break;
       case 'rename': { const t = await promptDialog('Nombre', { value: c.title }); if (t) { patchConv({ title: t }); const s = summaryOf(conv()); if (s) sums().patch(s.id, { title: t }); render(); } break; }
       case 'conv-menu': popMenu(b, [
@@ -688,8 +707,9 @@ export default {
     el = root; ctx = c;
     ensureVisualCss(); wireVisual(el); // quiz answers and calculators inside infographic summaries
     await store.load(['docs', 'convs', 'summaries']);
-    const meta = store.meta('summarizer', {});
-    convId = convId && convs().get(convId) ? convId : (meta.lastConv && convs().get(meta.lastConv) ? meta.lastConv : null);
+    // opening the app always starts on «Nueva hoja» (old ones stay in the list); only a
+    // generation still running keeps its sheet on screen
+    convId = running && convs().get(running.convId) ? running.convId : null; q = ''; showList = false;
     wire();
     this.onParams(c.params || {});
     offs = [bus.on('ai:status', () => !running && el.isConnected && render())];

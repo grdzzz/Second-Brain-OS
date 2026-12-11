@@ -162,8 +162,12 @@ try {
   await shot('chat');
   await page.waitForTimeout(700);
   await page.reload();
+  await page.waitForSelector('#clk'); if (!(await page.locator('#ch-ta').count())) await openApp(page, 'chat');
+  await page.waitForSelector('.ch-hello');
+  const fresh = (await page.locator('.msg.assistant').count()) === 0 && (await page.locator('.ch-sugg-b').count()) > 0;
+  await page.click('.ch-row');
   await page.waitForSelector('.msg.assistant');
-  ok('chat + model choice persist after reload', (await page.locator('.msg.assistant').count()) === 3 && (await page.locator('#ch-model').inputValue()) === 'tier:quick');
+  ok('reopening Chat starts a NEW chat; the old one stays in the list with its messages + model', fresh && (await page.locator('.msg.assistant').count()) === 3 && (await page.locator('#ch-model').inputValue()) === 'tier:quick');
 
   // no-mcp degraded state
   await page.evaluate(() => localStorage.setItem('nomcp', '1'));

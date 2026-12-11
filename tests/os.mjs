@@ -58,6 +58,15 @@ try {
   const kept = await ev(() => document.querySelector('#desk')?.dataset.keep === '1' && document.querySelector('.chat-chips')?.dataset.keep === '1' && !document.querySelector('.wg-ghost, .desk-widgets.morphing') && !document.documentElement.classList.contains('wg-morphing'));
   ok('widgets morph: nothing else animates, no glint/tooltips, no re-render, exact final rect', !pm1.others && !pm2.others && !pm1.lit && !pm2.lit && !pm1.tips && !pm2.tips && kept && ['x', 'y', 'width', 'height'].every((k) => Math.abs(wr0[k] - wr1[k]) < 1), JSON.stringify({ pm1, pm2, kept, wr0, wr1 }));
   ok('widgets fold/unfold and clock stays centred', btnVis && (await page.locator('.wg-list .wg').count()) > 3 && Math.abs(c0) <= 1 && Math.abs(c1) <= 1, JSON.stringify({ c0, c1, btnVis }));
+  // wheel paging in the widgets panel: the pointer glint must follow the card now under the pointer
+  if ((await page.locator('.wg-pages button').count()) > 1) {
+    const cb = await page.locator('.wg-list .wg:visible').nth(1).boundingBox();
+    await page.mouse.move(cb.x + 40, cb.y + 20); await page.waitForTimeout(80);
+    await page.mouse.wheel(0, 200); await page.waitForTimeout(800);
+    const gl = await ev(() => { const l = document.querySelector('.lg-light'); if (!l.classList.contains('on')) return { ok: true, off: true }; const r = l.getBoundingClientRect(); const t = document.elementFromPoint(r.x + 30, r.y + 15)?.closest('.wg'); const tr = t?.getBoundingClientRect(); return { ok: !!tr && Math.abs(tr.y - r.y) < 2 && Math.abs(tr.height - r.height) < 2, r: [r.y, r.height], tr: tr && [tr.y, tr.height] }; });
+    ok('glint never stays on a card that was paged away', gl.ok, JSON.stringify(gl));
+    await page.mouse.wheel(0, -200); await page.waitForTimeout(600); await page.mouse.move(5, 500);
+  }
   ok('greeting uses name', /Quim/.test(await page.locator('#clk-date').textContent()));
   await shot('os-desktop');
 

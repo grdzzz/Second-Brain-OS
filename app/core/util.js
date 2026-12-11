@@ -90,3 +90,17 @@ export const pick = (o, keys) => Object.fromEntries(keys.filter((k) => k in o).m
 export const byKey = (k, dir = 1) => (a, b) => (a[k] > b[k] ? dir : a[k] < b[k] ? -dir : 0);
 export const sum = (a) => a.reduce((x, y) => x + y, 0);
 export const truncate = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+/** Group items (already sorted newest first) into «Hoy / Ayer / Últimos 7 días / Este mes / Mes Año» buckets. */
+export function dateGroups(items, at = (x) => x.updatedAt) {
+  const t0 = startOfDay(), out = [];
+  const label = (t) => {
+    if (t >= t0) return 'Hoy';
+    if (t >= t0 - DAY) return 'Ayer';
+    if (t >= t0 - 7 * DAY) return 'Últimos 7 días';
+    const d = new Date(t), n = new Date();
+    if (d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth()) return 'Este mes';
+    return cap(d.toLocaleDateString(LOCALE, { month: 'long', ...(d.getFullYear() !== n.getFullYear() ? { year: 'numeric' } : {}) }));
+  };
+  for (const x of items) { const l = label(at(x) || 0); if (out.at(-1)?.label !== l) out.push({ label: l, items: [] }); out.at(-1).items.push(x); }
+  return out;
+}

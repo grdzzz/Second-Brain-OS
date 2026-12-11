@@ -121,8 +121,12 @@ try {
   // persistence across reload
   await page.waitForTimeout(800);
   await page.reload();
+  await page.waitForSelector('#clk'); if (!(await page.locator('.sm-start').count())) await openApp(page, 'summaries');
+  await page.waitForSelector('.sm-start', { timeout: 8000 });
+  const startFresh = (await page.locator('.version-card').count()) === 0;
+  await page.evaluate(() => document.querySelector('.sm-row[data-a=open]').click());
   await page.waitForSelector('.version-card', { timeout: 8000 });
-  ok('summary persists after reload', (await page.locator('.version-card').count()) >= 2);
+  ok('reopening starts on «Nueva hoja»; summary persists in the list', startFresh && (await page.locator('.version-card').count()) >= 2);
 
   // notes + module disable keeps data
   await openApp(page, 'notes');
