@@ -4,7 +4,7 @@
 |---|---|---|---|---|
 | calendar | Calendario | `#calendar` | events, gcal (+ meta `calendar`, `gcal`) | provider `core/calendar.js`, Google adapter `core/gcal.js` |
 | dashboard | Panel clásico | `#panel` | — (meta `dashboard`) | the 1.x grid dashboard, kept as an app |
-| summarizer | Chuletas y resúmenes | `#summaries` | convs, summaries, profiles (legacy, kept) | requires library; `conv.mode` = chuleta \| resumen; material language via `core/studylang.js` (Catalan by default, English subject in English; `config.language` overrides) |
+| summarizer | Chuletas y resúmenes | `#summaries` | convs, summaries, profiles (legacy, kept) | requires library; `conv.mode` = chuleta \| resumen; material language via `core/studylang.js` (Catalan by default, English subject in English; `config.language` overrides); `config.style` visual (default, `core/visual.js` infographic blocks) \| clasico |
 | library | Biblioteca | `#library` | docs, folders | + chunked `texts` |
 | planner | Planificador | `#planner` | tasks, events, exams, sessions | local study-plan algorithm |
 | school | Notas y deberes | `#school` | homework, grades (+ meta `school` config) | Google Calendar/Sheets/Drive via `mcp`; see below |

@@ -32,7 +32,7 @@
       out = /preguntas|compara|omitid|qué falta/i.test(last) ? '1. ¿Qué es el concepto 1?\n   - Respuesta breve.' : /RESÚMENES DE ESTUDIO/.test(text0) ? resumen(' (v2)') : summary(Number((text0.match(/=== PÁGINA 1 DE (\d+)/) || [])[1]) || 2);
     } else if (/se pasan de líneas/.test(text0)) out = '=== PÁGINA 1 DE 2 ===\nCOMPRIMIDO: ok\n=== NOTAS ===';
     else if (/Genera ahora la chuleta en (\d+)/.test(text0)) out = summary(Number(text0.match(/Genera ahora la chuleta en (\d+)/)[1]));
-    else if (/Escribe ahora el resumen completo/.test(text0)) out = resumen();
+    else if (/Escribe ahora el resumen completo/.test(text0)) out = window.__mockVisual ? '=== RESUMEN ===\n' + window.__mockVisual : resumen();
     else if (/Clasifica su mensaje/.test(text0)) out = JSON.stringify(mockClassify(text0));
     else if (/corrige un examen de práctica/.test(text0) && window.__mockGrade) out = JSON.stringify(window.__mockGrade);
     else if (/JSON/.test(text0)) out = JSON.stringify(window.__mockJson || []);

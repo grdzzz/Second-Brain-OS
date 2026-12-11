@@ -10,6 +10,7 @@ import { measureCheat, splitPages, joinPages, splitResumen, CHEAT_DEFAULT } from
 import { docText, ocrDoc } from '../core/docs.js';
 import { subjectName } from '../core/subjects.js';
 import { studyLang, langRule, l10n, LANG_NAME } from '../core/studylang.js';
+import { VISUAL_GUIDE } from '../core/visual.js';
 
 export const MODES = {
   chuleta: { label: 'Chuleta', plural: 'Chuletas', icon: 'feather', color: '#38bdf8' },
@@ -19,7 +20,7 @@ export const modeOf = (c) => (c?.mode === 'resumen' ? 'resumen' : 'chuleta');
 
 export const DEFAULT_CONFIG = {
   pages: 2, lines: CHEAT_DEFAULT.lines, cpl: CHEAT_DEFAULT.cpl,
-  language: 'auto', abbreviations: 'moderadas', detail: 'normal',
+  language: 'auto', abbreviations: 'moderadas', detail: 'normal', style: 'visual',
   subjectId: '', priorities: '', mandatory: '', exclude: '',
   include: { examples: true, tables: true },
 };
@@ -103,7 +104,7 @@ ${inc.tables === false ? '- Evita las tablas salvo que sean imprescindibles.\n' 
   (las etiquetas clave/termino/def/ej/dato/ojo se escriben tal cual; el texto marcado va en el idioma del resumen)
   {{clave:texto}} idea clave · {{termino:texto}} término técnico · {{def:texto}} definición · {{ej:texto}} ejemplo · {{dato:texto}} fórmula, dato o cifra · {{ojo:texto}} ¡ojo!, error típico o excepción.
   Puede ir dentro de negrita: **{{dato:19 pulgadas}}**.
-- Sin HTML, sin emojis y sin bloques de código.
+${cfg.style === 'clasico' ? '- Sin HTML, sin emojis y sin bloques de código.' : `- ESTILO INFOGRAFÍA (el que más le gusta al estudiante): que se aprenda mirando. En CADA sección combina texto breve con 1-3 bloques visuales que muestren la idea (comparaciones, barras con cifras, pasos, diagramas de red, tarjetas de conceptos, avisos de color, calculadoras para las fórmulas). Prefiere un bloque visual a un párrafo largo. No numeres tú las secciones (la app las numera y les da color). Termina SIEMPRE con una sección «## Test» que solo tenga un v-quiz de 6 a 8 preguntas sobre lo importante (con «why» breve).\n- Sin HTML ni emojis. Los únicos bloques de código permitidos son los v-… descritos abajo.\n\n${VISUAL_GUIDE}`}
 ${common(cfg)}
 
 SALIDA, exactamente así (marcadores tal cual, sin traducir) y nada antes del marcador:

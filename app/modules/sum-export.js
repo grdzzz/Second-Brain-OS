@@ -6,6 +6,7 @@ import { l10n } from '../core/studylang.js';
 import { langOf } from './sum-engine.js';
 import { loadScript } from '../core/util.js';
 import { saveFile } from '../core/ui.js';
+import { VISUAL_CSS, wireVisual } from '../core/visual.js';
 
 const JSPDF = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
 const safeName = (s) => String(s || 'resumen').replace(/[^\p{L}\p{N} _-]+/gu, '').trim().slice(0, 60) || 'resumen';
@@ -248,5 +249,13 @@ th,td{border:1px solid ${rgb(C.border)};padding:7px 9px}tbody tr:nth-child(even)
 u.hl{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:3px}${Object.keys(HL).map((k) => `.hl-${k}{text-decoration-color:${rgb(C.hl[k])}}.rs-legend i.hl-${k}{background:${rgb(C.hl[k])}}`).join('')}
 @media print{body{background:#fff}.rs-doc{box-shadow:none;margin:0;max-width:none;padding:0}h2,th,blockquote,tbody tr{-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3{break-after:avoid}tr,blockquote{break-inside:avoid}}`;
   const html = `<!doctype html><html lang="${l10n(lang).html}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title.replace(/</g, '&lt;')}</title><style>${css}</style></head><body><article class="rs-doc">${legend}${bodyHtml}</article></body></html>`;
+  return saveFile(safeName(title) + '.html', html, 'text/html');
+}
+
+// ---------- infographic summary: standalone page, same drawing + its interactive quiz/calculators ----------
+export function exportVisualHtml(title, bodyHtml, lang) {
+  const fonts = 'https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;600&display=swap';
+  const css = `body{margin:0;background:#eef1f6}.page{max-width:880px;margin:24px auto;background:#fff;padding:30px 36px;border-radius:16px;box-shadow:0 6px 30px rgba(0,0,0,.08)}.rs-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:11px;color:#777;margin:10px 0}.rs-legend i{display:inline-block;width:18px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}u.hl{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:3px}.hl-clave{text-decoration-color:#e53935}.hl-termino{text-decoration-color:#1e88e5}.hl-def{text-decoration-color:#43a047}.hl-ej{text-decoration-color:#8e24aa}.hl-dato{text-decoration-color:#fb8c00}.hl-ojo{text-decoration-color:#fdd835}.rs-legend i.hl-clave{background:#e53935}.rs-legend i.hl-termino{background:#1e88e5}.rs-legend i.hl-def{background:#43a047}.rs-legend i.hl-ej{background:#8e24aa}.rs-legend i.hl-dato{background:#fb8c00}.rs-legend i.hl-ojo{background:#fdd835}@media print{body{background:#fff}.page{box-shadow:none;margin:0;max-width:none;padding:0}}${VISUAL_CSS}`;
+  const html = `<!doctype html><html lang="${l10n(lang).html}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${String(title).replace(/</g, '&lt;')}</title><link rel="stylesheet" href="${fonts}"><style>${css}</style></head><body><main class="page">${bodyHtml}</main><script>(${wireVisual.toString()})(document.body)</script></body></html>`;
   return saveFile(safeName(title) + '.html', html, 'text/html');
 }

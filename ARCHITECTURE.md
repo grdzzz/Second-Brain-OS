@@ -180,6 +180,15 @@ Two different products share one module (`summarizer.js`), chosen per conversati
 6. **Export** (`sum-export.js`): chuleta → PDF with one face per page (the counted rows) and TXT;
    resumen → styled PDF drawn with jsPDF (bands, tables, callouts, coloured underlines, legend),
    printable standalone HTML and Markdown. PDF colours are read from the CSS tokens `--rs-*`/`--hl-*`.
+7. **Infographic resúmenes (3.12)** — `config.style = 'visual'` (default for new resúmenes; `'clasico'`
+   keeps the old text style). The prompt (`VISUAL_GUIDE` in `core/visual.js`) lets Claude add fenced
+   ```` ```v-<kind> ```` blocks of JSON (cards, compare, bars, steps, flow, layers, timeline, nodes, note,
+   numbered, anatomy, formula, quiz, table) inside the Markdown. `renderVisualDoc()` draws them with
+   escaped templates and fixed SVG pictograms (no model-written SVG/HTML ever reaches the page):
+   hero with coloured strands + section pills, numbered sections with one colour each, a final Test.
+   `wireVisual()` makes calculators (safe expression evaluator, no `eval`) and quizzes interactive;
+   its source is inlined into the standalone «Infografía (.html)» export. PDF/Markdown exports use
+   `visualToMarkdown()`. The Chat «Estudios» specialist uses the same blocks (`renderRich`).
 
 ## Security & privacy
 All data stays in the viewer-private subtree or the local browser. No tracking/analytics. All

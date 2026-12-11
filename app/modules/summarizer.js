@@ -14,7 +14,8 @@ import { subjectPairs, subjectChip } from '../core/subjects.js';
 import * as xp from '../core/xp.js';
 import { l10n, LANG_CHOICES } from '../core/studylang.js';
 import { MODES, modeOf, langOf, DEFAULT_CONFIG, faces, validateAll, gatherSources, generate, fixOverflow, chatInput, mergePages, QUICK_ACTIONS } from './sum-engine.js';
-import { exportCheatText, exportCheatPdf, exportSummaryPdf, exportSummaryHtml, exportMarkdown } from './sum-export.js';
+import { exportCheatText, exportCheatPdf, exportSummaryPdf, exportSummaryHtml, exportMarkdown, exportVisualHtml } from './sum-export.js';
+import { renderVisualDoc, visualToMarkdown, hasVisual, wireVisual, ensureVisualCss } from '../core/visual.js';
 
 const convs = () => store.col('convs');
 const sums = () => store.col('summaries');
@@ -72,6 +73,8 @@ function parsePages(text) {
 }
 
 // summary Markdown → HTML with colour-coded underlines (renderMarkdown escapes first)
+// infographic summaries: the conversation's style (new ones default to «visual»), or any text that already has v-blocks
+const isVisual = (c, md) => (c?.config?.style ? c.config.style === 'visual' : false) || hasVisual(md);
 export const summaryHtml = (md) => renderMarkdown(md).replace(new RegExp(HL_RE.source, 'gi'), (_, k, t) => `<u class="hl hl-${hlKey(k)}">${t}</u>`);
 const legendHtml = (lang) => `<div class="rs-legend">${Object.entries(l10n(lang).hl).map(([k, l]) => `<span><i class="hl-${k}"></i>${esc(l)}</span>`).join('')}</div>`;
 
@@ -305,6 +308,7 @@ function renderSummaryPreview(box, { pages, notes, vinfo, live, s }) {
     <div class="pv-body" id="pv-body">
       ${versionBanner(s, vinfo)}
       ${editing ? `<textarea class="input page-edit rs-edit" id="page-edit" spellcheck="true">${esc(md)}</textarea><div class="small dim" style="max-width:760px;width:100%">Markdown: # título, ## sección, ### apartado, tablas, «> **Idea para recordarlo:** …». Subrayado: {{clave:…}} {{termino:…}} {{def:…}} {{ej:…}} {{dato:…}} {{ojo:…}}.</div>`
+        : isVisual(conv(), md) ? `<article class="rs-doc vx-doc" lang="${l10n(langOf(cfgOf(conv()))).html}">${renderVisualDoc(md, { legend: legendHtml(langOf(cfgOf(conv()))) })}</article>`
         : `<article class="rs-doc" lang="${l10n(langOf(cfgOf(conv()))).html}">${legendHtml(langOf(cfgOf(conv())))}${summaryHtml(md)}</article>`}
       ${notesBox(notes)}
     </div>`;
@@ -491,6 +495,7 @@ async function configDialog() {
   ];
   const F = res ? [
     { sec: 'Resumen (sin límite de páginas)' },
+    { id: 'style', label: 'Estilo', type: 'select', value: cfg.style || 'visual', options: [['visual', 'Infografía visual (dibujos, diagramas, test)'], ['clasico', 'Clásico (texto con bandas de color)']] },
     { id: 'detail', label: 'Nivel de detalle', type: 'select', value: cfg.detail, options: [['breve', 'Breve'], ['normal', 'Normal'], ['completo', 'Completo']] },
     { id: 'examples', label: 'Ejemplos y analogías', type: 'checkbox', value: cfg.include.examples },
     { id: 'tables', label: 'Tablas comparativas', type: 'checkbox', value: cfg.include.tables },
@@ -509,7 +514,7 @@ async function configDialog() {
   const read = (w) => {
     const v = readFields(w, fields);
     const base = { ...cfg, language: v.language, subjectId: v.subjectId, priorities: v.priorities, mandatory: v.mandatory, exclude: v.exclude, _default: v.asDefault };
-    return res ? { ...base, detail: v.detail, include: { ...cfg.include, examples: v.examples, tables: v.tables } }
+    return res ? { ...base, style: v.style === 'clasico' ? 'clasico' : 'visual', detail: v.detail, include: { ...cfg.include, examples: v.examples, tables: v.tables } }
       : { ...base, pages: clamp(v.pages, 1, 20, 1), lines: clamp(v.lines, 10, 150, CHEAT_DEFAULT.lines), cpl: clamp(v.cpl, 20, 200, CHEAT_DEFAULT.cpl), abbreviations: v.abbreviations };
   };
   const capHtml = (cf) => (res ? '<span>Sin límite de páginas: Claude usa las palabras necesarias para que se entienda todo, con el estilo de tus resúmenes.</span>'
@@ -555,9 +560,10 @@ function exportMenu(b, c) {
     toast('Nota creada', 'ok', 2500, { label: 'Abrir', run: () => ctx.navigate('notes', { id: n.id }) });
   } }] : [];
   popMenu(b, isRes(c) ? [
-    { icon: 'file', label: 'PDF con formato', run: () => exportSummaryPdf(s.title, sv.v, langOf(cfgOf(c))).catch(fail) },
-    { icon: 'globe', label: 'Página web (.html, para imprimir)', run: () => exportSummaryHtml(s.title, sv.v, summaryHtml(sv.v.pages[0]), legendHtml(langOf(cfgOf(c))), langOf(cfgOf(c))) },
-    { icon: 'note', label: 'Markdown (.md)', run: () => exportMarkdown(s.title, sv.v.pages[0]) },
+    ...(isVisual(c, sv.v.pages[0]) ? [{ icon: 'globe', label: 'Infografía (.html, para ver o imprimir a PDF)', run: () => exportVisualHtml(s.title, renderVisualDoc(sv.v.pages[0], { legend: legendHtml(langOf(cfgOf(c))) }), langOf(cfgOf(c))) }] : []),
+    { icon: 'file', label: isVisual(c, sv.v.pages[0]) ? 'PDF solo texto' : 'PDF con formato', run: () => exportSummaryPdf(s.title, { ...sv.v, pages: [visualToMarkdown(sv.v.pages[0])] }, langOf(cfgOf(c))).catch(fail) },
+    ...(isVisual(c, sv.v.pages[0]) ? [] : [{ icon: 'globe', label: 'Página web (.html, para imprimir)', run: () => exportSummaryHtml(s.title, sv.v, summaryHtml(sv.v.pages[0]), legendHtml(langOf(cfgOf(c))), langOf(cfgOf(c))) }]),
+    { icon: 'note', label: 'Markdown (.md)', run: () => exportMarkdown(s.title, visualToMarkdown(sv.v.pages[0])) },
     '-',
     { icon: 'copy', label: 'Copiar texto', run: () => copyText(stripHl(mdToText(sv.v.pages[0]))) },
     ...toNote,
@@ -680,6 +686,7 @@ function pickFiles() {
 export default {
   async mount(root, c) {
     el = root; ctx = c;
+    ensureVisualCss(); wireVisual(el); // quiz answers and calculators inside infographic summaries
     await store.load(['docs', 'convs', 'summaries']);
     const meta = store.meta('summarizer', {});
     convId = convId && convs().get(convId) ? convId : (meta.lastConv && convs().get(meta.lastConv) ? meta.lastConv : null);

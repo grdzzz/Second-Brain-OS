@@ -1,5 +1,27 @@
 # Changelog
 
+## 3.12.0 — Resúmenes en infografía (como el PDF de «Muntatge físic de la xarxa»)
+- **Los resúmenes ahora son visuales.** Claude ya no solo escribe texto: también usa dibujos,
+  diagramas y bloques de colores, y la app los dibuja con su propio motor, así que se ven siempre
+  igual y no se pueden romper.
+  - **Portada:** título grande, subtítulo, unos cables de colores que se abren hacia cada sección y
+    botones para saltar a cada una.
+  - **Secciones numeradas con un color cada una** y un icono de onda, igual que en el PDF.
+  - **Bloques:** tarjetas con mini dibujos (cable, fibra, ondas, wifi, servidor…), comparaciones
+    lado a lado, barras (por ejemplo categorías Cat), pasos con barra de color, diagramas de nodos
+    (unicast, broadcast, estrella, anillo…), capas, línea de tiempo, «anatomía» de un nombre como
+    100BASE-TX, avisos de idea, cuidado y truco, y tablas.
+  - **Calculadoras que funcionan:** por ejemplo la de canaletas (te da 280,33 mm² como el PDF);
+    cambias los números y el resultado se recalcula al momento.
+  - **Test al final:** de 6 a 8 preguntas; pulsas una respuesta y te marca si está bien o mal y te
+    explica por qué.
+- **Exportar «Infografía (.html)»:** se abre en cualquier navegador con el test y las calculadoras
+  funcionando, y se puede imprimir a PDF. El PDF y el Markdown de siempre siguen disponibles (solo
+  texto).
+- **Puedes volver al estilo de antes:** en los ajustes del resumen, «Estilo» → «Clásico».
+- **Chat con Claude (Estudios):** cuando le pides que te explique algo, también usa estos bloques
+  visuales.
+
 ## 3.11.0 — Jarvis, tu IA local (sin gastar tokens)
 - **Nueva app: Jarvis.** Un asistente personal que vive dentro del Segundo Ordenador y **no llama a
   Claude**: todo lo responde con código local a partir de tus datos reales, así que no gasta tokens.

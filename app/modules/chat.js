@@ -14,6 +14,7 @@ import { SPECIALISTS, specialist } from '../shell/apps.js';
 import { appTile, claudeMark } from '../shell/appicons.js';
 import { toolsFor, snapshot } from '../core/os-tools.js';
 import { academicRule } from '../core/studylang.js';
+import { renderRich, hasVisual, wireVisual, ensureVisualCss, VISUAL_GUIDE } from '../core/visual.js';
 
 export const MODELS = [
   { v: 'tier:default', label: 'Automático · equilibrado' },
@@ -64,8 +65,8 @@ function msgsHtml(c) {
   const msgs = c?.messages || [];
   let html = msgs.map((m) => m.role === 'user'
     ? `<div class="msg user"><div class="bubble">${esc(m.content)}${m.images ? `<div class="small" style="opacity:.7;margin-top:4px">${icon('image', 12)} ${m.images} imagen${m.images > 1 ? 'es' : ''}</div>` : ''}</div><div class="meta">${fmtTime(m.at)}</div></div>`
-    : `<div class="msg assistant ${m.error ? 'err' : ''}"><span class="ch-av" aria-hidden="true">${claudeMark(15)}</span><div class="bubble ${m.error ? '' : 'prose'}" ${m.error ? 'style="border:1px solid;padding:9px 12px;border-radius:12px"' : ''}>${m.error ? esc(m.content) : renderMarkdown(m.content)}</div><div class="meta">${m.error ? `<button class="btn btn-sm" data-c="retry">${icon('refresh', 12)}Reintentar</button>` : `<span>${esc(answeredBy(m))}</span><button class="btn btn-sm btn-ghost" data-copy="${m.id}">${icon('copy', 12)}Copiar</button>${registry.enabled('notes') ? `<button class="btn btn-sm btn-ghost" data-note="${m.id}">${icon('note', 12)}A nota</button>` : ''}`}${m.truncated ? '<span class="chip warn">cortada por longitud</span>' : ''}</div></div>`).join('');
-  if (st.running && st.running.id === c?.id) html += `<div class="msg assistant"><span class="ch-av" aria-hidden="true">${claudeMark(15)}</span>${st.running.text ? `<div class="bubble prose">${renderMarkdown(st.running.text)}</div>` : ''}<div class="thinking"><span class="spin"></span>${esc(st.running.status || (st.running.text ? 'Escribiendo…' : `Pensando con ${modelLabel(st.running.model)}…`))}</div></div>`;
+    : `<div class="msg assistant ${m.error ? 'err' : ''}"><span class="ch-av" aria-hidden="true">${claudeMark(15)}</span><div class="bubble ${m.error ? '' : 'prose'}" ${m.error ? 'style="border:1px solid;padding:9px 12px;border-radius:12px"' : ''}>${m.error ? esc(m.content) : hasVisual(m.content) ? `<div class="vx vx-inline">${renderRich(m.content)}</div>` : renderMarkdown(m.content)}</div><div class="meta">${m.error ? `<button class="btn btn-sm" data-c="retry">${icon('refresh', 12)}Reintentar</button>` : `<span>${esc(answeredBy(m))}</span><button class="btn btn-sm btn-ghost" data-copy="${m.id}">${icon('copy', 12)}Copiar</button>${registry.enabled('notes') ? `<button class="btn btn-sm btn-ghost" data-note="${m.id}">${icon('note', 12)}A nota</button>` : ''}`}${m.truncated ? '<span class="chip warn">cortada por longitud</span>' : ''}</div></div>`).join('');
+  if (st.running && st.running.id === c?.id) html += `<div class="msg assistant"><span class="ch-av" aria-hidden="true">${claudeMark(15)}</span>${st.running.text ? `<div class="bubble prose">${hasVisual(st.running.text) ? `<div class="vx vx-inline">${renderRich(st.running.text)}</div>` : renderMarkdown(st.running.text)}</div>` : ''}<div class="thinking"><span class="spin"></span>${esc(st.running.status || (st.running.text ? 'Escribiendo…' : `Pensando con ${modelLabel(st.running.model)}…`))}</div></div>`;
   if (!msgs.length && !st.running) { const sp = specialist(c?.profile || st.profile); const tools = aiStatus().tools; html = `<div class="empty" style="margin:auto">${appTile(sp.id === 'so' ? 'chat' : 'chat:' + sp.icon, { color: sp.color, css: '--icon:64px;margin-bottom:8px' })}<h3>${esc(sp.name)}</h3><p>${esc(sp.instructions.split('.')[0])}.</p><p class="small dim">${tools ? 'Puede consultar y modificar tus datos con herramientas controladas (te pide confirmación para mover o borrar).' : 'En esta vista Claude no puede usar herramientas: recibirá un resumen de tu agenda para no inventar datos.'} Modelo y esfuerzo se eligen abajo.</p></div>`; }
   return html;
 }
@@ -124,7 +125,7 @@ async function send(text) {
     const sp = specialist(c0.profile);
     const canTools = !!aiStatus().tools && sp.tools !== undefined;
     const ctxData = !canTools && ['so', 'calendario', 'estudios', 'avisos'].includes(sp.id) ? await snapshot().catch(() => '') : '';
-    const head = `Eres Claude, dentro de «Second Brain OS», el sistema operativo personal de un estudiante. Chat especializado: ${sp.name}. ${sp.instructions}\nResponde en Markdown, con claridad; la conversación, en su idioma.\n${academicRule()} Hoy es ${new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.${canTools ? '\nTienes herramientas para leer y modificar sus datos: úsalas en lugar de suponer. Para cambiar o borrar algo, el sistema le pedirá confirmación.' : ctxData ? `\nDATOS ACTUALES (no tienes herramientas en esta vista; no inventes nada fuera de esto):\n${ctxData}` : ''}${c0.system ? `\nInstrucciones del estudiante para este chat: ${c0.system}` : ''}${docs.length ? `\n${SAFETY}\nDOCUMENTOS ADJUNTOS:\n${wrapDocs(docs)}` : ''}`;
+    const head = `Eres Claude, dentro de «Second Brain OS», el sistema operativo personal de un estudiante. Chat especializado: ${sp.name}. ${sp.instructions}\nResponde en Markdown, con claridad; la conversación, en su idioma.\n${academicRule()}${sp.id === 'estudios' ? `\nCuando expliques un tema o resumas apuntes, hazlo VISUAL (estilo infografía): poco texto y bloques que se entiendan de un vistazo.\n${VISUAL_GUIDE}` : ''} Hoy es ${new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.${canTools ? '\nTienes herramientas para leer y modificar sus datos: úsalas en lugar de suponer. Para cambiar o borrar algo, el sistema le pedirá confirmación.' : ctxData ? `\nDATOS ACTUALES (no tienes herramientas en esta vista; no inventes nada fuera de esto):\n${ctxData}` : ''}${c0.system ? `\nInstrucciones del estudiante para este chat: ${c0.system}` : ''}${docs.length ? `\n${SAFETY}\nDOCUMENTOS ADJUNTOS:\n${wrapDocs(docs)}` : ''}`;
     // history: newest turns first until ~180 KB, oldest dropped (never the head)
     const hist = [];
     let size = bytesOf(head);
@@ -191,6 +192,7 @@ function wire() {
 export default {
   async mount(root, c) {
     el = root; ctx = c;
+    ensureVisualCss(); wireVisual(root);
     await store.load('docs');
     if (!chats().get(st.id)) st.id = store.meta('chatUI', {}).last && chats().get(store.meta('chatUI', {}).last) ? store.meta('chatUI', {}).last : null;
     wire(); this.onParams(c.params || {});
